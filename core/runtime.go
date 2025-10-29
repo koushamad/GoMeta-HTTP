@@ -2,8 +2,7 @@ package core
 
 import (
 	"fmt"
-	"log"
-	"os"
+	"log/slog"
 )
 
 // Runtime controls the full lifecycle of the framework
@@ -14,7 +13,12 @@ type Runtime struct {
 
 // NewRuntime creates a new runtime instance
 func NewRuntime(config *Config) *Runtime {
-	logger := log.New(os.Stdout, "[GoMeta] ", log.LstdFlags)
+	// Handle nil config with defaults
+	if config == nil {
+		config = DefaultConfig()
+	}
+
+	logger := NewLogger(config.Logging)
 
 	return &Runtime{
 		registry: NewRegistry(),
@@ -27,12 +31,18 @@ func (r *Runtime) Register(module Module) error {
 	return r.registry.Register(module)
 }
 
-// Init initializes all registered modules
+// Init initializes all registered modules in dependency order
 func (r *Runtime) Init() error {
-	r.context.Logger.Println("Initializing modules...")
+	r.context.Logger.Info("Initializing modules")
 
-	for _, module := range r.registry.All() {
-		r.context.Logger.Printf("Initializing module: %s", module.Name())
+	// Get modules in dependency order
+	modules, err := r.registry.GetExecutionOrder()
+	if err != nil {
+		return fmt.Errorf("failed to resolve module dependencies: %w", err)
+	}
+
+	for _, module := range modules {
+		r.context.Logger.Info("Initializing module", slog.String("module", module.Name()))
 		if err := module.Init(r.context); err != nil {
 			return fmt.Errorf("failed to initialize module %s: %w", module.Name(), err)
 		}
@@ -41,12 +51,18 @@ func (r *Runtime) Init() error {
 	return nil
 }
 
-// Run executes all modules in sequence
+// Run executes all modules in dependency order
 func (r *Runtime) Run() error {
-	r.context.Logger.Println("Running modules...")
+	r.context.Logger.Info("Running modules")
 
-	for _, module := range r.registry.All() {
-		r.context.Logger.Printf("Processing module: %s", module.Name())
+	// Get modules in dependency order
+	modules, err := r.registry.GetExecutionOrder()
+	if err != nil {
+		return fmt.Errorf("failed to resolve module dependencies: %w", err)
+	}
+
+	for _, module := range modules {
+		r.context.Logger.Info("Processing module", slog.String("module", module.Name()))
 		if err := module.Process(r.context); err != nil {
 			return fmt.Errorf("failed to process module %s: %w", module.Name(), err)
 		}
@@ -55,15 +71,20 @@ func (r *Runtime) Run() error {
 	return nil
 }
 
-// Shutdown performs cleanup for all modules
+// Shutdown performs cleanup for all modules in reverse dependency order
 func (r *Runtime) Shutdown() error {
-	r.context.Logger.Println("Shutting down modules...")
+	r.context.Logger.Info("Shutting down modules")
+
+	// Get modules in dependency order
+	modules, err := r.registry.GetExecutionOrder()
+	if err != nil {
+		return fmt.Errorf("failed to resolve module dependencies: %w", err)
+	}
 
 	// Shutdown in reverse order
-	modules := r.registry.All()
 	for i := len(modules) - 1; i >= 0; i-- {
 		module := modules[i]
-		r.context.Logger.Printf("Shutting down module: %s", module.Name())
+		r.context.Logger.Info("Shutting down module", slog.String("module", module.Name()))
 		if err := module.Shutdown(r.context); err != nil {
 			return fmt.Errorf("failed to shutdown module %s: %w", module.Name(), err)
 		}
