@@ -2,8 +2,6 @@ package core
 
 import (
 	"fmt"
-	"log"
-	"os"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -42,6 +40,10 @@ func newMockModuleWithErrors(name string, initErr, procErr, shutErr error) *mock
 
 func (m *mockModule) Name() string {
 	return m.name
+}
+
+func (m *mockModule) DependsOn() []string {
+	return []string{} // No dependencies by default
 }
 
 func (m *mockModule) Init(ctx *Context) error {
@@ -88,13 +90,17 @@ func (m *mockModule) GetShutdownCount() int {
 
 // Specialized mock modules with logical dependencies
 
-// mockParser simulates a parser module
+// mockParser simulates a parser module (no dependencies)
 type mockParser struct {
 	*mockModule
 }
 
 func newMockParser() *mockParser {
 	return &mockParser{mockModule: newMockModule("parser")}
+}
+
+func (m *mockParser) DependsOn() []string {
+	return []string{} // Parser has no dependencies
 }
 
 // mockGenerator simulates a generator module (depends on parser)
@@ -106,6 +112,10 @@ func newMockGenerator() *mockGenerator {
 	return &mockGenerator{mockModule: newMockModule("generator")}
 }
 
+func (m *mockGenerator) DependsOn() []string {
+	return []string{"parser"} // Generator depends on parser
+}
+
 // mockBuilder simulates a builder module (depends on generator)
 type mockBuilder struct {
 	*mockModule
@@ -113,6 +123,10 @@ type mockBuilder struct {
 
 func newMockBuilder() *mockBuilder {
 	return &mockBuilder{mockModule: newMockModule("builder")}
+}
+
+func (m *mockBuilder) DependsOn() []string {
+	return []string{"generator"} // Builder depends on generator
 }
 
 // Helper functions (DEV-2025-10-29-006)
@@ -767,7 +781,7 @@ func TestRegistryLargeScale(t *testing.T) {
 // BenchmarkRegistryRegister benchmarks module registration
 func BenchmarkRegistryRegister(b *testing.B) {
 	registry := NewRegistry()
-	logger := log.New(os.Stdout, "[BENCH] ", log.LstdFlags)
+	logger := NewLogger(LoggingConfig{Level: "info", Format: "text"})
 	ctx := NewContext(&Config{}, logger)
 
 	b.ResetTimer()
