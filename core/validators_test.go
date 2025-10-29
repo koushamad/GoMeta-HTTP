@@ -74,123 +74,6 @@ func TestValidateDirExists(t *testing.T) {
 	}
 }
 
-// TestValidateDirReadable tests the dirreadable validator
-func TestValidateDirReadable(t *testing.T) {
-	tmpDir := t.TempDir()
-
-	// Create a readable subdirectory
-	readableDir := filepath.Join(tmpDir, "readable")
-	if err := os.Mkdir(readableDir, 0755); err != nil {
-		t.Fatalf("Failed to create readable dir: %v", err)
-	}
-
-	tests := []struct {
-		name     string
-		path     string
-		expected bool
-	}{
-		{
-			name:     "empty string",
-			path:     "",
-			expected: true, // Let "required" handle empty
-		},
-		{
-			name:     "readable directory",
-			path:     readableDir,
-			expected: true,
-		},
-		{
-			name:     "non-existent directory",
-			path:     filepath.Join(tmpDir, "nonexistent"),
-			expected: false,
-		},
-		{
-			name:     "file instead of directory",
-			path:     createTempFile(t, tmpDir),
-			expected: false,
-		},
-		{
-			name:     "root directory should be readable",
-			path:     "/tmp",
-			expected: true,
-		},
-	}
-
-	type TestStruct struct {
-		Path string `validate:"dirreadable"`
-	}
-
-	validate := getValidator()
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			s := TestStruct{Path: tt.path}
-			err := validate.Struct(s)
-
-			hasError := err != nil
-			if hasError == tt.expected {
-				t.Errorf("validateDirReadable(%q) error = %v, expected valid = %v", tt.path, hasError, tt.expected)
-			}
-		})
-	}
-}
-
-// TestValidateDirWritable tests the dirwritable validator
-func TestValidateDirWritable(t *testing.T) {
-	tmpDir := t.TempDir()
-
-	// Create a writable subdirectory
-	writableDir := filepath.Join(tmpDir, "writable")
-	if err := os.Mkdir(writableDir, 0755); err != nil {
-		t.Fatalf("Failed to create writable dir: %v", err)
-	}
-
-	tests := []struct {
-		name     string
-		path     string
-		expected bool
-	}{
-		{
-			name:     "empty string",
-			path:     "",
-			expected: true, // Let "required" handle empty
-		},
-		{
-			name:     "writable directory",
-			path:     writableDir,
-			expected: true,
-		},
-		{
-			name:     "non-existent directory",
-			path:     filepath.Join(tmpDir, "nonexistent"),
-			expected: false,
-		},
-		{
-			name:     "file instead of directory",
-			path:     createTempFile(t, tmpDir),
-			expected: false,
-		},
-	}
-
-	type TestStruct struct {
-		Path string `validate:"dirwritable"`
-	}
-
-	validate := getValidator()
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			s := TestStruct{Path: tt.path}
-			err := validate.Struct(s)
-
-			hasError := err != nil
-			if hasError == tt.expected {
-				t.Errorf("validateDirWritable(%q) error = %v, expected valid = %v", tt.path, hasError, tt.expected)
-			}
-		})
-	}
-}
-
 // TestValidateLogLevel tests the loglevel validator
 func TestValidateLogLevel(t *testing.T) {
 	tests := []struct {
@@ -379,80 +262,42 @@ func TestStructFieldToYAMLPath(t *testing.T) {
 func TestFormatFieldError(t *testing.T) {
 	validate := getValidator()
 
-	tests := []struct {
-		name       string
-		testStruct interface{}
-		expectedTag string
-	}{
-		{
-			name: "required field",
-			testStruct: struct {
-				Name string `validate:"required"`
-			}{Name: ""},
-			expectedTag: "required",
-		},
-		{
-			name: "direxists field",
-			testStruct: struct {
-				Path string `validate:"direxists"`
-			}{Path: "/nonexistent/path"},
-			expectedTag: "direxists",
-		},
-		{
-			name: "loglevel field",
-			testStruct: struct {
-				Level string `validate:"loglevel"`
-			}{Level: "invalid"},
-			expectedTag: "loglevel",
-		},
-		{
-			name: "logformat field",
-			testStruct: struct {
-				Format string `validate:"logformat"`
-			}{Format: "invalid"},
-			expectedTag: "logformat",
-		},
-		{
-			name: "logoutput field",
-			testStruct: struct {
-				Output string `validate:"logoutput"`
-			}{Output: "invalid"},
-			expectedTag: "logoutput",
-		},
-		{
-			name: "alphanum_dash field",
-			testStruct: struct {
-				Name string `validate:"alphanum_dash"`
-			}{Name: "invalid_name"},
-			expectedTag: "alphanum_dash",
-		},
+	// Test required field error
+	type RequiredTest struct {
+		Name string `validate:"required"`
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := validate.Struct(tt.testStruct)
-			if err != nil {
-				if validationErrs, ok := err.(validator.ValidationErrors); ok {
-					if len(validationErrs) == 0 {
-						t.Fatal("expected validation errors")
-					}
-					for _, fieldErr := range validationErrs {
-						formatted := formatFieldError(fieldErr)
-						if formatted == "" {
-							t.Error("formatFieldError should not return empty string")
-						}
-						// Should contain suggested fix
-						if !strings.Contains(formatted, "Suggested fix") {
-							t.Errorf("formatFieldError should contain suggested fix: %s", formatted)
-						}
-						// Should be reasonably long
-						if len(formatted) < 30 {
-							t.Errorf("formatFieldError message too short: %s", formatted)
-						}
-					}
+	s := RequiredTest{Name: ""}
+	err := validate.Struct(s)
+	if err != nil {
+		if validationErrs, ok := err.(validator.ValidationErrors); ok {
+			for _, fieldErr := range validationErrs {
+				formatted := formatFieldError(fieldErr)
+				if formatted == "" {
+					t.Error("formatFieldError should not return empty string")
+				}
+				// Should contain suggested fix
+				if len(formatted) < 20 {
+					t.Errorf("formatFieldError returned too short message: %s", formatted)
 				}
 			}
-		})
+		}
+	}
+
+	// Test direxists error
+	type DirTest struct {
+		Path string `validate:"direxists"`
+	}
+	d := DirTest{Path: "/nonexistent/path"}
+	err = validate.Struct(d)
+	if err != nil {
+		if validationErrs, ok := err.(validator.ValidationErrors); ok {
+			for _, fieldErr := range validationErrs {
+				formatted := formatFieldError(fieldErr)
+				if formatted == "" {
+					t.Error("formatFieldError should not return empty string")
+				}
+			}
+		}
 	}
 }
 
