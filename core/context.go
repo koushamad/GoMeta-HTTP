@@ -1,24 +1,26 @@
 package core
 
 import (
-	"log"
+	"log/slog"
 	"sync"
 )
 
 // Context holds shared state between all modules
 type Context struct {
-	mu     sync.RWMutex
-	Data   map[string]interface{}
-	Config *Config
-	Logger *log.Logger
+	mu       sync.RWMutex
+	Data     map[string]interface{}
+	Config   *Config
+	Logger   *slog.Logger
+	EventBus *EventBus // Event bus for pub/sub communication
 }
 
 // NewContext creates a new context instance
-func NewContext(config *Config, logger *log.Logger) *Context {
+func NewContext(config *Config, logger *slog.Logger) *Context {
 	return &Context{
-		Data:   make(map[string]interface{}),
-		Config: config,
-		Logger: logger,
+		Data:     make(map[string]interface{}),
+		Config:   config,
+		Logger:   logger,
+		EventBus: NewEventBus(logger),
 	}
 }
 
