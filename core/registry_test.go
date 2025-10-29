@@ -13,28 +13,33 @@ import (
 
 // mockModule implements the Module interface for testing
 type mockModule struct {
-	mu        sync.Mutex
-	name      string
-	initCount int
-	procCount int
-	shutCount int
-	initErr   error
-	procErr   error
-	shutErr   error
+	mu           sync.Mutex
+	name         string
+	dependencies []string // Configurable dependencies for testing
+	initCount    int
+	procCount    int
+	shutCount    int
+	initErr      error
+	procErr      error
+	shutErr      error
 }
 
 // newMockModule creates a new mock module with the given name
 func newMockModule(name string) *mockModule {
-	return &mockModule{name: name}
+	return &mockModule{
+		name:         name,
+		dependencies: []string{}, // No dependencies by default
+	}
 }
 
 // newMockModuleWithErrors creates a mock module that returns specific errors
 func newMockModuleWithErrors(name string, initErr, procErr, shutErr error) *mockModule {
 	return &mockModule{
-		name:    name,
-		initErr: initErr,
-		procErr: procErr,
-		shutErr: shutErr,
+		name:         name,
+		dependencies: []string{},
+		initErr:      initErr,
+		procErr:      procErr,
+		shutErr:      shutErr,
 	}
 }
 
@@ -43,7 +48,7 @@ func (m *mockModule) Name() string {
 }
 
 func (m *mockModule) DependsOn() []string {
-	return []string{} // No dependencies by default
+	return m.dependencies // Return configured dependencies
 }
 
 func (m *mockModule) Init(ctx *Context) error {

@@ -74,6 +74,16 @@ func newMockModuleWithOrder(name string) *mockModuleWithOrder {
 	}
 }
 
+// newMockModuleWithOrderAndDeps creates a mock module with dependencies and execution tracking
+func newMockModuleWithOrderAndDeps(name string, deps []string) *mockModuleWithOrder {
+	m := &mockModuleWithOrder{
+		mockModule: newMockModule(name),
+	}
+	// Override DependsOn to return specified dependencies
+	m.mockModule.dependencies = deps
+	return m
+}
+
 func (m *mockModuleWithOrder) Init(ctx *Context) error {
 	m.initSeq = atomic.AddInt32(&globalSequence, 1)
 	recordTrace(m.name, "Init", m.initSeq)
@@ -639,21 +649,26 @@ func TestInit_Empty(t *testing.T) {
 	// }
 }
 
-// TestInit_PreservesOrder tests that Init executes in registration order.
+// TestInit_PreservesOrder tests that Init executes in dependency order.
 // Acceptance Criteria: AC-07
 func TestInit_PreservesOrder(t *testing.T) {
 	resetGlobalState()
 	runtime := NewRuntime(DefaultConfig())
 
-	moduleNames := []string{"parser", "generator", "builder"}
-	for _, name := range moduleNames {
-		runtime.Register(newMockModuleWithOrder(name))
-	}
+	// Create modules with dependencies: parser -> generator -> builder
+	parser := newMockModuleWithOrderAndDeps("parser", []string{})
+	generator := newMockModuleWithOrderAndDeps("generator", []string{"parser"})
+	builder := newMockModuleWithOrderAndDeps("builder", []string{"generator"})
+
+	runtime.Register(parser)
+	runtime.Register(generator)
+	runtime.Register(builder)
 
 	err := runtime.Init()
 	assertNoError(t, err)
 
-	// Verify forward order
+	// Verify dependency order: parser -> generator -> builder
+	moduleNames := []string{"parser", "generator", "builder"}
 	verifyInitOrder(t, callTraces, moduleNames)
 }
 
@@ -778,21 +793,26 @@ func TestRun_Empty(t *testing.T) {
 	// }
 }
 
-// TestRun_PreservesOrder tests that Run executes in registration order.
+// TestRun_PreservesOrder tests that Run executes in dependency order.
 // Acceptance Criteria: AC-12
 func TestRun_PreservesOrder(t *testing.T) {
 	resetGlobalState()
 	runtime := NewRuntime(DefaultConfig())
 
-	moduleNames := []string{"parser", "generator", "builder"}
-	for _, name := range moduleNames {
-		runtime.Register(newMockModuleWithOrder(name))
-	}
+	// Create modules with dependencies: parser -> generator -> builder
+	parser := newMockModuleWithOrderAndDeps("parser", []string{})
+	generator := newMockModuleWithOrderAndDeps("generator", []string{"parser"})
+	builder := newMockModuleWithOrderAndDeps("builder", []string{"generator"})
+
+	runtime.Register(parser)
+	runtime.Register(generator)
+	runtime.Register(builder)
 
 	err := runtime.Run()
 	assertNoError(t, err)
 
-	// Verify forward order
+	// Verify dependency order: parser -> generator -> builder
+	moduleNames := []string{"parser", "generator", "builder"}
 	verifyProcessOrder(t, callTraces, moduleNames)
 }
 
@@ -801,19 +821,21 @@ func TestRun_PreservesOrder(t *testing.T) {
 func TestRun_ContextCommunication(t *testing.T) {
 	runtime := NewRuntime(DefaultConfig())
 
-	// Parser writes data
+	// Parser writes data (no dependencies)
 	parser := &mockModuleWithContext{
 		mockModule: newMockModule("parser"),
 		writeKey:   "parsed_models",
 		writeValue: []string{"User", "Post", "Comment"},
 	}
+	parser.mockModule.dependencies = []string{} // Explicit: no dependencies
 
-	// Generator reads data
+	// Generator reads data (depends on parser)
 	generator := &mockModuleWithContext{
 		mockModule:  newMockModule("generator"),
 		readKey:     "parsed_models",
 		expectValue: []string{"User", "Post", "Comment"},
 	}
+	generator.mockModule.dependencies = []string{"parser"} // Depends on parser
 
 	runtime.Register(parser)
 	runtime.Register(generator)
@@ -882,16 +904,19 @@ func TestShutdown_ReverseOrder(t *testing.T) {
 	resetGlobalState()
 	runtime := NewRuntime(DefaultConfig())
 
-	// Register in forward order: parser, generator, builder
-	moduleNames := []string{"parser", "generator", "builder"}
-	for _, name := range moduleNames {
-		runtime.Register(newMockModuleWithOrder(name))
-	}
+	// Create modules with dependencies: parser -> generator -> builder
+	parser := newMockModuleWithOrderAndDeps("parser", []string{})
+	generator := newMockModuleWithOrderAndDeps("generator", []string{"parser"})
+	builder := newMockModuleWithOrderAndDeps("builder", []string{"generator"})
+
+	runtime.Register(parser)
+	runtime.Register(generator)
+	runtime.Register(builder)
 
 	err := runtime.Shutdown()
 	assertNoError(t, err)
 
-	// Verify REVERSE order: builder, generator, parser
+	// Verify REVERSE dependency order: builder, generator, parser
 	expectedShutdownOrder := []string{"builder", "generator", "parser"}
 	verifyShutdownOrder(t, callTraces, expectedShutdownOrder)
 
@@ -1031,14 +1056,16 @@ func TestFullLifecycle_Success(t *testing.T) {
 	resetGlobalState()
 	runtime := NewRuntime(DefaultConfig())
 
-	moduleNames := []string{"parser", "generator", "builder"}
-	modules := make([]*mockModuleWithOrder, len(moduleNames))
+	// Create modules with dependencies for predictable ordering
+	parser := newMockModuleWithOrderAndDeps("parser", []string{})
+	generator := newMockModuleWithOrderAndDeps("generator", []string{"parser"})
+	builder := newMockModuleWithOrderAndDeps("builder", []string{"generator"})
 
-	for i, name := range moduleNames {
-		m := newMockModuleWithOrder(name)
-		modules[i] = m
-		runtime.Register(m)
-	}
+	modules := []*mockModuleWithOrder{parser, generator, builder}
+
+	runtime.Register(parser)
+	runtime.Register(generator)
+	runtime.Register(builder)
 
 	// Execute full lifecycle
 	err := runtime.Init()
@@ -1063,7 +1090,8 @@ func TestFullLifecycle_Success(t *testing.T) {
 		}
 	}
 
-	// Verify ordering: Init forward, Shutdown reverse
+	// Verify ordering: Init forward (dependency order), Shutdown reverse
+	moduleNames := []string{"parser", "generator", "builder"}
 	verifyInitOrder(t, callTraces, moduleNames)
 	verifyProcessOrder(t, callTraces, moduleNames)
 	verifyShutdownOrder(t, callTraces, []string{"builder", "generator", "parser"})
