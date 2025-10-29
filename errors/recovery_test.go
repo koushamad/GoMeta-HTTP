@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"sync"
 	"testing"
 	"time"
 )
@@ -886,9 +887,8 @@ func TestCircuitBreakerConcurrency(t *testing.T) {
 		WithCBFailureThreshold(10),
 	)
 
-	successCount := 0
-	failureCount := 0
-	rejectionCount := 0
+	var successCount, failureCount, rejectionCount int32
+	var mu sync.Mutex
 
 	// Simulate concurrent calls
 	done := make(chan bool, 20)
@@ -904,6 +904,7 @@ func TestCircuitBreakerConcurrency(t *testing.T) {
 				return nil
 			})
 
+			mu.Lock()
 			if err == nil {
 				if idx%3 != 0 {
 					successCount++
@@ -913,6 +914,7 @@ func TestCircuitBreakerConcurrency(t *testing.T) {
 			} else {
 				failureCount++
 			}
+			mu.Unlock()
 		}(i)
 	}
 
