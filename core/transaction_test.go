@@ -1,8 +1,6 @@
 package core
 
 import (
-	"log"
-	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -11,7 +9,7 @@ import (
 
 // Helper to create a test context
 func newTestContext() *Context {
-	logger := log.New(os.Stdout, "[TEST] ", log.LstdFlags)
+	logger := NewLogger(LoggingConfig{Level: "info", Format: "text"})
 	return NewContext(&Config{}, logger)
 }
 

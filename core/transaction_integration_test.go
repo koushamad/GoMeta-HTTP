@@ -1,8 +1,6 @@
 package core
 
 import (
-	"log"
-	"os"
 	"sync"
 	"testing"
 	"time"
@@ -11,16 +9,28 @@ import (
 // TestTransactionWithRealContext tests transactions with all context fields
 func TestTransactionWithRealContext(t *testing.T) {
 	config := &Config{
-		ProjectRoot:   "/tmp/test",
-		ModelDir:      "/tmp/test/models",
-		GeneratedDir:  "/tmp/test/generated",
-		TemplatesDir:  "/tmp/test/templates",
+		Version: "1.0",
+		Project: ProjectConfig{
+			Name:   "test-app",
+			Module: "github.com/test/app",
+			Root:   "/tmp/test",
+		},
+		Paths: PathsConfig{
+			Models:    "/tmp/test/models",
+			Generated: "/tmp/test/generated",
+			Templates: "/tmp/test/templates",
+			Plugins:   "/tmp/test/plugins",
+		},
+		Logging: LoggingConfig{
+			Level:  "info",
+			Format: "text",
+		},
 	}
-	logger := log.New(os.Stdout, "[TEST] ", log.LstdFlags)
+	logger := NewLogger(config.Logging)
 	ctx := NewContext(config, logger)
 
 	// Verify context config is accessible
-	if ctx.Config.ProjectRoot != "/tmp/test" {
+	if ctx.Config.Project.Root != "/tmp/test" {
 		t.Error("Context config not properly set")
 	}
 
@@ -30,7 +40,7 @@ func TestTransactionWithRealContext(t *testing.T) {
 		t.Fatalf("BeginTransaction failed: %v", err)
 	}
 
-	err = tx.Set("project_root", ctx.Config.ProjectRoot)
+	err = tx.Set("project_root", ctx.Config.Project.Root)
 	if err != nil {
 		t.Fatalf("Set failed: %v", err)
 	}
