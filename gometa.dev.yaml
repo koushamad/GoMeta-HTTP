@@ -1,0 +1,43 @@
+# gometa.dev.yaml
+# Development configuration for GoMeta
+# Use this configuration during development with verbose logging and hot-reload enabled
+
+version: "1.0"
+
+project:
+  name: "gometa-dev"
+  module: "github.com/kousha/gometa"
+  root: "."
+
+paths:
+  models: "./app/models"
+  generated: "./generated"
+  templates: "./templates"
+  plugins: "./plugins"
+
+modules:
+  parser:
+    enabled: true
+    config:
+      exclude:
+        - "*_test.go"
+
+  generator:
+    enabled: true
+    config:
+      format: true
+      overwrite: true
+
+  builder:
+    enabled: false
+
+logging:
+  # Use debug level for development
+  level: "debug"
+
+  # Use human-readable text format for development
+  format: "text"
+
+plugins:
+  enabled: true
+  autoload: false

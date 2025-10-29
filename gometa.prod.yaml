@@ -1,0 +1,48 @@
+# gometa.prod.yaml
+# Production configuration for GoMeta
+# Use this configuration in production with optimizations and structured logging
+
+version: "1.0"
+
+project:
+  name: "gometa"
+  module: "github.com/kousha/gometa"
+  root: "."
+
+paths:
+  # Use absolute paths in production for clarity
+  models: "/app/models"
+  generated: "/app/generated"
+  templates: "/app/templates"
+  plugins: "/app/plugins"
+
+modules:
+  parser:
+    enabled: true
+    config:
+      exclude:
+        - "*_test.go"
+        - "*.bak"
+
+  generator:
+    enabled: true
+    config:
+      format: true
+      overwrite: true
+
+  builder:
+    enabled: true
+    config:
+      output: "/app/bin/generated"
+
+logging:
+  # Use info level in production to reduce log volume
+  level: "info"
+
+  # Use JSON format for structured logging and easy parsing
+  format: "json"
+
+plugins:
+  enabled: true
+  # Auto-load plugins in production
+  autoload: true

@@ -1,0 +1,76 @@
+# gometa.example.yaml
+# Example configuration file for GoMeta
+#
+# Usage: Copy this file to gometa.yaml and customize for your project
+# Or use environment variables to override settings (GOMETA_* prefix)
+
+# Version of the configuration format
+version: "1.0"
+
+# Project configuration
+project:
+  # Project name
+  name: "myapp"
+
+  # Go module path (e.g., github.com/user/myapp)
+  module: "github.com/user/myapp"
+
+  # Project root directory (relative or absolute)
+  root: "."
+
+# Path configuration
+paths:
+  # Directory containing model files
+  models: "./app/models"
+
+  # Directory for generated output files
+  generated: "./generated"
+
+  # Directory containing code templates
+  templates: "./templates"
+
+  # Directory containing plugins
+  plugins: "./plugins"
+
+# Module configuration
+modules:
+  # Parser module (reads model files and generates metadata)
+  parser:
+    enabled: true
+    config:
+      # Patterns to exclude from parsing (glob patterns)
+      exclude:
+        - "*_test.go"
+        - "*.bak"
+
+  # Generator module (generates code from metadata)
+  generator:
+    enabled: true
+    config:
+      # Auto-format generated code
+      format: true
+      # Overwrite existing files
+      overwrite: true
+
+  # Builder module (compiles generated code)
+  builder:
+    enabled: false
+    config:
+      # Build output path
+      output: "./bin/generated"
+
+# Logging configuration
+logging:
+  # Log level: debug, info, warn, error
+  level: "info"
+
+  # Log format: text, json
+  format: "text"
+
+# Plugin system configuration
+plugins:
+  # Enable plugin system
+  enabled: true
+
+  # Auto-load plugins on startup
+  autoload: false
