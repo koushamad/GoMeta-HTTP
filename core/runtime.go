@@ -7,9 +7,21 @@ import (
 
 // Runtime controls the full lifecycle of the framework
 type Runtime struct {
-	registry *Registry
-	context  *Context
+	registry      *Registry
+	context       *Context
+	stageManager  *StageManager
+	useStages     bool // Flag to enable/disable stage-based execution
 }
+
+// RuntimeMode determines how the runtime executes modules
+type RuntimeMode int
+
+const (
+	// ModuleMode executes modules directly in dependency order (legacy mode)
+	ModuleMode RuntimeMode = iota
+	// StageMode executes modules organized in pipeline stages
+	StageMode
+)
 
 // NewRuntime creates a new runtime instance
 func NewRuntime(config *Config) *Runtime {
@@ -21,8 +33,10 @@ func NewRuntime(config *Config) *Runtime {
 	logger := NewLogger(config.Logging)
 
 	return &Runtime{
-		registry: NewRegistry(),
-		context:  NewContext(config, logger),
+		registry:     NewRegistry(),
+		context:      NewContext(config, logger),
+		stageManager: NewStageManager(),
+		useStages:    false, // Default to module-based execution for backward compatibility
 	}
 }
 
@@ -96,4 +110,54 @@ func (r *Runtime) Shutdown() error {
 // Context returns the runtime context
 func (r *Runtime) Context() *Context {
 	return r.context
+}
+
+// AddStage adds a stage to the runtime for stage-based execution
+func (r *Runtime) AddStage(stage *Stage) error {
+	if stage == nil {
+		return fmt.Errorf("cannot add nil stage")
+	}
+	return r.stageManager.AddStage(stage)
+}
+
+// GetStage retrieves a stage by name
+func (r *Runtime) GetStage(name string) (*Stage, bool) {
+	return r.stageManager.GetStage(name)
+}
+
+// GetAllStages returns all registered stages
+func (r *Runtime) GetAllStages() []*Stage {
+	return r.stageManager.AllStages()
+}
+
+// EnableStageMode enables pipeline stage-based execution
+func (r *Runtime) EnableStageMode() {
+	r.useStages = true
+}
+
+// DisableStageMode disables pipeline stage-based execution (uses module mode)
+func (r *Runtime) DisableStageMode() {
+	r.useStages = false
+}
+
+// IsStageMode returns whether stage-based execution is enabled
+func (r *Runtime) IsStageMode() bool {
+	return r.useStages
+}
+
+// RunStages executes all registered stages sequentially
+// This is used when stage-based execution is enabled
+func (r *Runtime) RunStages() error {
+	r.context.Logger.Info("Running pipeline stages")
+	return r.stageManager.ExecuteAll(r.context)
+}
+
+// StageMetrics returns metrics for all stages
+func (r *Runtime) StageMetrics() map[string]StageMetrics {
+	return r.stageManager.GetMetrics()
+}
+
+// StageSummary returns a summary of all stage metrics
+func (r *Runtime) StageSummary() map[string]interface{} {
+	return r.stageManager.Summary()
 }
