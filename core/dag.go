@@ -340,8 +340,32 @@ func (e *CircularDependencyError) Error() string {
 
 	// Format: A → B → C → A
 	cycleStr := strings.Join(e.Cycle, " → ")
-	return fmt.Sprintf("circular dependency detected: %s\n"+
-		"To fix: Remove one of these dependencies to break the cycle", cycleStr)
+
+	// Build detailed explanation
+	var explanation strings.Builder
+	explanation.WriteString(fmt.Sprintf("Circular dependency detected\nCycle: %s\n\n", cycleStr))
+
+	// Add "This means:" section explaining each dependency
+	if len(e.Cycle) > 1 {
+		explanation.WriteString("This means:\n")
+		for i := 0; i < len(e.Cycle)-1; i++ {
+			from := e.Cycle[i]
+			to := e.Cycle[i+1]
+
+			// Special handling for the cycle-closing edge
+			if i == len(e.Cycle)-2 && to == e.Cycle[0] {
+				explanation.WriteString(fmt.Sprintf("  - '%s' depends on '%s' (creates cycle)\n", from, to))
+			} else {
+				explanation.WriteString(fmt.Sprintf("  - '%s' depends on '%s'\n", from, to))
+			}
+		}
+		explanation.WriteString("\n")
+	}
+
+	// Add fix suggestion
+	explanation.WriteString("To fix: Remove one of these dependencies to break the cycle")
+
+	return explanation.String()
 }
 
 // MissingDependencyError indicates a required dependency is not registered.
