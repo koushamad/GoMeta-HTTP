@@ -116,14 +116,15 @@ func (g *DependencyGraph) TopologicalSort() ([]string, error) {
 		}
 	}
 
-	// Sort queue for deterministic ordering
-	sort.Strings(queue)
+	// Sort queue by priority (higher priority first = lower number)
+	// For same priority, maintain order (stable sort)
+	g.sortQueueByPriority(queue)
 
 	result := []string{}
 
 	// Step 3: Process queue
 	for len(queue) > 0 {
-		// Take first element (maintains determinism)
+		// Take first element (maintains priority ordering)
 		current := queue[0]
 		queue = queue[1:]
 		result = append(result, current)
@@ -139,10 +140,12 @@ func (g *DependencyGraph) TopologicalSort() ([]string, error) {
 			}
 		}
 
-		// Sort and add to queue for determinism
+		// Insert new nodes in priority order into the queue
 		if len(newNodes) > 0 {
-			sort.Strings(newNodes)
-			queue = append(queue, newNodes...)
+			// Insert each new node into queue maintaining priority order
+			for _, newNode := range newNodes {
+				queue = g.insertByPriority(queue, newNode)
+			}
 		}
 	}
 
@@ -394,4 +397,74 @@ func (e *SelfReferenceError) Error() string {
 		"      return []string{} // Remove '%s' from list\n"+
 		"  }",
 		e.Module, e.Module, strings.Title(e.Module), e.Module)
+}
+
+// sortQueueByPriority sorts a queue of module names by priority (in-place).
+// Modules with higher priority (lower numeric value) are sorted first.
+// For modules with the same priority, alphabetical order is used as tiebreaker.
+func (g *DependencyGraph) sortQueueByPriority(queue []string) {
+	// Sort by priority first, then alphabetically for tiebreaking
+	sort.Slice(queue, func(i, j int) bool {
+		nameI := queue[i]
+		nameJ := queue[j]
+
+		// Get nodes - they should exist in the graph
+		nodeI, existsI := g.nodes[nameI]
+		nodeJ, existsJ := g.nodes[nameJ]
+
+		// Fallback to name order if nodes don't exist
+		if !existsI || !existsJ {
+			return nameI < nameJ
+		}
+
+		// Primary sort: by priority (lower numeric = higher priority)
+		priorityI := nodeI.Module.Priority()
+		priorityJ := nodeJ.Module.Priority()
+
+		if priorityI != priorityJ {
+			return priorityI < priorityJ
+		}
+
+		// Secondary sort: alphabetical (tiebreaker for same priority)
+		return nameI < nameJ
+	})
+}
+
+// insertByPriority inserts a module name into a priority-ordered queue at the correct position.
+// The queue is assumed to already be sorted by priority. Returns the updated queue.
+func (g *DependencyGraph) insertByPriority(queue []string, node string) []string {
+	nodeModule, exists := g.nodes[node]
+	if !exists {
+		// If node doesn't exist, append it (shouldn't happen in normal operation)
+		return append(queue, node)
+	}
+
+	nodePriority := nodeModule.Module.Priority()
+
+	// Find the correct insertion position
+	insertIdx := len(queue) // Default: append at end
+	for i, queueNode := range queue {
+		queueModule, qExists := g.nodes[queueNode]
+		if !qExists {
+			continue
+		}
+
+		queuePriority := queueModule.Module.Priority()
+
+		// If queue node has higher priority (higher number), insert before it
+		if queuePriority > nodePriority {
+			insertIdx = i
+			break
+		}
+
+		// If same priority, use alphabetical order
+		if queuePriority == nodePriority && queueNode > node {
+			insertIdx = i
+			break
+		}
+	}
+
+	// Insert node at correct position
+	queue = append(queue[:insertIdx], append([]string{node}, queue[insertIdx:]...)...)
+	return queue
 }

@@ -51,6 +51,11 @@ func (m *mockModule) DependsOn() []string {
 	return m.dependencies // Return configured dependencies
 }
 
+func (m *mockModule) Priority() int {
+	// Default to PriorityHigh for mock modules
+	return PriorityHigh
+}
+
 func (m *mockModule) Init(ctx *Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

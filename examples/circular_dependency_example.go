@@ -167,6 +167,10 @@ func (m *exampleModule) DependsOn() []string {
 	return m.deps
 }
 
+func (m *exampleModule) Priority() int {
+	return core.PriorityHigh
+}
+
 func (m *exampleModule) Init(ctx *core.Context) error {
 	return nil
 }
@@ -200,6 +204,10 @@ func (m *contextModule) DependsOn() []string {
 	return m.deps
 }
 
+func (m *contextModule) Priority() int {
+	return core.PriorityHigh
+}
+
 func (m *contextModule) Init(ctx *core.Context) error {
 	return nil
 }
@@ -210,8 +218,8 @@ func (m *contextModule) Process(ctx *core.Context) error {
 		ctx.Set("models", []string{"User", "Post", "Comment"})
 	} else if m.name == "generator" {
 		// Generator reads data from Context (no dependency on parser)
-		models := ctx.Get("models")
-		if models != nil {
+		models, ok := ctx.Get("models")
+		if ok && models != nil {
 			fmt.Printf("  Generator received models: %v\n", models)
 		}
 	}

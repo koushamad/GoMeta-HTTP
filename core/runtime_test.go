@@ -166,6 +166,8 @@ func (m *concurrentContextModule) Name() string { return m.name }
 
 func (m *concurrentContextModule) DependsOn() []string { return []string{} }
 
+func (m *concurrentContextModule) Priority() int { return PriorityHigh }
+
 func (m *concurrentContextModule) Init(ctx *Context) error { return nil }
 
 func (m *concurrentContextModule) Process(ctx *Context) error {

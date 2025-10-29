@@ -29,6 +29,11 @@ func (m *mockModuleWithDeps) DependsOn() []string {
 	return m.deps
 }
 
+func (m *mockModuleWithDeps) Priority() int {
+	// Default to PriorityHigh for mock modules
+	return PriorityHigh
+}
+
 // ============================================================================
 // Basic DAG Functionality Tests
 // ============================================================================

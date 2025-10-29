@@ -22,6 +22,12 @@ func (p *Parser) DependsOn() []string {
 	return core.NoDependencies()
 }
 
+// Priority returns the execution priority for this module.
+// Parser is a core module with high priority.
+func (p *Parser) Priority() int {
+	return core.PriorityHigh
+}
+
 // Init initializes the parser module
 func (p *Parser) Init(ctx *core.Context) error {
 	ctx.Logger.Info("Parser module initialized", "module", "parser")
