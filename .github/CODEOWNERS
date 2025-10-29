@@ -1,0 +1,36 @@
+# GoMeta-HTTP Code Owners
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Global owners - notified on all PRs
+* @koushamad
+
+# Core system components
+/core/ @koushamad
+/core/runtime.go @koushamad
+/core/registry.go @koushamad
+/core/dag.go @koushamad
+/core/context.go @koushamad
+/core/config.go @koushamad
+
+# Error handling system
+/core/errors.go @koushamad
+/errors/ @koushamad
+
+# Module system
+/modules/ @koushamad
+
+# CI/CD and infrastructure
+/.github/workflows/ @koushamad
+/Dockerfile @koushamad
+/docker-compose.yml @koushamad
+
+# Configuration files
+/go.mod @koushamad
+/go.sum @koushamad
+
+# Documentation
+*.md @koushamad
+/docs/ @koushamad
+
+# Test files
+*_test.go @koushamad
