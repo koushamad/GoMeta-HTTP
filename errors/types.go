@@ -17,6 +17,8 @@ const (
 	ErrCodeDependencyFailed  ErrorCode = "ERR_DEPENDENCY_FAILED"
 	ErrCodeCircularDep       ErrorCode = "ERR_CIRCULAR_DEPENDENCY"
 	ErrCodeValidationFailed  ErrorCode = "ERR_VALIDATION_FAILED"
+	ErrCodeCircuitOpen       ErrorCode = "ERR_CIRCUIT_OPEN"
+	ErrCodeRetryExhausted    ErrorCode = "ERR_RETRY_EXHAUSTED"
 )
 
 // ErrorCategory represents the category of an error for handling and recovery decisions

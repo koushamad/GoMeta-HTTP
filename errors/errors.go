@@ -417,3 +417,17 @@ func WrapValidationFailed(cause error, subject, reason string) error {
 	e.context["reason"] = reason
 	return e
 }
+
+// NewCircuitOpenError creates a new circuit breaker open error
+// This error is recoverable - the caller should retry after the reset timeout
+func NewCircuitOpenError(breakerName string) error {
+	e := newError(
+		ErrCodeCircuitOpen,
+		fmt.Sprintf("circuit breaker '%s' is open", breakerName),
+		CategoryOperational,
+		SuggestionRetry,
+		true, // Recoverable: can retry after reset timeout
+	)
+	e.context["breaker"] = breakerName
+	return e
+}
