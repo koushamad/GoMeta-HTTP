@@ -41,11 +41,29 @@ func (p *Parser) Process(ctx *core.Context) error {
 		"model_dir": ctx.Config.Paths.Models,
 	})
 
-	ctx.Logger.Info("Parsing models", "module", "parser")
+	ctx.Logger.Info("Parsing models", "module", "parser", "directory", ctx.Config.Paths.Models)
 
-	// TODO: Implement model parsing logic
-	// For now, just set empty models
-	models := []interface{}{}
+	// Create AST parser
+	astParser := NewASTParser()
+
+	// Extract structs from models directory
+	structs, err := astParser.ExtractStructsFromPackage(ctx.Config.Paths.Models)
+	if err != nil {
+		ctx.Logger.Error("Failed to parse models", "error", err)
+		return err
+	}
+
+	ctx.Logger.Info("Successfully parsed models", "count", len(structs))
+
+	// Store structs in context
+	ctx.Set("parser.structs", structs)
+	ctx.Set("parser.struct_count", len(structs))
+
+	// For backward compatibility, also store as "models"
+	models := make([]interface{}, len(structs))
+	for i, s := range structs {
+		models[i] = s
+	}
 	ctx.Set("models", models)
 
 	// Publish after.parse event on success
