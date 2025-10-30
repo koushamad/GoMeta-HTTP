@@ -1,36 +1,58 @@
-# GoMeta-HTTP Code Owners
-# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
-
-# Global owners - notified on all PRs
-* @koushamad
-
-# Core system components
-/core/ @koushamad
-/core/runtime.go @koushamad
-/core/registry.go @koushamad
-/core/dag.go @koushamad
-/core/context.go @koushamad
-/core/config.go @koushamad
-
-# Error handling system
-/core/errors.go @koushamad
-/errors/ @koushamad
-
-# Module system
-/modules/ @koushamad
-
-# CI/CD and infrastructure
-/.github/workflows/ @koushamad
-/Dockerfile @koushamad
-/docker-compose.yml @koushamad
-
-# Configuration files
-/go.mod @koushamad
-/go.sum @koushamad
-
-# Documentation
-*.md @koushamad
-/docs/ @koushamad
-
-# Test files
-*_test.go @koushamad
+     STDIN
+   1 # CODEOWNERS file for GoMeta-HTTP repository
+   2 #
+   3 # This file defines code ownership and required reviewers for pull requests.
+   4 # Lines starting with '#' are comments.
+   5 # Each line is a file pattern followed by one or more owners.
+   6 #
+   7 # Documentation: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+   8 
+   9 # Default owners for everything in the repo
+  10 # These owners will be requested for review when someone opens a PR
+  11 *       @koushamad
+  12 
+  13 # Go source code requires review
+  14 *.go    @koushamad
+  15 go.mod  @koushamad
+  16 go.sum  @koushamad
+  17 
+  18 # Core package (critical components)
+  19 /core/  @koushamad
+  20 
+  21 # Error handling and recovery
+  22 /errors/ @koushamad
+  23 
+  24 # Module implementations
+  25 /modules/ @koushamad
+  26 
+  27 # Plugin system
+  28 /plugins/ @koushamad
+  29 
+  30 # Documentation files
+  31 *.md    @koushamad
+  32 README.md @koushamad
+  33 ARCHITECTURE.md @koushamad
+  34 
+  35 # Documentation directory
+  36 /docs/  @koushamad
+  37 
+  38 # Examples
+  39 /examples/ @koushamad
+  40 
+  41 # Test files
+  42 *_test.go @koushamad
+  43 
+  44 # GitHub configuration and workflows
+  45 /.github/ @koushamad
+  46 
+  47 # CI/CD configuration
+  48 /.golangci.yml @koushamad
+  49 
+  50 # Docker configuration
+  51 Dockerfile @koushamad
+  52 .dockerignore @koushamad
+  53 
+  54 # Configuration files
+  55 *.yml @koushamad
+  56 *.yaml @koushamad
+  57 *.json @koushamad
