@@ -332,8 +332,8 @@ func (w *FileWriter) atomicWriteFile(path string, content []byte) error {
 	// Ensure temp file is removed on error
 	defer func() {
 		if tempFile != nil {
-			tempFile.Close()
-			os.Remove(tempPath)
+			_ = tempFile.Close()
+			_ = os.Remove(tempPath)
 		}
 	}()
 

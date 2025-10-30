@@ -45,9 +45,6 @@ func TestPluginInput(t *testing.T) {
 		Data: []byte(`{"test":"data"}`),
 	}
 
-	if input == nil {
-		t.Error("Input should not be nil")
-	}
 	if input.Type != "generate" {
 		t.Error("Input type not set correctly")
 	}

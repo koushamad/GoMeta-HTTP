@@ -202,7 +202,7 @@ func TestPluginModuleProcess(t *testing.T) {
 	}
 
 	// Process (this will fail to load since we don't have a real plugin, but tests the flow)
-	err = module.Process(ctx)
+	_ = module.Process(ctx)
 	// We don't expect an error because Process continues even if plugins fail to load
 
 	// Verify results are stored in context

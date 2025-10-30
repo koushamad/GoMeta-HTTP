@@ -156,7 +156,7 @@ func TestResultCollector_GetByTarget(t *testing.T) {
 
 	// Test non-existent target
 	serviceResults := collector.GetByTarget(TargetService)
-	if serviceResults != nil && len(serviceResults) != 0 {
+	if len(serviceResults) != 0 {
 		t.Fatalf("Expected 0 service results, got %d", len(serviceResults))
 	}
 }

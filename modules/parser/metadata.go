@@ -179,10 +179,7 @@ func ClassifyType(typeStr string, allStructs []*StructDefinition) *TypeInfo {
 	}
 
 	// Handle pointer types
-	baseType := typeStr
-	if strings.HasPrefix(baseType, "*") {
-		baseType = strings.TrimPrefix(baseType, "*")
-	}
+	baseType := strings.TrimPrefix(typeStr, "*")
 
 	info.Classification = classifyBaseType(baseType, allStructs)
 

@@ -106,7 +106,7 @@ func (c *Composer) CreateBaseTemplate(name string, blocks map[string]string) err
 	if name == "" {
 		return fmt.Errorf("template name cannot be empty")
 	}
-	if blocks == nil || len(blocks) == 0 {
+	if len(blocks) == 0 {
 		return fmt.Errorf("blocks cannot be empty")
 	}
 

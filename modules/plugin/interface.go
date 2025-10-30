@@ -220,7 +220,7 @@ func (pi *PluginInput) ValidateInput() error {
 	if pi.Type == "" {
 		return ErrMissingInputType
 	}
-	if pi.Data == nil || len(pi.Data) == 0 {
+	if len(pi.Data) == 0 {
 		return ErrMissingInputData
 	}
 	return nil
@@ -232,7 +232,7 @@ func (po *PluginOutput) ValidateOutput() error {
 	if po.Metrics == nil {
 		return ErrMissingMetrics
 	}
-	if !po.Success && (po.Errors == nil || len(po.Errors) == 0) {
+	if !po.Success && len(po.Errors) == 0 {
 		return ErrMissingErrors
 	}
 	return nil
