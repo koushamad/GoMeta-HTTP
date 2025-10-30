@@ -417,7 +417,7 @@ func TestRPCIntegration_EnhancedClient(t *testing.T) {
 	// Get health report
 	report := client.GetHealthReport()
 	if report == nil {
-		t.Error("Health report should not be nil")
+		t.Fatal("Health report should not be nil")
 	}
 	if report.TotalChecks == 0 {
 		t.Error("Should have at least one health check")

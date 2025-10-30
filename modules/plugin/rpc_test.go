@@ -175,9 +175,6 @@ func TestRPCClientErrorHandling(t *testing.T) {
 	t.Run("metadata error returns empty", func(t *testing.T) {
 		// If Metadata() encounters an RPC error, it should return empty metadata
 		metadata := &PluginMetadata{}
-		if metadata == nil {
-			t.Error("PluginMetadata should not be nil")
-		}
 		// Empty metadata should have zero values
 		if metadata.Name != "" {
 			t.Error("empty metadata should have empty name")

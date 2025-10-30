@@ -278,7 +278,7 @@ func TestResolveTypeReference(t *testing.T) {
 	// Test finding existing struct
 	result := ResolveTypeReference("User", index)
 	if result == nil {
-		t.Error("expected non-nil result for User")
+		t.Fatal("expected non-nil result for User")
 	}
 	if result.Name != "User" {
 		t.Errorf("expected User, got %s", result.Name)
