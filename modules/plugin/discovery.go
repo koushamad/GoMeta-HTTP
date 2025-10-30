@@ -86,6 +86,12 @@ func discoverInDirectory(dir string, config *ManagerConfig, result *DiscoveryRes
 			continue
 		}
 
+		// Check for nil metadata (defensive programming)
+		if metadata == nil {
+			result.InvalidPlugins[metadataPath] = fmt.Errorf("plugin metadata is nil")
+			continue
+		}
+
 		// Validate plugin executable exists
 		execPath := filepath.Join(dir, metadata.EntryPoint)
 		if _, err := os.Stat(execPath); err != nil {

@@ -55,6 +55,12 @@ func (pm *PluginManager) DiscoverPlugins() ([]string, error) {
 
 	pluginNames := make([]string, 0, len(result.ValidPlugins))
 	for _, metadata := range result.ValidPlugins {
+		// Check for nil metadata (defensive programming)
+		if metadata == nil {
+			pm.logger.Warn("skipping nil plugin metadata")
+			continue
+		}
+
 		// Check if we've reached the plugin limit
 		if pm.config.MaxPlugins > 0 && len(pm.plugins) >= pm.config.MaxPlugins {
 			pm.logger.Warn("max plugins reached, skipping", "plugin", metadata.Name, "max", pm.config.MaxPlugins)

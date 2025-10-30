@@ -122,7 +122,9 @@ func StartPlugin(cfg *PluginProcessConfig) (*PluginProcess, error) {
 		},
 	})
 
+	pp.mu.Lock()
 	pp.client = client
+	pp.mu.Unlock()
 
 	// Start the plugin with timeout
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.StartupTimeout)
