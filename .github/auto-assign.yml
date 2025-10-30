@@ -1,0 +1,16 @@
+# Auto-assign configuration for GoMeta-HTTP
+# Automatically assigns reviewers to pull requests
+
+addReviewers: true
+addAssignees: false
+
+# Reviewers pool - one will be randomly selected
+reviewers:
+  - koushamad
+  # Add more reviewers here if available
+
+# Number of reviewers to assign per PR
+numberOfReviewers: 1
+
+# Skip draft PRs
+skipDraft: true
