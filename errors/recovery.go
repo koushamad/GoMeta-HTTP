@@ -636,7 +636,6 @@ func (cb *CircuitBreaker) Recover(fn func() error) error {
 					slog.Duration("time_since_open", timeSinceOpen),
 				)
 			}
-			state = StateHalfOpen
 		} else {
 			// Circuit still open, reject call
 			if cb.logger != nil {

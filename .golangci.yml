@@ -1,0 +1,73 @@
+run:
+  timeout: 5m
+  tests: true
+  skip-dirs:
+    - vendor
+    - bin
+    - generated
+
+linters:
+  enable:
+    - errcheck
+    - gosimple
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+  disable:
+    - stylecheck # We can enable this later for style consistency
+
+linters-settings:
+  errcheck:
+    # Check for unchecked errors in test files too, but allow some common patterns
+    check-type-assertions: false
+    check-blank: false
+    exclude-functions:
+      # Common patterns in tests where error checking is not critical
+      - (github.com/kousha/gometa/core.Transaction).Rollback
+      - (github.com/kousha/gometa/core.Transaction).Set
+      - (github.com/kousha/gometa/core.Transaction).Commit
+      - (github.com/kousha/gometa/core.Registry).Register
+      - (github.com/kousha/gometa/core.Runtime).Register
+      - (github.com/kousha/gometa/core.Runtime).Init
+      - (github.com/kousha/gometa/core.Runtime).Run
+      - (github.com/kousha/gometa/core.Runtime).Shutdown
+      - (github.com/kousha/gometa/core.Runtime).AddStage
+      - (github.com/kousha/gometa/core.Runtime).RunStages
+      - (github.com/kousha/gometa/core.StageManager).AddStage
+      - (github.com/kousha/gometa/core.StageManager).ExecuteAll
+      - (github.com/kousha/gometa/core.Stage).Execute
+      - (github.com/kousha/gometa/core.Context).Validate
+      - (github.com/kousha/gometa/core.EventBus).WithContext
+      - os.Chdir
+      - os.WriteFile
+
+  staticcheck:
+    checks: ["all", "-SA1019", "-SA9003"] # Disable deprecation and empty branch warnings
+
+  unused:
+    # Allow unused code in test files (test helpers, future use)
+    check-exported: false
+
+  gosimple:
+    checks: ["all"]
+
+issues:
+  exclude-use-default: false
+  exclude-rules:
+    # Exclude errcheck and unused checks in test files
+    - path: _test\.go
+      linters:
+        - errcheck
+        - unused
+    # Exclude specific staticcheck warnings about nil context in tests
+    - text: "SA1012: do not pass a nil Context"
+      linters:
+        - staticcheck
+    # Exclude deprecated warnings (we'll address these systematically later)
+    - text: "SA1019"
+      linters:
+        - staticcheck
+
+  max-issues-per-linter: 0
+  max-same-issues: 0

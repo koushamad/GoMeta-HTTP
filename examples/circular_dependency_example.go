@@ -33,7 +33,7 @@ func ExampleValidDependencies() {
 		}
 		fmt.Print(m.Name())
 	}
-	fmt.Println("\n")
+	fmt.Println()
 }
 
 // Example 2: Self-reference error

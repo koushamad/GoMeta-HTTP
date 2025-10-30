@@ -21,14 +21,28 @@ func getValidator() *validator.Validate {
 	validateOnce.Do(func() {
 		validate = validator.New()
 
-		// Register custom validators
-		validate.RegisterValidation("direxists", validateDirExists)
-		validate.RegisterValidation("dirreadable", validateDirReadable)
-		validate.RegisterValidation("dirwritable", validateDirWritable)
-		validate.RegisterValidation("loglevel", validateLogLevel)
-		validate.RegisterValidation("logformat", validateLogFormat)
-		validate.RegisterValidation("logoutput", validateLogOutput)
-		validate.RegisterValidation("alphanum_dash", validateAlphanumDash)
+		// Register custom validators - panic on failure as these are critical for validation
+		if err := validate.RegisterValidation("direxists", validateDirExists); err != nil {
+			panic(fmt.Sprintf("failed to register direxists validator: %v", err))
+		}
+		if err := validate.RegisterValidation("dirreadable", validateDirReadable); err != nil {
+			panic(fmt.Sprintf("failed to register dirreadable validator: %v", err))
+		}
+		if err := validate.RegisterValidation("dirwritable", validateDirWritable); err != nil {
+			panic(fmt.Sprintf("failed to register dirwritable validator: %v", err))
+		}
+		if err := validate.RegisterValidation("loglevel", validateLogLevel); err != nil {
+			panic(fmt.Sprintf("failed to register loglevel validator: %v", err))
+		}
+		if err := validate.RegisterValidation("logformat", validateLogFormat); err != nil {
+			panic(fmt.Sprintf("failed to register logformat validator: %v", err))
+		}
+		if err := validate.RegisterValidation("logoutput", validateLogOutput); err != nil {
+			panic(fmt.Sprintf("failed to register logoutput validator: %v", err))
+		}
+		if err := validate.RegisterValidation("alphanum_dash", validateAlphanumDash); err != nil {
+			panic(fmt.Sprintf("failed to register alphanum_dash validator: %v", err))
+		}
 	})
 	return validate
 }
@@ -71,7 +85,7 @@ func validateDirReadable(fl validator.FieldLevel) bool {
 	if err != nil {
 		return false
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }() // Explicitly ignore close error in validation context
 
 	// Try to read directory entries
 	_, err = file.Readdir(1)
@@ -102,11 +116,7 @@ func validateDirWritable(fl validator.FieldLevel) bool {
 	// Check write permissions by checking Unix permissions
 	// This is a simplified check; actual write access may depend on ACLs
 	mode := info.Mode()
-	if mode.Perm()&0200 != 0 {
-		return true
-	}
-
-	return false
+	return mode.Perm()&0200 != 0
 }
 
 // validateLogLevel checks if the log level is one of: debug, info, warn, error.

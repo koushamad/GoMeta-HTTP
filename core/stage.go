@@ -143,7 +143,19 @@ func (s *Stage) IsEnabled() bool {
 func (s *Stage) Metrics() StageMetrics {
 	s.metrics.mu.RLock()
 	defer s.metrics.mu.RUnlock()
-	return *s.metrics
+
+	// Return a copy without the mutex
+	return StageMetrics{
+		Name:            s.metrics.Name,
+		Status:          s.metrics.Status,
+		StartTime:       s.metrics.StartTime,
+		EndTime:         s.metrics.EndTime,
+		Duration:        s.metrics.Duration,
+		ModuleCount:     s.metrics.ModuleCount,
+		ModulesExecuted: s.metrics.ModulesExecuted,
+		ModulesFailed:   s.metrics.ModulesFailed,
+		Error:           s.metrics.Error,
+	}
 }
 
 // Execute runs the stage's lifecycle: BeforeStage hook -> modules -> AfterStage hook

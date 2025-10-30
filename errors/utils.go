@@ -202,7 +202,7 @@ func EnrichContextMap(err error, ctx map[string]interface{}) error {
 	var e *Error
 	if errors.As(err, &e) {
 		for k, v := range ctx {
-			e.WithContext(k, v)
+			e = e.WithContext(k, v).(*Error) // WithContext modifies in-place but also returns the error for chaining
 		}
 		return e
 	}
