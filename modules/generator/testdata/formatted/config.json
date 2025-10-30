@@ -1,0 +1,9 @@
+{
+  "name": "test",
+  "settings": {
+    "debug": true,
+    "retries": 3,
+    "timeout": 30
+  },
+  "version": "1.0.0"
+}

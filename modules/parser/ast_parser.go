@@ -170,15 +170,23 @@ func (p *ASTParser) extractStruct(
 	pkgName string,
 	filePath string,
 ) *StructDefinition {
+	comments := extractComments(doc)
+
+	// Parse annotations from comments
+	annotations, _ := ParseAnnotations(comments)
+	// Note: Ignoring errors here as they're not critical for AST parsing
+	// Invalid annotations will be caught during validation phase
+
 	return &StructDefinition{
-		Name:       typeSpec.Name.Name,
-		Package:    pkgName,
-		File:       filePath,
-		Comments:   extractComments(doc),
-		Fields:     p.extractFields(structType.Fields),
-		IsExported: isExported(typeSpec.Name.Name),
-		Line:       p.fileSet.Position(typeSpec.Pos()).Line,
-		Column:     p.fileSet.Position(typeSpec.Pos()).Column,
+		Name:        typeSpec.Name.Name,
+		Package:     pkgName,
+		File:        filePath,
+		Comments:    comments,
+		Fields:      p.extractFields(structType.Fields),
+		IsExported:  isExported(typeSpec.Name.Name),
+		Line:        p.fileSet.Position(typeSpec.Pos()).Line,
+		Column:      p.fileSet.Position(typeSpec.Pos()).Column,
+		Annotations: annotations,
 	}
 }
 
