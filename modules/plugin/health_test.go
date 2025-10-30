@@ -211,7 +211,7 @@ func TestHealthMonitor_RecordCheck(t *testing.T) {
 		t.Errorf("Expected 1 failed check, got %d", report.FailedChecks)
 	}
 
-	if !report.CurrentlyHealthy {
+	if report.CurrentlyHealthy {
 		t.Error("Current health should reflect last check (unhealthy)")
 	}
 }
