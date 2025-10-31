@@ -1,0 +1,33 @@
+{
+  "name": "validator",
+  "version": "1.0.0",
+  "author": "GoMeta Team",
+  "description": "Example validation plugin that validates data against rules",
+  "capabilities": [
+    "validate",
+    "field-validation",
+    "regex-validation",
+    "email-validation"
+  ],
+  "entry_point": "./validator",
+  "config": {
+    "type": "validator"
+  },
+  "security_policy": {
+    "max_memory_mb": 64,
+    "max_cpu_percent": 25,
+    "max_goroutines": 20,
+    "timeout": "10s",
+    "allowed_paths": [],
+    "denied_paths": [
+      "/etc/",
+      "/sys/",
+      "/proc/",
+      "/tmp/"
+    ],
+    "network_enabled": false,
+    "allowed_domains": [],
+    "allowed_protocols": [],
+    "capabilities": []
+  }
+}
