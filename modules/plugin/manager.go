@@ -1,0 +1,404 @@
+package plugin
+
+import (
+	"fmt"
+	"log/slog"
+	"os"
+	"os/exec"
+	"sync"
+	"time"
+
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-plugin"
+)
+
+// PluginManager manages the lifecycle of all plugins
+type PluginManager struct {
+	mu      sync.RWMutex
+	plugins map[string]*ManagedPlugin
+	config  *ManagerConfig
+	logger  *slog.Logger
+}
+
+// NewPluginManager creates a new PluginManager instance
+func NewPluginManager(config *ManagerConfig, logger *slog.Logger) *PluginManager {
+	if config == nil {
+		config = DefaultManagerConfig()
+	}
+
+	return &PluginManager{
+		plugins: make(map[string]*ManagedPlugin),
+		config:  config,
+		logger:  logger,
+	}
+}
+
+// DiscoverPlugins scans configured directories and returns discovered plugin names
+func (pm *PluginManager) DiscoverPlugins() ([]string, error) {
+	pm.logger.Info("discovering plugins", "dirs", pm.config.PluginDirs)
+
+	result, err := DiscoverPlugins(pm.config)
+	if err != nil {
+		return nil, fmt.Errorf("plugin discovery failed: %w", err)
+	}
+
+	pm.logger.Info("plugin discovery completed", "summary", result.Summary())
+
+	// Log invalid plugins
+	for path, err := range result.InvalidPlugins {
+		pm.logger.Warn("invalid plugin", "path", path, "error", err)
+	}
+
+	// Register discovered plugins
+	pm.mu.Lock()
+	defer pm.mu.Unlock()
+
+	pluginNames := make([]string, 0, len(result.ValidPlugins))
+	for _, metadata := range result.ValidPlugins {
+		// Check for nil metadata (defensive programming)
+		if metadata == nil {
+			pm.logger.Warn("skipping nil plugin metadata")
+			continue
+		}
+
+		// Check if we've reached the plugin limit
+		if pm.config.MaxPlugins > 0 && len(pm.plugins) >= pm.config.MaxPlugins {
+			pm.logger.Warn("max plugins reached, skipping", "plugin", metadata.Name, "max", pm.config.MaxPlugins)
+			break
+		}
+
+		// Create managed plugin in discovered state
+		managedPlugin := NewManagedPlugin(metadata)
+		pm.plugins[metadata.Name] = managedPlugin
+		pluginNames = append(pluginNames, metadata.Name)
+
+		pm.logger.Debug("plugin registered", "name", metadata.Name, "version", metadata.Version)
+	}
+
+	return pluginNames, nil
+}
+
+// LoadPlugin loads a plugin by starting its process and establishing RPC connection
+func (pm *PluginManager) LoadPlugin(name string) error {
+	pm.mu.Lock()
+	managedPlugin, exists := pm.plugins[name]
+	pm.mu.Unlock()
+
+	if !exists {
+		return fmt.Errorf("plugin not found: %s", name)
+	}
+
+	// Check if already loaded or running
+	if managedPlugin.state == PluginStateLoaded || managedPlugin.state == PluginStateRunning {
+		pm.logger.Debug("plugin already loaded", "name", name, "state", managedPlugin.state)
+		return nil
+	}
+
+	// Transition to loading state
+	if err := managedPlugin.TransitionTo(PluginStateLoading); err != nil {
+		return fmt.Errorf("cannot load plugin in state %s: %w", managedPlugin.state, err)
+	}
+
+	pm.logger.Info("loading plugin", "name", name, "path", managedPlugin.metadata.EntryPoint)
+
+	// Create plugin client with timeout
+	client, err := pm.createPluginClient(managedPlugin.metadata)
+	if err != nil {
+		managedPlugin.setError(err)
+		return fmt.Errorf("failed to create plugin client: %w", err)
+	}
+
+	// Store client and transition to loaded state
+	pm.mu.Lock()
+	managedPlugin.setClient(client)
+	pm.mu.Unlock()
+
+	pm.logger.Info("plugin loaded successfully", "name", name)
+	return nil
+}
+
+// createPluginClient creates a hashicorp/go-plugin client for the given plugin
+func (pm *PluginManager) createPluginClient(metadata *PluginMetadata) (*plugin.Client, error) {
+	// Create hashicorp logger adapter
+	// Use os.Stderr as output since slog.Handler is not an io.Writer
+	hcLogger := hclog.New(&hclog.LoggerOptions{
+		Name:   fmt.Sprintf("plugin-%s", metadata.Name),
+		Output: os.Stderr,
+		Level:  hclog.Debug,
+	})
+
+	// Configure plugin client
+	clientConfig := &plugin.ClientConfig{
+		HandshakeConfig: plugin.HandshakeConfig{
+			ProtocolVersion:  1,
+			MagicCookieKey:   "GOMETA_PLUGIN",
+			MagicCookieValue: "gometa",
+		},
+		Plugins:          make(map[string]plugin.Plugin), // Will be populated by specific plugin types
+		Cmd:              exec.Command(metadata.EntryPoint),
+		AllowedProtocols: []plugin.Protocol{plugin.ProtocolGRPC},
+		Logger:           hcLogger,
+		StartTimeout:     pm.config.LoadTimeout,
+	}
+
+	// Create and start the plugin client
+	client := plugin.NewClient(clientConfig)
+
+	// Wait for RPC connection with timeout
+	rpcClient, err := client.Client()
+	if err != nil {
+		client.Kill()
+		return nil, fmt.Errorf("failed to get RPC client: %w", err)
+	}
+
+	// Verify connection is alive
+	if err := rpcClient.Ping(); err != nil {
+		client.Kill()
+		return nil, fmt.Errorf("plugin ping failed: %w", err)
+	}
+
+	return client, nil
+}
+
+// InitializePlugin transitions a loaded plugin to running state
+func (pm *PluginManager) InitializePlugin(name string) error {
+	pm.mu.Lock()
+	managedPlugin, exists := pm.plugins[name]
+	pm.mu.Unlock()
+
+	if !exists {
+		return fmt.Errorf("plugin not found: %s", name)
+	}
+
+	if managedPlugin.state != PluginStateLoaded {
+		return fmt.Errorf("plugin must be loaded before initialization, current state: %s", managedPlugin.state)
+	}
+
+	pm.logger.Info("initializing plugin", "name", name)
+
+	// Transition to running state
+	if err := managedPlugin.TransitionTo(PluginStateRunning); err != nil {
+		return fmt.Errorf("failed to transition to running: %w", err)
+	}
+
+	pm.logger.Info("plugin initialized successfully", "name", name)
+	return nil
+}
+
+// GetPlugin retrieves a managed plugin by name
+func (pm *PluginManager) GetPlugin(name string) (*ManagedPlugin, error) {
+	pm.mu.RLock()
+	defer pm.mu.RUnlock()
+
+	managedPlugin, exists := pm.plugins[name]
+	if !exists {
+		return nil, fmt.Errorf("plugin not found: %s", name)
+	}
+
+	return managedPlugin, nil
+}
+
+// ListPlugins returns metadata for all registered plugins
+func (pm *PluginManager) ListPlugins() []*PluginInfo {
+	pm.mu.RLock()
+	defer pm.mu.RUnlock()
+
+	infos := make([]*PluginInfo, 0, len(pm.plugins))
+	for _, managedPlugin := range pm.plugins {
+		infos = append(infos, managedPlugin.ToPluginInfo())
+	}
+
+	return infos
+}
+
+// StopPlugin stops a single plugin and cleans up resources
+func (pm *PluginManager) StopPlugin(name string) error {
+	pm.mu.Lock()
+	managedPlugin, exists := pm.plugins[name]
+	pm.mu.Unlock()
+
+	if !exists {
+		return fmt.Errorf("plugin not found: %s", name)
+	}
+
+	if managedPlugin.state == PluginStateStopped {
+		pm.logger.Debug("plugin already stopped", "name", name)
+		return nil
+	}
+
+	pm.logger.Info("stopping plugin", "name", name)
+
+	// Kill the plugin process
+	if managedPlugin.client != nil {
+		managedPlugin.client.Kill()
+	}
+
+	// Mark as stopped
+	pm.mu.Lock()
+	managedPlugin.markStopped()
+	pm.mu.Unlock()
+
+	pm.logger.Info("plugin stopped", "name", name)
+	return nil
+}
+
+// StopAll stops all plugins gracefully
+func (pm *PluginManager) StopAll() error {
+	pm.logger.Info("stopping all plugins")
+
+	pm.mu.RLock()
+	names := make([]string, 0, len(pm.plugins))
+	for name := range pm.plugins {
+		names = append(names, name)
+	}
+	pm.mu.RUnlock()
+
+	var errors []error
+	for _, name := range names {
+		if err := pm.StopPlugin(name); err != nil {
+			errors = append(errors, err)
+			pm.logger.Error("failed to stop plugin", "name", name, "error", err)
+		}
+	}
+
+	if len(errors) > 0 {
+		return fmt.Errorf("failed to stop %d plugin(s)", len(errors))
+	}
+
+	pm.logger.Info("all plugins stopped")
+	return nil
+}
+
+// HealthCheck verifies a plugin is healthy and responsive
+func (pm *PluginManager) HealthCheck(name string) error {
+	pm.mu.RLock()
+	managedPlugin, exists := pm.plugins[name]
+	pm.mu.RUnlock()
+
+	if !exists {
+		return fmt.Errorf("plugin not found: %s", name)
+	}
+
+	if managedPlugin.state != PluginStateRunning {
+		return fmt.Errorf("plugin is not running: %s (state: %s)", name, managedPlugin.state)
+	}
+
+	if managedPlugin.client == nil {
+		return fmt.Errorf("plugin client is nil: %s", name)
+	}
+
+	// Check if plugin process is still alive
+	if managedPlugin.client.Exited() {
+		managedPlugin.setError(fmt.Errorf("plugin process exited unexpectedly"))
+		return fmt.Errorf("plugin process has exited: %s", name)
+	}
+
+	// Try to ping the RPC client
+	rpcClient, err := managedPlugin.client.Client()
+	if err != nil {
+		managedPlugin.setError(err)
+		return fmt.Errorf("failed to get RPC client for health check: %w", err)
+	}
+
+	if err := rpcClient.Ping(); err != nil {
+		managedPlugin.setError(err)
+		return fmt.Errorf("plugin ping failed: %w", err)
+	}
+
+	return nil
+}
+
+// GetStats returns statistics about managed plugins
+func (pm *PluginManager) GetStats() map[string]interface{} {
+	pm.mu.RLock()
+	defer pm.mu.RUnlock()
+
+	stats := map[string]interface{}{
+		"total_plugins": len(pm.plugins),
+		"by_state":      make(map[string]int),
+		"max_plugins":   pm.config.MaxPlugins,
+		"enabled":       pm.config.Enabled,
+	}
+
+	stateCount := make(map[string]int)
+	for _, managedPlugin := range pm.plugins {
+		stateCount[managedPlugin.state.String()]++
+	}
+
+	stats["by_state"] = stateCount
+	return stats
+}
+
+// LoadAndInitialize is a convenience method that loads and initializes a plugin
+func (pm *PluginManager) LoadAndInitialize(name string) error {
+	if err := pm.LoadPlugin(name); err != nil {
+		return fmt.Errorf("failed to load plugin: %w", err)
+	}
+
+	if err := pm.InitializePlugin(name); err != nil {
+		return fmt.Errorf("failed to initialize plugin: %w", err)
+	}
+
+	return nil
+}
+
+// LoadAndInitializeAll discovers, loads, and initializes all plugins
+func (pm *PluginManager) LoadAndInitializeAll() ([]string, error) {
+	// Discover plugins
+	pluginNames, err := pm.DiscoverPlugins()
+	if err != nil {
+		return nil, fmt.Errorf("plugin discovery failed: %w", err)
+	}
+
+	if len(pluginNames) == 0 {
+		pm.logger.Info("no plugins discovered")
+		return pluginNames, nil
+	}
+
+	// Load and initialize each plugin
+	loadedPlugins := make([]string, 0, len(pluginNames))
+	for _, name := range pluginNames {
+		if err := pm.LoadAndInitialize(name); err != nil {
+			pm.logger.Error("failed to load/initialize plugin", "name", name, "error", err)
+			continue
+		}
+
+		loadedPlugins = append(loadedPlugins, name)
+		pm.logger.Info("plugin ready", "name", name)
+	}
+
+	pm.logger.Info("plugin initialization complete",
+		"total", len(pluginNames),
+		"loaded", len(loadedPlugins),
+		"failed", len(pluginNames)-len(loadedPlugins))
+
+	return loadedPlugins, nil
+}
+
+// GetConfig returns the manager configuration (read-only)
+func (pm *PluginManager) GetConfig() *ManagerConfig {
+	return pm.config
+}
+
+// SetTimeout updates the plugin RPC timeout
+func (pm *PluginManager) SetTimeout(timeout time.Duration) {
+	pm.mu.Lock()
+	defer pm.mu.Unlock()
+	pm.config.PluginTimeout = timeout
+	pm.logger.Info("plugin timeout updated", "timeout", timeout)
+}
+
+// Count returns the number of registered plugins
+func (pm *PluginManager) Count() int {
+	pm.mu.RLock()
+	defer pm.mu.RUnlock()
+	return len(pm.plugins)
+}
+
+// HasPlugin checks if a plugin is registered
+func (pm *PluginManager) HasPlugin(name string) bool {
+	pm.mu.RLock()
+	defer pm.mu.RUnlock()
+	_, exists := pm.plugins[name]
+	return exists
+}

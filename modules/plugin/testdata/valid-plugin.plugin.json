@@ -1,0 +1,12 @@
+{
+  "name": "test-generator",
+  "version": "1.0.0",
+  "author": "GoMeta Team",
+  "description": "Test plugin for unit testing",
+  "capabilities": ["generator", "validator"],
+  "entry_point": "test-generator",
+  "config": {
+    "enabled": true,
+    "timeout": 30
+  }
+}

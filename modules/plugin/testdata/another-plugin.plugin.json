@@ -1,0 +1,8 @@
+{
+  "name": "transformer",
+  "version": "2.1.0",
+  "author": "Plugin Developer",
+  "description": "Data transformation plugin",
+  "capabilities": ["transformer"],
+  "entry_point": "transformer-binary"
+}
