@@ -40,7 +40,7 @@ enabled: false
 timeout: 60
 settings:
   api_key: secret123
-  debug: true
+  debug: "true"
 retry_policy:
   max_attempts: 5
   initial_delay_seconds: 2
@@ -61,7 +61,7 @@ retry_policy:
 		assert.False(t, config.Enabled)
 		assert.Equal(t, 60, config.Timeout)
 		assert.Equal(t, "secret123", config.Settings["api_key"])
-		assert.Equal(t, true, config.Settings["debug"])
+		assert.Equal(t, "true", config.Settings["debug"])
 		require.NotNil(t, config.RetryPolicy)
 		assert.Equal(t, 3, config.RetryPolicy.MaxAttempts) // Default value since Unmarshal doesn't override nested structs
 	})
@@ -89,9 +89,9 @@ func TestConfigManagerSaveConfig(t *testing.T) {
 		Version: "1.5.0",
 		Enabled: true,
 		Timeout: 45,
-		Settings: map[string]interface{}{
+		Settings: map[string]string{
 			"key1": "value1",
-			"key2": 42,
+			"key2": "42",
 		},
 		RetryPolicy: &RetryConfig{
 			MaxAttempts:         4,
@@ -247,7 +247,7 @@ func TestMergeConfigs(t *testing.T) {
 		Version: "1.0.0",
 		Enabled: true,
 		Timeout: 30,
-		Settings: map[string]interface{}{
+		Settings: map[string]string{
 			"key1": "base_value1",
 			"key2": "base_value2",
 		},
@@ -263,7 +263,7 @@ func TestMergeConfigs(t *testing.T) {
 		Version: "2.0.0",
 		Enabled: false,
 		Timeout: 60,
-		Settings: map[string]interface{}{
+		Settings: map[string]string{
 			"key2": "override_value2",
 			"key3": "override_value3",
 		},

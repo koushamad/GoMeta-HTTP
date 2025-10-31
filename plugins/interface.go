@@ -6,6 +6,7 @@ package plugins
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/hashicorp/go-plugin"
 	"github.com/kousha/gometa/core"
@@ -36,6 +37,8 @@ type ExtendedPlugin interface {
 
 // PluginStatus represents the current operational status of a plugin
 type PluginStatus struct {
+	// State represents the current state of the plugin
+	State string `json:"state,omitempty"`
 	// Healthy indicates if the plugin is operating normally
 	Healthy bool `json:"healthy"`
 	// Message provides additional status information
@@ -44,6 +47,10 @@ type PluginStatus struct {
 	LastCheck string `json:"last_check"`
 	// Metrics contains plugin-specific metrics
 	Metrics map[string]interface{} `json:"metrics,omitempty"`
+	// UptimeSeconds represents how long the plugin has been running
+	UptimeSeconds int64 `json:"uptime_seconds,omitempty"`
+	// LastActivityTimestamp is the time of the last plugin activity
+	LastActivityTimestamp time.Time `json:"last_activity_timestamp,omitempty"`
 }
 
 // PluginConfig represents the configuration for a plugin
@@ -54,12 +61,16 @@ type PluginConfig struct {
 	Version string `yaml:"version" json:"version" validate:"required,semver"`
 	// Enabled determines if the plugin should be active
 	Enabled bool `yaml:"enabled" json:"enabled"`
-	// Settings contains plugin-specific configuration
-	Settings map[string]interface{} `yaml:"settings" json:"settings"`
+	// Settings contains plugin-specific configuration as key-value pairs
+	Settings map[string]string `yaml:"settings" json:"settings"`
 	// Timeout specifies operation timeout in seconds
 	Timeout int `yaml:"timeout" json:"timeout" validate:"min=1,max=300"`
 	// RetryPolicy defines retry behavior for failures
 	RetryPolicy *RetryConfig `yaml:"retry_policy" json:"retry_policy"`
+	// Priority defines the plugin execution priority
+	Priority int `yaml:"priority" json:"priority"`
+	// Metadata contains additional plugin metadata
+	Metadata map[string]string `yaml:"metadata" json:"metadata"`
 }
 
 // RetryConfig defines retry behavior for plugin operations
@@ -78,8 +89,26 @@ type ConfigSchema struct {
 	Description string `json:"description"`
 	// Required lists required configuration fields
 	Required []string `json:"required"`
-	// Properties defines the schema for each configuration field
-	Properties map[string]PropertySchema `json:"properties"`
+	// Properties defines the schema for each configuration field (deprecated, use Fields)
+	Properties map[string]PropertySchema `json:"properties,omitempty"`
+	// Fields defines the schema for configuration fields
+	Fields []FieldSchema `json:"fields,omitempty"`
+}
+
+// FieldSchema defines the schema for a single configuration field
+type FieldSchema struct {
+	// Name is the field name
+	Name string `json:"name"`
+	// Type specifies the field type
+	Type string `json:"type"`
+	// Description provides field documentation
+	Description string `json:"description"`
+	// DefaultValue specifies the default value if not provided
+	DefaultValue string `json:"default_value,omitempty"`
+	// Required indicates if this field is required
+	Required bool `json:"required"`
+	// AllowedValues lists allowed values for this field
+	AllowedValues []string `json:"allowed_values,omitempty"`
 }
 
 // PropertySchema defines the schema for a single configuration property

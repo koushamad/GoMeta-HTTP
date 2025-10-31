@@ -2,6 +2,7 @@ package plugins
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 
 // MockPlugin implements ExtendedPlugin for testing
 type MockPlugin struct {
+	mu           sync.Mutex
 	name         string
 	version      string
 	capabilities []string
@@ -48,6 +50,8 @@ func (m *MockPlugin) Initialize(ctx context.Context, config PluginConfig) error 
 }
 
 func (m *MockPlugin) Execute(ctx context.Context, input interface{}) (interface{}, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if m.execError != nil {
 		return nil, m.execError
 	}
@@ -72,13 +76,20 @@ func (m *MockPlugin) HealthCheck(ctx context.Context) error {
 }
 
 func (m *MockPlugin) Status() PluginStatus {
+	state := "running"
+	if !m.healthy {
+		state = "unhealthy"
+	}
 	return PluginStatus{
+		State:     state,
 		Healthy:   m.healthy,
 		Message:   "mock plugin status",
 		LastCheck: time.Now().Format(time.RFC3339),
 		Metrics: map[string]interface{}{
 			"calls": 42,
 		},
+		UptimeSeconds:         100,
+		LastActivityTimestamp: time.Now(),
 	}
 }
 
@@ -110,6 +121,20 @@ func (m *MockPlugin) GetConfigSchema() ConfigSchema {
 				Default:     30,
 				Min:         floatPtr(1),
 				Max:         floatPtr(300),
+			},
+		},
+		Fields: []FieldSchema{
+			{
+				Name:        "api_key",
+				Type:        "string",
+				Description: "API key for authentication",
+				Required:    true,
+			},
+			{
+				Name:         "timeout",
+				Type:         "number",
+				Description:  "Operation timeout in seconds",
+				DefaultValue: "30",
 			},
 		},
 	}
@@ -303,9 +328,9 @@ func TestPluginConfig(t *testing.T) {
 		Version: "1.0.0",
 		Enabled: true,
 		Timeout: 30,
-		Settings: map[string]interface{}{
+		Settings: map[string]string{
 			"api_key": "secret",
-			"debug":   true,
+			"debug":   "true",
 		},
 		RetryPolicy: &RetryConfig{
 			MaxAttempts:         3,
@@ -319,7 +344,7 @@ func TestPluginConfig(t *testing.T) {
 	assert.True(t, config.Enabled)
 	assert.Equal(t, 30, config.Timeout)
 	assert.Equal(t, "secret", config.Settings["api_key"])
-	assert.Equal(t, true, config.Settings["debug"])
+	assert.Equal(t, "true", config.Settings["debug"])
 	assert.Equal(t, 3, config.RetryPolicy.MaxAttempts)
 	assert.Equal(t, 1, config.RetryPolicy.InitialDelaySeconds)
 	assert.Equal(t, 2.0, config.RetryPolicy.BackoffMultiplier)

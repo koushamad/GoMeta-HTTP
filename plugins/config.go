@@ -171,7 +171,7 @@ func (cm *ConfigManager) getDefaultConfig(pluginName string) *PluginConfig {
 		Version: "1.0.0",
 		Enabled: true,
 		Timeout: 30,
-		Settings: make(map[string]interface{}),
+		Settings: make(map[string]string),
 		RetryPolicy: &RetryConfig{
 			MaxAttempts:         3,
 			InitialDelaySeconds: 1,
@@ -223,7 +223,7 @@ func MergeConfigs(base, override *PluginConfig) *PluginConfig {
 		Version: override.Version,
 		Enabled: override.Enabled,
 		Timeout: override.Timeout,
-		Settings: make(map[string]interface{}),
+		Settings: make(map[string]string),
 	}
 
 	// Merge settings

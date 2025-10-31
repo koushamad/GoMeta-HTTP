@@ -122,11 +122,11 @@ func TestValidateConfigAgainstSchema(t *testing.T) {
 			name: "valid config",
 			config: &PluginConfig{
 				Name: "test",
-				Settings: map[string]interface{}{
+				Settings: map[string]string{
 					"api_key":  "secret123",
 					"endpoint": "https://api.example.com",
-					"port":     8080,
-					"debug":    true,
+					"port":     "8080",
+					"debug":    "true",
 					"mode":     "production",
 				},
 			},
@@ -136,7 +136,7 @@ func TestValidateConfigAgainstSchema(t *testing.T) {
 			name: "missing required field",
 			config: &PluginConfig{
 				Name: "test",
-				Settings: map[string]interface{}{
+				Settings: map[string]string{
 					"endpoint": "https://api.example.com",
 				},
 			},
@@ -147,20 +147,20 @@ func TestValidateConfigAgainstSchema(t *testing.T) {
 			name: "invalid type",
 			config: &PluginConfig{
 				Name: "test",
-				Settings: map[string]interface{}{
+				Settings: map[string]string{
 					"api_key":  "secret123",
 					"endpoint": "https://api.example.com",
 					"port":     "not-a-number", // Should be number
 				},
 			},
 			shouldError: true,
-			errorMsg:    "expected number",
+			errorMsg:    "invalid numeric string",
 		},
 		{
 			name: "invalid pattern",
 			config: &PluginConfig{
 				Name: "test",
-				Settings: map[string]interface{}{
+				Settings: map[string]string{
 					"api_key":  "secret123",
 					"endpoint": "not-a-url", // Doesn't match pattern
 				},
@@ -172,10 +172,10 @@ func TestValidateConfigAgainstSchema(t *testing.T) {
 			name: "number below minimum",
 			config: &PluginConfig{
 				Name: "test",
-				Settings: map[string]interface{}{
+				Settings: map[string]string{
 					"api_key":  "secret123",
 					"endpoint": "https://api.example.com",
-					"port":     0, // Below min of 1
+					"port":     "0", // Below min of 1
 				},
 			},
 			shouldError: true,
@@ -185,10 +185,10 @@ func TestValidateConfigAgainstSchema(t *testing.T) {
 			name: "number above maximum",
 			config: &PluginConfig{
 				Name: "test",
-				Settings: map[string]interface{}{
+				Settings: map[string]string{
 					"api_key":  "secret123",
 					"endpoint": "https://api.example.com",
-					"port":     70000, // Above max of 65535
+					"port":     "70000", // Above max of 65535
 				},
 			},
 			shouldError: true,
@@ -198,7 +198,7 @@ func TestValidateConfigAgainstSchema(t *testing.T) {
 			name: "invalid enum value",
 			config: &PluginConfig{
 				Name: "test",
-				Settings: map[string]interface{}{
+				Settings: map[string]string{
 					"api_key":  "secret123",
 					"endpoint": "https://api.example.com",
 					"mode":     "invalid", // Not in enum
@@ -246,15 +246,15 @@ func TestValidateType(t *testing.T) {
 		{"invalid string", 123, "string", true},
 		{"valid number float", 3.14, "number", false},
 		{"valid number int", 42, "number", false},
-		{"invalid number", "not-a-number", "number", true},
+		{"invalid number", "42", "number", false}, // String "42" is valid - will be parsed
 		{"valid integer", 42, "integer", false},
 		{"invalid integer", 3.14, "integer", true},
 		{"valid boolean", true, "boolean", false},
-		{"invalid boolean", "true", "boolean", true},
+		{"invalid boolean", "invalid", "boolean", true},
 		{"valid array", []interface{}{"a", "b"}, "array", false},
 		{"valid string array", []string{"a", "b"}, "array", false},
 		{"invalid array", "not-an-array", "array", true},
-		{"valid object", map[string]interface{}{"key": "value"}, "object", false},
+		{"valid object", map[string]string{"key": "value"}, "object", false},
 		{"invalid object", []string{"not", "object"}, "object", true},
 		{"unknown type", "value", "unknown", true},
 	}

@@ -4,6 +4,7 @@ package plugins
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
@@ -122,6 +123,8 @@ func (v *Validator) validateType(value interface{}, expectedType string) error {
 		switch value.(type) {
 		case float32, float64, int, int32, int64:
 			// Valid numeric types
+		case string:
+			// Allow string representation of numbers (will be validated in validateNumeric)
 		default:
 			return fmt.Errorf("expected number, got %T", value)
 		}
@@ -129,11 +132,21 @@ func (v *Validator) validateType(value interface{}, expectedType string) error {
 		switch value.(type) {
 		case int, int32, int64:
 			// Valid integer types
+		case string:
+			// Allow string representation of integers (will be validated in validateNumeric)
 		default:
 			return fmt.Errorf("expected integer, got %T", value)
 		}
 	case "boolean":
-		if _, ok := value.(bool); !ok {
+		switch v := value.(type) {
+		case bool:
+			// Valid boolean
+		case string:
+			// Allow string representation (will be validated as "true"/"false")
+			if v != "true" && v != "false" && v != "1" && v != "0" {
+				return fmt.Errorf("invalid boolean string: %s", v)
+			}
+		default:
 			return fmt.Errorf("expected boolean, got %T", value)
 		}
 	case "array":
@@ -144,7 +157,10 @@ func (v *Validator) validateType(value interface{}, expectedType string) error {
 			return fmt.Errorf("expected array, got %T", value)
 		}
 	case "object":
-		if _, ok := value.(map[string]interface{}); !ok {
+		switch value.(type) {
+		case map[string]interface{}, map[string]string:
+			// Valid object types
+		default:
 			return fmt.Errorf("expected object, got %T", value)
 		}
 	default:
@@ -168,6 +184,13 @@ func (v *Validator) validateNumeric(value interface{}, schema PropertySchema) er
 		numValue = float64(v)
 	case int64:
 		numValue = float64(v)
+	case string:
+		// Try to parse string as number
+		parsed, err := strconv.ParseFloat(v, 64)
+		if err != nil {
+			return fmt.Errorf("invalid numeric string: %s", v)
+		}
+		numValue = parsed
 	default:
 		return fmt.Errorf("invalid numeric type: %T", value)
 	}

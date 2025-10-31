@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package plugins;
+
+option go_package = "github.com/kousha/gometa/plugins/proto";
+
+// Plugin service definition
+service Plugin {
+    // Metadata operations
+    rpc GetName(Empty) returns (StringResponse);
+    rpc GetVersion(Empty) returns (StringResponse);
+    rpc GetCapabilities(Empty) returns (StringListResponse);
+    rpc GetDependencies(Empty) returns (StringListResponse);
+
+    // Lifecycle operations
+    rpc Initialize(InitializeRequest) returns (InitializeResponse);
+    rpc Execute(ExecuteRequest) returns (ExecuteResponse);
+    rpc Cleanup(Empty) returns (CleanupResponse);
+
+    // Health and status operations
+    rpc HealthCheck(Empty) returns (HealthCheckResponse);
+    rpc GetStatus(Empty) returns (StatusResponse);
+
+    // Configuration operations
+    rpc ValidateConfig(ValidateConfigRequest) returns (ValidateConfigResponse);
+    rpc GetConfigSchema(Empty) returns (ConfigSchemaResponse);
+
+    // Streaming operations for real-time communication
+    rpc StreamExecute(stream ExecuteRequest) returns (stream ExecuteResponse);
+    rpc StreamEvents(EventStreamRequest) returns (stream Event);
+}
+
+// Basic message types
+message Empty {}
+
+message StringResponse {
+    string value = 1;
+}
+
+message StringListResponse {
+    repeated string values = 1;
+}
+
+// Initialize messages
+message InitializeRequest {
+    PluginConfig config = 1;
+    map<string, string> metadata = 2;
+}
+
+message InitializeResponse {
+    bool success = 1;
+    string error = 2;
+    map<string, string> metadata = 3;
+}
+
+// Execute messages
+message ExecuteRequest {
+    bytes input = 1;
+    map<string, string> metadata = 2;
+    int32 timeout_seconds = 3;
+}
+
+message ExecuteResponse {
+    bytes output = 1;
+    bool success = 2;
+    string error = 3;
+    map<string, string> metadata = 4;
+    int64 execution_time_ms = 5;
+}
+
+// Cleanup messages
+message CleanupResponse {
+    bool success = 1;
+    string error = 2;
+}
+
+// Health check messages
+message HealthCheckResponse {
+    bool healthy = 1;
+    string message = 2;
+    map<string, string> details = 3;
+}
+
+// Status messages
+message StatusResponse {
+    string state = 1;
+    bool healthy = 2;
+    string message = 3;
+    map<string, string> metrics = 4;
+    int64 uptime_seconds = 5;
+    int64 last_activity_timestamp = 6;
+}
+
+// Configuration messages
+message PluginConfig {
+    string name = 1;
+    string version = 2;
+    map<string, string> settings = 3;
+    bool enabled = 4;
+    int32 priority = 5;
+}
+
+message ValidateConfigRequest {
+    PluginConfig config = 1;
+}
+
+message ValidateConfigResponse {
+    bool valid = 1;
+    repeated ValidationError errors = 2;
+}
+
+message ValidationError {
+    string field = 1;
+    string message = 2;
+    string code = 3;
+}
+
+message ConfigSchemaResponse {
+    string description = 1;
+    repeated FieldSchema fields = 2;
+    repeated string required = 3;
+}
+
+message FieldSchema {
+    string name = 1;
+    string type = 2;
+    string description = 3;
+    string default_value = 4;
+    bool required = 5;
+    repeated string allowed_values = 6;
+}
+
+// Event streaming messages
+message EventStreamRequest {
+    repeated string event_types = 1;
+    bool include_metadata = 2;
+}
+
+message Event {
+    string type = 1;
+    bytes data = 2;
+    int64 timestamp = 3;
+    map<string, string> metadata = 4;
+}
