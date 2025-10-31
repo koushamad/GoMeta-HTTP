@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -266,7 +267,8 @@ func TestPluginDiscovery_Watch(t *testing.T) {
 	pluginDir := filepath.Join(tmpDir, "watch-plugin")
 	require.NoError(t, os.MkdirAll(pluginDir, 0755))
 
-	// Track discovery events
+	// Track discovery events (with mutex for race-free access)
+	var mu sync.Mutex
 	events := make([]DiscoveryEvent, 0)
 	eventPlugins := make([]*DiscoveredPlugin, 0)
 
@@ -275,6 +277,8 @@ func TestPluginDiscovery_Watch(t *testing.T) {
 		EnableAutoReload: true,
 		WatchInterval:    100 * time.Millisecond,
 		OnChange: func(plugin *DiscoveredPlugin, event DiscoveryEvent) {
+			mu.Lock()
+			defer mu.Unlock()
 			events = append(events, event)
 			eventPlugins = append(eventPlugins, plugin)
 		},
@@ -309,7 +313,16 @@ func TestPluginDiscovery_Watch(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 
 	// Check that plugin was discovered
-	assert.Contains(t, events, EventPluginDiscovered)
+	mu.Lock()
+	discoveryFound := false
+	for _, e := range events {
+		if e == EventPluginDiscovered {
+			discoveryFound = true
+			break
+		}
+	}
+	mu.Unlock()
+	assert.True(t, discoveryFound, "expected EventPluginDiscovered")
 
 	// Update the manifest
 	manifest.Version = "2.0.0"
@@ -319,7 +332,16 @@ func TestPluginDiscovery_Watch(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 
 	// Check for update event
-	assert.Contains(t, events, EventPluginUpdated)
+	mu.Lock()
+	updateFound := false
+	for _, e := range events {
+		if e == EventPluginUpdated {
+			updateFound = true
+			break
+		}
+	}
+	mu.Unlock()
+	assert.True(t, updateFound, "expected EventPluginUpdated")
 
 	// Stop watching
 	pd.StopWatching()

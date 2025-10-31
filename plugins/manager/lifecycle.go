@@ -226,7 +226,7 @@ func (lm *LifecycleManager) Stop(name string) error {
 // performGracefulShutdown performs a graceful shutdown with timeout
 func (lm *LifecycleManager) performGracefulShutdown(entry *PluginEntry) error {
 	// Create timeout context
-	ctx, cancel := context.WithTimeout(lm.ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	// Shutdown channel
@@ -234,8 +234,8 @@ func (lm *LifecycleManager) performGracefulShutdown(entry *PluginEntry) error {
 
 	go func() {
 		// This would be where we actually stop the plugin process
-		// For now, we'll simulate it
-		time.Sleep(500 * time.Millisecond)
+		// For now, we'll simulate it with a shorter delay
+		time.Sleep(100 * time.Millisecond)
 		done <- nil
 	}()
 
@@ -481,13 +481,10 @@ func (lm *LifecycleManager) StopAll() error {
 
 // Shutdown performs a graceful shutdown of all plugins
 func (lm *LifecycleManager) Shutdown() error {
-	lm.mu.Lock()
-	defer lm.mu.Unlock()
-
 	// Cancel context to stop all goroutines
 	lm.cancel()
 
-	// Stop all plugins
+	// Stop all plugins (don't hold lock while calling StopAll to avoid deadlock)
 	if err := lm.StopAll(); err != nil {
 		return fmt.Errorf("failed to stop all plugins: %w", err)
 	}
