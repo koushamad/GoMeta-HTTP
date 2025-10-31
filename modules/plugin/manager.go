@@ -231,6 +231,19 @@ func (pm *PluginManager) ListPlugins() []*PluginInfo {
 	return infos
 }
 
+// GetPluginInfo returns metadata for a specific plugin
+func (pm *PluginManager) GetPluginInfo(name string) *PluginInfo {
+	pm.mu.RLock()
+	defer pm.mu.RUnlock()
+
+	managedPlugin, exists := pm.plugins[name]
+	if !exists {
+		return nil
+	}
+
+	return managedPlugin.ToPluginInfo()
+}
+
 // StopPlugin stops a single plugin and cleans up resources
 func (pm *PluginManager) StopPlugin(name string) error {
 	pm.mu.Lock()
