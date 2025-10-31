@@ -25,23 +25,23 @@ type LifecycleManager struct {
 
 // HealthChecker performs periodic health checks on a plugin
 type HealthChecker struct {
-	interval      time.Duration
-	timeout       time.Duration
-	maxFailures   int
-	failureCount  int
-	lastCheck     time.Time
-	lastSuccess   time.Time
-	isHealthy     bool
+	interval     time.Duration
+	timeout      time.Duration
+	maxFailures  int
+	failureCount int
+	lastCheck    time.Time
+	lastSuccess  time.Time
+	isHealthy    bool
 }
 
 // LifecycleHooks defines hooks for lifecycle events
 type LifecycleHooks struct {
-	BeforeStart  func(plugin Plugin) error
-	AfterStart   func(plugin Plugin)
-	BeforeStop   func(plugin Plugin) error
-	AfterStop    func(plugin Plugin)
+	BeforeStart   func(plugin Plugin) error
+	AfterStart    func(plugin Plugin)
+	BeforeStop    func(plugin Plugin) error
+	AfterStop     func(plugin Plugin)
 	OnHealthCheck func(plugin Plugin, healthy bool)
-	OnError      func(plugin Plugin, err error)
+	OnError       func(plugin Plugin, err error)
 }
 
 // NewLifecycleManager creates a new lifecycle manager
@@ -115,8 +115,8 @@ func (lm *LifecycleManager) Start(name string) error {
 				// We can't set Client directly here as we don't have access to registry
 				// Instead, we'll update through registry
 				if err := lm.registry.UpdateClient(name, &plugin.Client{}, struct{}{}); err != nil {
-				return fmt.Errorf("failed to update client: %w", err)
-			}
+					return fmt.Errorf("failed to update client: %w", err)
+				}
 			}
 
 			// Transition to loaded

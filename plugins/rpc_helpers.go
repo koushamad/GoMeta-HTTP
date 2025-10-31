@@ -55,9 +55,9 @@ func extractMetadata(ctx context.Context) map[string]string {
 
 // RPCRetryPolicy defines retry behavior for RPC calls
 type RPCRetryPolicy struct {
-	MaxAttempts     int
-	InitialBackoff  time.Duration
-	MaxBackoff      time.Duration
+	MaxAttempts       int
+	InitialBackoff    time.Duration
+	MaxBackoff        time.Duration
 	BackoffMultiplier float64
 }
 
@@ -122,10 +122,10 @@ func withRetry(ctx context.Context, policy *RPCRetryPolicy, fn func() error) err
 
 // RPCTimeout provides timeout configuration for RPC operations
 type RPCTimeout struct {
-	Connect   time.Duration
-	Execute   time.Duration
+	Connect     time.Duration
+	Execute     time.Duration
 	HealthCheck time.Duration
-	Cleanup   time.Duration
+	Cleanup     time.Duration
 }
 
 // DefaultRPCTimeout returns default timeout values

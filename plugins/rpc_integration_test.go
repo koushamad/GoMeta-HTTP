@@ -289,9 +289,9 @@ func TestErrorHandlingIntegration(t *testing.T) {
 
 		// Create a plugin that fails initially then succeeds
 		retryPlugin := &RetryMockPlugin{
-			MockPlugin:      *NewMockPlugin("retry-plugin"),
+			MockPlugin:            *NewMockPlugin("retry-plugin"),
 			failuresBeforeSuccess: 2,
-			attemptCounter:  &attempts,
+			attemptCounter:        &attempts,
 		}
 
 		lis := bufconn.Listen(bufSize)
@@ -417,7 +417,7 @@ func (s *SlowMockPlugin) Initialize(ctx context.Context, config PluginConfig) er
 type RetryMockPlugin struct {
 	MockPlugin
 	failuresBeforeSuccess int
-	attemptCounter       *int
+	attemptCounter        *int
 }
 
 func (r *RetryMockPlugin) Execute(ctx context.Context, input interface{}) (interface{}, error) {

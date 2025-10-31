@@ -9,17 +9,17 @@ import (
 
 // Manager is the main plugin manager that coordinates all components
 type Manager struct {
-	mu       sync.RWMutex
-	registry *Registry
-	state    *StateMachine
-	errors   *ErrorHandler
+	mu        sync.RWMutex
+	registry  *Registry
+	state     *StateMachine
+	errors    *ErrorHandler
 	lifecycle *LifecycleManager
-	metrics  *MetricsCollector
-	hooks    *LifecycleHooks
-	config   *ManagerConfig
-	ctx      context.Context
-	cancel   context.CancelFunc
-	started  bool
+	metrics   *MetricsCollector
+	hooks     *LifecycleHooks
+	config    *ManagerConfig
+	ctx       context.Context
+	cancel    context.CancelFunc
+	started   bool
 }
 
 // ManagerConfig contains configuration for the plugin manager
@@ -422,12 +422,12 @@ func (m *Manager) GetStats() map[string]interface{} {
 	defer m.mu.RUnlock()
 
 	stats := map[string]interface{}{
-		"started":     m.started,
-		"config":      m.config,
-		"registry":    m.registry.GetMetrics(),
-		"errors":      m.errors.GetStats(),
-		"lifecycle":   m.lifecycle.GetLifecycleStats(),
-		"metrics":     m.metrics.GetSummary(),
+		"started":   m.started,
+		"config":    m.config,
+		"registry":  m.registry.GetMetrics(),
+		"errors":    m.errors.GetStats(),
+		"lifecycle": m.lifecycle.GetLifecycleStats(),
+		"metrics":   m.metrics.GetSummary(),
 	}
 
 	// Count plugins by state

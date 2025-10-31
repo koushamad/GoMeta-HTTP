@@ -20,14 +20,14 @@ type ErrorCallback func(pluginName string, err error, errorType ErrorType)
 
 // CircuitBreaker implements the circuit breaker pattern for plugins
 type CircuitBreaker struct {
-	mu              sync.RWMutex
-	name            string
-	maxFailures     int
-	failureCount    int
-	lastFailureTime time.Time
-	state           CircuitState
-	resetTimeout    time.Duration
-	halfOpenCalls   int
+	mu               sync.RWMutex
+	name             string
+	maxFailures      int
+	failureCount     int
+	lastFailureTime  time.Time
+	state            CircuitState
+	resetTimeout     time.Duration
+	halfOpenCalls    int
 	maxHalfOpenCalls int
 }
 
@@ -318,12 +318,12 @@ func (cb *CircuitBreaker) GetStats() map[string]interface{} {
 	defer cb.mu.RUnlock()
 
 	stats := map[string]interface{}{
-		"name":              cb.name,
-		"state":             cb.state,
-		"failure_count":     cb.failureCount,
-		"max_failures":      cb.maxFailures,
-		"half_open_calls":   cb.halfOpenCalls,
-		"max_half_open":     cb.maxHalfOpenCalls,
+		"name":            cb.name,
+		"state":           cb.state,
+		"failure_count":   cb.failureCount,
+		"max_failures":    cb.maxFailures,
+		"half_open_calls": cb.halfOpenCalls,
+		"max_half_open":   cb.maxHalfOpenCalls,
 	}
 
 	if !cb.lastFailureTime.IsZero() {

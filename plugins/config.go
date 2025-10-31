@@ -167,10 +167,10 @@ func (cm *ConfigManager) setDefaults(v *viper.Viper, pluginName string) {
 // getDefaultConfig returns a default configuration for a plugin
 func (cm *ConfigManager) getDefaultConfig(pluginName string) *PluginConfig {
 	return &PluginConfig{
-		Name:    pluginName,
-		Version: "1.0.0",
-		Enabled: true,
-		Timeout: 30,
+		Name:     pluginName,
+		Version:  "1.0.0",
+		Enabled:  true,
+		Timeout:  30,
 		Settings: make(map[string]string),
 		RetryPolicy: &RetryConfig{
 			MaxAttempts:         3,
@@ -219,10 +219,10 @@ func MergeConfigs(base, override *PluginConfig) *PluginConfig {
 	}
 
 	merged := &PluginConfig{
-		Name:    override.Name,
-		Version: override.Version,
-		Enabled: override.Enabled,
-		Timeout: override.Timeout,
+		Name:     override.Name,
+		Version:  override.Version,
+		Enabled:  override.Enabled,
+		Timeout:  override.Timeout,
 		Settings: make(map[string]string),
 	}
 

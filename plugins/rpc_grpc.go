@@ -215,11 +215,11 @@ func (c *GRPCPluginClient) Status() PluginStatus {
 	}
 
 	return PluginStatus{
-		State:                resp.State,
-		Healthy:              resp.Healthy,
-		Message:              resp.Message,
-		Metrics:              metrics,
-		UptimeSeconds:        resp.UptimeSeconds,
+		State:                 resp.State,
+		Healthy:               resp.Healthy,
+		Message:               resp.Message,
+		Metrics:               metrics,
+		UptimeSeconds:         resp.UptimeSeconds,
 		LastActivityTimestamp: time.Unix(resp.LastActivityTimestamp, 0),
 	}
 }
@@ -636,10 +636,10 @@ type ConnectionPool struct {
 }
 
 type pooledConnection struct {
-	conn       *grpc.ClientConn
-	client     *GRPCPluginClient
-	lastUsed   time.Time
-	inUse      bool
+	conn     *grpc.ClientConn
+	client   *GRPCPluginClient
+	lastUsed time.Time
+	inUse    bool
 }
 
 // NewConnectionPool creates a new connection pool

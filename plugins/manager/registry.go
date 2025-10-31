@@ -315,8 +315,8 @@ func (r *Registry) GetMetrics() map[string]interface{} {
 	defer r.mu.RUnlock()
 
 	metrics := map[string]interface{}{
-		"total_plugins":     len(r.plugins),
-		"total_aliases":     len(r.byAlias),
+		"total_plugins":      len(r.plugins),
+		"total_aliases":      len(r.byAlias),
 		"total_capabilities": len(r.byCapability),
 	}
 

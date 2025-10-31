@@ -12,10 +12,10 @@ type MetricsCollector struct {
 	mu sync.RWMutex
 
 	// Prometheus metrics
-	loadTime      *prometheus.HistogramVec
-	execTime      *prometheus.HistogramVec
-	errorCount    *prometheus.CounterVec
-	stateGauge    *prometheus.GaugeVec
+	loadTime       *prometheus.HistogramVec
+	execTime       *prometheus.HistogramVec
+	errorCount     *prometheus.CounterVec
+	stateGauge     *prometheus.GaugeVec
 	operationCount *prometheus.CounterVec
 
 	// Internal metrics

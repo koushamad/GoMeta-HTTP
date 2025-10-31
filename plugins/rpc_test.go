@@ -75,7 +75,7 @@ func TestRPCServer(t *testing.T) {
 		err := server.Execute(args, &resp)
 		require.NoError(t, err)
 		assert.Equal(t, "output", resp.Output)
-		assert.NoError(t, resp.Error)
+		assert.Empty(t, resp.Error)
 		assert.True(t, mockPlugin.executed)
 	})
 

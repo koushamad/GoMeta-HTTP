@@ -17,10 +17,10 @@ type MockPlugin struct {
 	failOnStop   bool
 }
 
-func (mp *MockPlugin) Name() string             { return mp.name }
-func (mp *MockPlugin) Version() string          { return mp.version }
-func (mp *MockPlugin) Capabilities() []string   { return mp.capabilities }
-func (mp *MockPlugin) Dependencies() []string   { return mp.dependencies }
+func (mp *MockPlugin) Name() string           { return mp.name }
+func (mp *MockPlugin) Version() string        { return mp.version }
+func (mp *MockPlugin) Capabilities() []string { return mp.capabilities }
+func (mp *MockPlugin) Dependencies() []string { return mp.dependencies }
 
 // Helper function to create a mock plugin
 func newMockPlugin(name string) *MockPlugin {

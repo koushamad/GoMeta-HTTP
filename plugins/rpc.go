@@ -3,6 +3,7 @@ package plugins
 
 import (
 	"context"
+	"fmt"
 	"net/rpc"
 
 	"github.com/hashicorp/go-plugin"
@@ -95,7 +96,7 @@ type ExecuteArgs struct {
 // ExecuteResponse contains the response from the Execute RPC call
 type ExecuteResponse struct {
 	Output interface{}
-	Error  error
+	Error  string // Error as string for RPC marshaling
 }
 
 // Execute executes the plugin via RPC
@@ -106,7 +107,10 @@ func (c *RPCClient) Execute(ctx context.Context, input interface{}) (interface{}
 	if err != nil {
 		return nil, err
 	}
-	return resp.Output, resp.Error
+	if resp.Error != "" {
+		return nil, fmt.Errorf("%s", resp.Error)
+	}
+	return resp.Output, nil
 }
 
 // Cleanup cleans up the plugin via RPC
@@ -183,7 +187,9 @@ func (s *RPCServer) Initialize(args InitializeArgs, resp *error) error {
 func (s *RPCServer) Execute(args ExecuteArgs, resp *ExecuteResponse) error {
 	output, err := s.Impl.Execute(context.Background(), args.Input)
 	resp.Output = output
-	resp.Error = err
+	if err != nil {
+		resp.Error = err.Error()
+	}
 	return nil
 }
 

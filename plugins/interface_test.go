@@ -36,10 +36,10 @@ func NewMockPlugin(name string) *MockPlugin {
 	}
 }
 
-func (m *MockPlugin) Name() string                { return m.name }
-func (m *MockPlugin) Version() string             { return m.version }
-func (m *MockPlugin) Capabilities() []string      { return m.capabilities }
-func (m *MockPlugin) Dependencies() []string      { return m.dependencies }
+func (m *MockPlugin) Name() string           { return m.name }
+func (m *MockPlugin) Version() string        { return m.version }
+func (m *MockPlugin) Capabilities() []string { return m.capabilities }
+func (m *MockPlugin) Dependencies() []string { return m.dependencies }
 
 func (m *MockPlugin) Initialize(ctx context.Context, config PluginConfig) error {
 	if m.initError != nil {

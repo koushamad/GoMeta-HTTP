@@ -335,7 +335,7 @@ enabled: false
 `,
 		},
 		{
-			name: "not-a-config.txt",
+			name:    "not-a-config.txt",
 			content: "This should be ignored",
 		},
 	}

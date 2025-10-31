@@ -174,9 +174,9 @@ func TestGRPCClient(t *testing.T) {
 
 	t.Run("Initialize", func(t *testing.T) {
 		config := PluginConfig{
-			Name:    "test-plugin",
-			Version: "1.0.0",
-			Enabled: true,
+			Name:     "test-plugin",
+			Version:  "1.0.0",
+			Enabled:  true,
 			Metadata: map[string]string{"key": "value"},
 		}
 		err := client.Initialize(ctx, config)
