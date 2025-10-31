@@ -96,7 +96,6 @@ Related to #
 - [ ] Complex logic has explanatory comments
 - [ ] Public functions have godoc comments
 - [ ] README updated if needed (architecture, usage)
-- [ ] CHANGELOG updated with changes
 - [ ] API documentation for new endpoints
 
 ## Testing Performed
@@ -168,7 +167,6 @@ BenchmarkXxx    2000    800 ns/op     128 B/op    2 allocs/op
 - [ ] Test coverage maintained (≥80%)
 - [ ] Documentation updated
 - [ ] No merge conflicts
-- [ ] CHANGELOG.md updated
 
 ---
 
@@ -186,6 +184,6 @@ Please reference `.github/copilot-instructions.md` for comprehensive review guid
 🤖 **GitHub Copilot** will automatically review this PR against project standards.
 
 **🔗 Related Documentation:**
-- [CLAUDE.md](../CLAUDE.md) - Development patterns and guidance
-- [ARCHITECTURE.md](../ARCHITECTURE.md) - System architecture overview
+- [CLAUDE.md](https://github.com/iRavenIO/GoMeta/blob/master/CLAUDE.md) - Development patterns and guidance
+- [ARCHITECTURE.md](https://github.com/iRavenIO/GoMeta/blob/master/ARCHITECTURE.md) - System architecture overview
 - Module-specific README files
