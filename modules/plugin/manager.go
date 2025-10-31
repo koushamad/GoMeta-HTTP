@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"os"
@@ -18,6 +19,7 @@ type PluginManager struct {
 	plugins map[string]*ManagedPlugin
 	config  *ManagerConfig
 	logger  *slog.Logger
+	hooks   *EventHooks
 }
 
 // NewPluginManager creates a new PluginManager instance
@@ -26,11 +28,36 @@ func NewPluginManager(config *ManagerConfig, logger *slog.Logger) *PluginManager
 		config = DefaultManagerConfig()
 	}
 
+	// Create event hooks with slog adapter
+	hooks := NewEventHooks(false, &slogAdapter{logger: logger})
+
 	return &PluginManager{
 		plugins: make(map[string]*ManagedPlugin),
 		config:  config,
 		logger:  logger,
+		hooks:   hooks,
 	}
+}
+
+// slogAdapter adapts slog.Logger to the Logger interface
+type slogAdapter struct {
+	logger *slog.Logger
+}
+
+func (s *slogAdapter) Debug(msg string, args ...interface{}) {
+	s.logger.Debug(msg, args...)
+}
+
+func (s *slogAdapter) Info(msg string, args ...interface{}) {
+	s.logger.Info(msg, args...)
+}
+
+func (s *slogAdapter) Warn(msg string, args ...interface{}) {
+	s.logger.Warn(msg, args...)
+}
+
+func (s *slogAdapter) Error(msg string, args ...interface{}) {
+	s.logger.Error(msg, args...)
 }
 
 // DiscoverPlugins scans configured directories and returns discovered plugin names
@@ -94,6 +121,9 @@ func (pm *PluginManager) LoadPlugin(name string) error {
 		return nil
 	}
 
+	// Emit before load event
+	pm.hooks.Emit(context.Background(), NewEvent(EventBeforeLoad, name))
+
 	// Transition to loading state
 	if err := managedPlugin.TransitionTo(PluginStateLoading); err != nil {
 		return fmt.Errorf("cannot load plugin in state %s: %w", managedPlugin.state, err)
@@ -134,6 +164,10 @@ func (pm *PluginManager) LoadPlugin(name string) error {
 	pm.mu.Unlock()
 
 	pm.logger.Info("plugin loaded successfully", "name", name)
+
+	// Emit after load event
+	pm.hooks.Emit(context.Background(), NewEvent(EventAfterLoad, name))
+
 	return nil
 }
 
@@ -259,6 +293,9 @@ func (pm *PluginManager) StopPlugin(name string) error {
 		return nil
 	}
 
+	// Emit before shutdown event
+	pm.hooks.Emit(context.Background(), NewEvent(EventBeforeShutdown, name))
+
 	pm.logger.Info("stopping plugin", "name", name)
 
 	// Stop security monitoring if enabled
@@ -288,6 +325,10 @@ func (pm *PluginManager) StopPlugin(name string) error {
 	pm.mu.Unlock()
 
 	pm.logger.Info("plugin stopped", "name", name)
+
+	// Emit after shutdown event
+	pm.hooks.Emit(context.Background(), NewEvent(EventAfterShutdown, name))
+
 	return nil
 }
 
@@ -450,4 +491,9 @@ func (pm *PluginManager) HasPlugin(name string) bool {
 	defer pm.mu.RUnlock()
 	_, exists := pm.plugins[name]
 	return exists
+}
+
+// GetHooks returns the event hooks manager for subscribing to plugin events
+func (pm *PluginManager) GetHooks() *EventHooks {
+	return pm.hooks
 }
