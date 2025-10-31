@@ -1,0 +1,40 @@
+{
+  "name": "logger",
+  "version": "1.0.0",
+  "author": "GoMeta Team",
+  "description": "Example logging plugin that writes structured logs to a file",
+  "capabilities": [
+    "log",
+    "structured-logging"
+  ],
+  "entry_point": "./logger",
+  "config": {
+    "type": "logger",
+    "log_format": "json"
+  },
+  "security_policy": {
+    "max_memory_mb": 128,
+    "max_cpu_percent": 25,
+    "max_goroutines": 50,
+    "timeout": "30s",
+    "allowed_paths": [
+      {
+        "path": "./plugins/",
+        "read_only": false
+      },
+      {
+        "path": "/tmp/gometa-plugins/",
+        "read_only": false
+      }
+    ],
+    "denied_paths": [
+      "/etc/",
+      "/sys/",
+      "/proc/"
+    ],
+    "network_enabled": false,
+    "allowed_domains": [],
+    "allowed_protocols": [],
+    "capabilities": ["file-write"]
+  }
+}
