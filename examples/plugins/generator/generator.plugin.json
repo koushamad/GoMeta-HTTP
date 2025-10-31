@@ -1,0 +1,21 @@
+{
+  "name": "generator",
+  "version": "1.0.0",
+  "author": "GoMeta Team",
+  "description": "Example code generation plugin using Go templates",
+  "capabilities": ["generate", "template-generation"],
+  "entry_point": "./generator",
+  "config": {"type": "generator"},
+  "security_policy": {
+    "max_memory_mb": 128,
+    "max_cpu_percent": 50,
+    "max_goroutines": 50,
+    "timeout": "30s",
+    "allowed_paths": [{"path": "./", "read_only": false}],
+    "denied_paths": ["/etc/", "/sys/", "/proc/"],
+    "network_enabled": false,
+    "allowed_domains": [],
+    "allowed_protocols": [],
+    "capabilities": ["file-write"]
+  }
+}
