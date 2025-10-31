@@ -72,6 +72,10 @@ type PluginMetadata struct {
 
 	// Config holds plugin-specific configuration (optional)
 	Config map[string]interface{} `json:"config,omitempty"`
+
+	// SecurityPolicy defines custom security constraints for this plugin
+	// If nil, the default policy from ManagerConfig is used
+	SecurityPolicy *SecurityPolicy `json:"security_policy,omitempty"`
 }
 
 // ManagedPlugin represents a plugin under management by PluginManager
@@ -93,6 +97,9 @@ type ManagedPlugin struct {
 
 	// stoppedAt records when the plugin was stopped (nil if still running)
 	stoppedAt *time.Time
+
+	// sandbox provides security enforcement for this plugin
+	sandbox *SecuritySandbox
 }
 
 // GetMetadata returns the plugin's metadata (read-only)
@@ -147,6 +154,13 @@ type ManagerConfig struct {
 	// Zero or negative means unlimited
 	MaxPlugins int `json:"max_plugins"`
 
+	// SecurityEnabled controls whether security sandbox is enforced
+	SecurityEnabled bool `json:"security_enabled"`
+
+	// DefaultSecurityPolicy is the default security policy for plugins
+	// Individual plugins can override with their own policies
+	DefaultSecurityPolicy *SecurityPolicy `json:"default_security_policy,omitempty"`
+
 	// LoadTimeout is the maximum time to wait for a plugin to load
 	LoadTimeout time.Duration `json:"load_timeout"`
 
@@ -170,6 +184,8 @@ func DefaultManagerConfig() *ManagerConfig {
 		PluginTimeout:  10 * time.Second,
 		AllowedPlugins: []string{},
 		BlockedPlugins: []string{},
+		SecurityEnabled: true,  // Security enabled by default for safety
+		DefaultSecurityPolicy: DefaultSecurityPolicy(),
 	}
 }
 

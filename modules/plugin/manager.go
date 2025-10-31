@@ -101,6 +101,26 @@ func (pm *PluginManager) LoadPlugin(name string) error {
 
 	pm.logger.Info("loading plugin", "name", name, "path", managedPlugin.metadata.EntryPoint)
 
+	// Create security sandbox if enabled
+	if pm.config.SecurityEnabled {
+		policy := managedPlugin.metadata.SecurityPolicy
+		if policy == nil {
+			policy = pm.config.DefaultSecurityPolicy
+		}
+		if policy == nil {
+			policy = DefaultSecurityPolicy()
+		}
+
+		managedPlugin.sandbox = NewSecuritySandbox(policy)
+
+		// Start resource monitoring
+		if err := managedPlugin.sandbox.StartMonitoring(name); err != nil {
+			pm.logger.Warn("failed to start resource monitoring", "plugin", name, "error", err)
+		}
+
+		pm.logger.Debug("security sandbox created", "plugin", name, "network_enabled", policy.NetworkEnabled)
+	}
+
 	// Create plugin client with timeout
 	client, err := pm.createPluginClient(managedPlugin.metadata)
 	if err != nil {
@@ -227,6 +247,22 @@ func (pm *PluginManager) StopPlugin(name string) error {
 	}
 
 	pm.logger.Info("stopping plugin", "name", name)
+
+	// Stop security monitoring if enabled
+	if pm.config.SecurityEnabled && managedPlugin.sandbox != nil {
+		if err := managedPlugin.sandbox.StopMonitoring(name); err != nil {
+			pm.logger.Warn("failed to stop security monitoring", "plugin", name, "error", err)
+		}
+
+		// Log security violations if any
+		violations := managedPlugin.sandbox.GetViolations()
+		if len(violations) > 0 {
+			pm.logger.Warn("plugin had security violations", "plugin", name, "count", len(violations))
+			for _, v := range violations {
+				pm.logger.Debug("security violation", "type", v.Type, "message", v.Message, "timestamp", v.Timestamp)
+			}
+		}
+	}
 
 	// Kill the plugin process
 	if managedPlugin.client != nil {
