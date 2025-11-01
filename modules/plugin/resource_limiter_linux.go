@@ -155,7 +155,10 @@ func (e *LinuxResourceEnforcer) ApplyProcessLimits(pid int, maxProcs, maxFiles, 
 			Cur: uint64(maxProcs),
 			Max: uint64(maxProcs),
 		}
-		syscall.Setrlimit(syscall.RLIMIT_NPROC, rlim)
+		// RLIMIT_NPROC: const defined as 6 on Linux
+		// Using constant directly as syscall.RLIMIT_NPROC is not available on all platforms
+		const RLIMIT_NPROC = 6
+		syscall.Setrlimit(RLIMIT_NPROC, rlim)
 	}
 
 	return e.addProcessToCgroup(pid, cgroupPath)
