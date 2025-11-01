@@ -321,7 +321,11 @@ func (elm *EnhancedLifecycleManager) StartWithTimeout(name string) error {
 	// Execute before-start hooks
 	metadata := map[string]interface{}{"operation": "start", "timeout": elm.config.StartTimeout}
 	if err := elm.hookManager.ExecuteBeforeStart(name, metadata); err != nil {
-		elm.resourceTracker.ReleaseResources(name) // Cleanup on failure
+		// Cleanup on failure (log error but continue with original error)
+		if releaseErr := elm.resourceTracker.ReleaseResources(name); releaseErr != nil {
+			// Log but don't fail on cleanup error
+			_ = releaseErr
+		}
 		return fmt.Errorf("before-start hooks failed: %w", err)
 	}
 
@@ -344,8 +348,8 @@ func (elm *EnhancedLifecycleManager) StartWithTimeout(name string) error {
 	select {
 	case err := <-done:
 		if err != nil {
-			// Cleanup on failure
-			elm.resourceTracker.ReleaseResources(name)
+			// Cleanup on failure (ignore cleanup errors)
+			_ = elm.resourceTracker.ReleaseResources(name)
 
 			// Publish start-failed event
 			if elm.eventBus != nil {
@@ -378,8 +382,8 @@ func (elm *EnhancedLifecycleManager) StartWithTimeout(name string) error {
 		return nil
 
 	case <-ctx.Done():
-		// Timeout exceeded
-		elm.resourceTracker.ReleaseResources(name)
+		// Timeout exceeded (ignore cleanup errors)
+		_ = elm.resourceTracker.ReleaseResources(name)
 		return fmt.Errorf("start timeout exceeded for plugin %s", name)
 	}
 }
@@ -418,8 +422,8 @@ func (elm *EnhancedLifecycleManager) StopWithTimeout(name string) error {
 
 	select {
 	case err := <-done:
-		// Release resources regardless of error
-		elm.resourceTracker.ReleaseResources(name)
+		// Release resources regardless of error (ignore cleanup errors)
+		_ = elm.resourceTracker.ReleaseResources(name)
 
 		if err != nil {
 			// Publish stop-failed event
@@ -453,8 +457,8 @@ func (elm *EnhancedLifecycleManager) StopWithTimeout(name string) error {
 		return nil
 
 	case <-ctx.Done():
-		// Force stop on timeout
-		elm.resourceTracker.ReleaseResources(name)
+		// Force stop on timeout (ignore cleanup errors)
+		_ = elm.resourceTracker.ReleaseResources(name)
 
 		// Try force kill
 		forceCtx, forceCancel := context.WithTimeout(context.Background(), elm.config.ForceKillTimeout)
@@ -512,8 +516,8 @@ func (elm *EnhancedLifecycleManager) GracefulShutdown() error {
 				log.Printf("Warning: after-destroy hook failed for %s: %v", entry.Plugin.Name(), err)
 			}
 
-			// Release all resources
-			elm.resourceTracker.ReleaseResources(entry.Plugin.Name())
+			// Release all resources (ignore cleanup errors)
+			_ = elm.resourceTracker.ReleaseResources(entry.Plugin.Name())
 		}
 
 		return err

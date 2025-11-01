@@ -220,8 +220,8 @@ func (i *ProcessIsolator) StopIsolatedPlugin(pluginID string, timeout time.Durat
 		case <-done:
 			// Process exited gracefully
 		case <-time.After(timeout):
-			// Force kill after timeout
-			proc.cmd.Process.Kill()
+			// Force kill after timeout (ignore kill errors)
+			_ = proc.cmd.Process.Kill()
 			<-done
 		}
 	}
