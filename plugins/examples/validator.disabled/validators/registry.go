@@ -1,3 +1,5 @@
+//go:build ignore
+
 // Package validators provides the validator registry and built-in validators
 package validators
 

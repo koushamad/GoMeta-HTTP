@@ -1,3 +1,5 @@
+//go:build ignore
+
 // main_test.go - Comprehensive tests for the logger plugin
 package main
 

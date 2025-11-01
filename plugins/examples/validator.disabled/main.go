@@ -1,3 +1,5 @@
+//go:build ignore
+
 // Package main implements the Validator plugin for GoMeta.
 // This plugin provides comprehensive validation capabilities for Go structs,
 // demonstrating advanced usage of the GoMeta Plugin SDK.

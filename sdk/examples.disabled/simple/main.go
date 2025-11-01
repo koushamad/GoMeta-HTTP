@@ -1,3 +1,5 @@
+//go:build ignore
+
 // simple/main.go - A simple plugin example using the GoMeta SDK
 package main
 

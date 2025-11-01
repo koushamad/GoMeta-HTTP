@@ -1,3 +1,5 @@
+//go:build ignore
+
 // logger/main.go - A production-ready logger plugin demonstrating SDK usage
 package main
 
