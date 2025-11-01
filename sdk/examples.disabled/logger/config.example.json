@@ -1,0 +1,42 @@
+{
+  "outputs": [
+    {
+      "type": "file",
+      "format": "json",
+      "path": "/var/log/gometa/plugin.log",
+      "pretty_print": false,
+      "fields": {
+        "app": "gometa",
+        "component": "plugin"
+      }
+    },
+    {
+      "type": "stdout",
+      "format": "text",
+      "time_format": "2006-01-02 15:04:05.000",
+      "template": "",
+      "fields": {}
+    },
+    {
+      "type": "stderr",
+      "format": "structured",
+      "time_format": "2006-01-02T15:04:05.000Z07:00",
+      "fields": {
+        "env": "production"
+      }
+    }
+  ],
+  "buffer_enabled": true,
+  "buffer_size": 1000,
+  "flush_interval": "5s",
+  "rotation_enabled": true,
+  "max_file_size": 104857600,
+  "max_age": 7,
+  "max_backups": 3,
+  "compress_rotated": true,
+  "min_level": "info",
+  "include_fields": [],
+  "exclude_fields": ["password", "token", "secret", "key", "credential"],
+  "async_write": true,
+  "max_concurrent": 10
+}
