@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sync"
@@ -660,6 +661,9 @@ func convertToStringMap(data map[string]interface{}) map[string]string {
 			// Convert to JSON string for complex types
 			if bytes, err := json.Marshal(v); err == nil {
 				result[k] = string(bytes)
+			} else {
+				// Log marshaling error to prevent silent data loss
+				log.Printf("Warning: failed to marshal key '%s' to JSON: %v", k, err)
 			}
 		}
 	}

@@ -3,6 +3,7 @@ package manager
 import (
 	"context"
 	"fmt"
+	"log"
 	"sync"
 	"time"
 )
@@ -361,7 +362,7 @@ func (elm *EnhancedLifecycleManager) StartWithTimeout(name string) error {
 		// Execute after-start hooks
 		if err := elm.hookManager.ExecuteAfterStart(name, metadata); err != nil {
 			// Log but don't fail the operation
-			fmt.Printf("After-start hooks failed: %v\n", err)
+			log.Printf("Warning: after-start hooks failed: %v", err)
 		}
 
 		// Publish after-start event
@@ -436,7 +437,7 @@ func (elm *EnhancedLifecycleManager) StopWithTimeout(name string) error {
 		// Execute after-stop hooks
 		if err := elm.hookManager.ExecuteAfterStop(name, metadata); err != nil {
 			// Log but don't fail the operation
-			fmt.Printf("After-stop hooks failed: %v\n", err)
+			log.Printf("Warning: after-stop hooks failed: %v", err)
 		}
 
 		// Publish after-stop event
@@ -492,7 +493,7 @@ func (elm *EnhancedLifecycleManager) GracefulShutdown() error {
 	for _, entry := range elm.registry.List() {
 		if err := elm.hookManager.ExecuteBeforeDestroy(entry.Plugin.Name(), nil); err != nil {
 			// Log but continue shutdown
-			fmt.Printf("Before-destroy hook failed for %s: %v\n", entry.Plugin.Name(), err)
+			log.Printf("Warning: before-destroy hook failed for %s: %v", entry.Plugin.Name(), err)
 		}
 	}
 
@@ -508,7 +509,7 @@ func (elm *EnhancedLifecycleManager) GracefulShutdown() error {
 		for _, entry := range elm.registry.List() {
 			if err := elm.hookManager.ExecuteAfterDestroy(entry.Plugin.Name(), nil); err != nil {
 				// Log but don't fail
-				fmt.Printf("After-destroy hook failed for %s: %v\n", entry.Plugin.Name(), err)
+				log.Printf("Warning: after-destroy hook failed for %s: %v", entry.Plugin.Name(), err)
 			}
 
 			// Release all resources

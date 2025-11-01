@@ -4,6 +4,7 @@ package reload
 import (
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -214,7 +215,8 @@ func (bm *BackupManager) DeleteAllBackups(pluginName string) error {
 	// Delete all backup files
 	for _, backup := range backups {
 		if err := os.Remove(backup.BackupPath); err != nil && !os.IsNotExist(err) {
-			// Log error but continue
+			// Log error but continue with other backups
+			log.Printf("Warning: failed to remove backup file %s: %v", backup.BackupPath, err)
 			continue
 		}
 	}
@@ -255,7 +257,8 @@ func (bm *BackupManager) CleanupExpiredBackups(maxAge time.Duration) error {
 			if backup.CreatedAt.Before(cutoffTime) {
 				// Delete expired backup
 				if err := os.Remove(backup.BackupPath); err != nil && !os.IsNotExist(err) {
-					// Log error but continue
+					// Log error but continue with other backups
+					log.Printf("Warning: failed to remove expired backup %s: %v", backup.BackupPath, err)
 					continue
 				}
 			} else {

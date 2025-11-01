@@ -2,6 +2,7 @@ package manager
 
 import (
 	"fmt"
+	"log"
 	"sync"
 	"time"
 )
@@ -134,8 +135,8 @@ func (bus *LifecycleEventBus) Publish(event LifecycleEvent) {
 			case bus.buffer <- event:
 				// Event queued successfully
 			default:
-				// Buffer full, handle overflow
-				// In production, this could log or use a different strategy
+				// Buffer full, log overflow event
+				log.Printf("Warning: event buffer full, dropping event type=%s plugin=%s", event.Type, event.Plugin)
 			}
 		}
 	} else {
