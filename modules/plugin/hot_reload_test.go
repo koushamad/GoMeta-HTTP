@@ -329,10 +329,15 @@ func TestHotReload_RollbackOnFailure(t *testing.T) {
 		t.Fatalf("Failed to load and initialize plugin: %v", err)
 	}
 
-	// Delete the plugin file to simulate load failure
-	pluginPath := filepath.Join(tmpDir, pluginName+".plugin.json")
-	if err := os.Remove(pluginPath); err != nil {
-		t.Fatalf("Failed to remove plugin file: %v", err)
+	// Delete BOTH the plugin JSON and binary to simulate load failure
+	pluginJSONPath := filepath.Join(tmpDir, pluginName+".plugin.json")
+	if err := os.Remove(pluginJSONPath); err != nil {
+		t.Fatalf("Failed to remove plugin JSON file: %v", err)
+	}
+
+	pluginBinaryPath := filepath.Join(tmpDir, pluginName)
+	if err := os.Remove(pluginBinaryPath); err != nil {
+		t.Fatalf("Failed to remove plugin binary: %v", err)
 	}
 
 	config := &HotReloadConfig{
