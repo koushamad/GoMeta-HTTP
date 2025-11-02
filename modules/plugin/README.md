@@ -329,15 +329,145 @@ Data stored in core.Context:
 
 ---
 
+## Hot Reload Support
+
+### Overview
+
+The plugin system now includes **production-ready hot reload** capabilities, allowing you to update plugins without restarting the host application.
+
+### Features
+
+- **Atomic Reload**: Plugin updates are atomic - either succeed completely or roll back
+- **State Preservation**: Plugin state is backed up before reload and restored on success
+- **Version Tracking**: Full version history maintained across reloads
+- **Health Checking**: Automatic health verification after reload
+- **Graceful Degradation**: Failed reloads automatically restore previous version
+- **Parallel Reload**: Support for reloading multiple plugins concurrently
+
+### Usage
+
+```go
+import "github.com/kousha/gometa/plugins/reload"
+
+// Create hot reload manager
+hrm := reload.NewHotReloadManager(
+    pluginManager,
+    backupManager,
+    healthChecker,
+    versionManager,
+)
+
+// Reload single plugin
+result, err := hrm.ReloadPlugin("my-plugin")
+if err != nil {
+    log.Printf("Reload failed: %v", err)
+} else {
+    log.Printf("Reloaded from version %s to %s",
+        result.OldVersion, result.NewVersion)
+}
+
+// Reload all plugins
+results, err := hrm.ReloadAllPlugins()
+for name, result := range results {
+    if result.Error != nil {
+        log.Printf("%s: failed - %v", name, result.Error)
+    } else {
+        log.Printf("%s: success (v%s → v%s)",
+            name, result.OldVersion, result.NewVersion)
+    }
+}
+```
+
+### Reload Process
+
+1. **Validate**: Check plugin exists and is running
+2. **Backup**: Save current plugin state
+3. **Discover**: Detect new version from filesystem
+4. **Stop**: Gracefully stop old version
+5. **Load**: Load new plugin binary
+6. **Initialize**: Start new version with restored state
+7. **Health Check**: Verify new version is healthy
+8. **Rollback**: If health check fails, restore backup
+
+See [plugins/reload/README.md](../../plugins/reload/README.md) for complete documentation.
+
+---
+
+## Event System
+
+### Overview
+
+The plugin system includes a comprehensive **event system** for monitoring and reacting to plugin lifecycle events.
+
+### Features
+
+- **Async Event Distribution**: Non-blocking event publishing
+- **Event Filtering**: Selective event subscription with filters
+- **Event Registry**: Centralized event type management
+- **Buffer Management**: Configurable event buffers with overflow handling
+- **Worker Pools**: Concurrent event processing
+
+### Event Types
+
+| Event | When | Data |
+|-------|------|------|
+| `plugin.loading` | Plugin load starts | plugin name, metadata |
+| `plugin.loaded` | Plugin load complete | plugin info |
+| `plugin.initializing` | Plugin init starts | plugin name |
+| `plugin.active` | Plugin active | plugin info, uptime |
+| `plugin.stopping` | Plugin stop starts | plugin name, reason |
+| `plugin.stopped` | Plugin stopped | plugin name, duration |
+| `plugin.failed` | Plugin failure | plugin name, error |
+| `plugin.reloading` | Hot reload starts | plugin name, old version |
+| `plugin.reloaded` | Hot reload complete | plugin name, new version |
+
+### Usage
+
+```go
+import "github.com/kousha/gometa/plugins/events"
+
+// Create event manager
+eventMgr := events.NewManager(&events.ManagerConfig{
+    BufferSize:   1000,
+    WorkerCount:  4,
+    AsyncPublish: true,
+})
+
+// Subscribe to events
+eventMgr.Subscribe("plugin.*", func(event events.Event) {
+    log.Printf("Plugin event: %s - %v", event.Type, event.Data)
+})
+
+// Subscribe with filter
+filter := events.NewFilter().
+    WithType("plugin.loaded").
+    WithPluginName("my-plugin")
+
+eventMgr.SubscribeWithFilter(filter, func(event events.Event) {
+    log.Printf("My plugin loaded: %v", event.Data)
+})
+
+// Publish events
+eventMgr.Publish(events.Event{
+    Type:      "plugin.loaded",
+    PluginID:  "my-plugin",
+    Timestamp: time.Now(),
+    Data:      pluginInfo,
+})
+```
+
+See [plugins/events/README.md](../../plugins/events/README.md) for complete documentation.
+
+---
+
 ## Future Enhancements
 
 ### Planned Features
-- Plugin hot-reload support
-- Plugin versioning and updates
-- Plugin dependencies
-- Plugin sandboxing
-- Performance profiling
+- Plugin dependencies and version constraints
 - Plugin marketplace integration
+- Advanced performance profiling
+- Distributed plugin execution
+- Plugin templating system
 
 ### Extension Points
 - Custom plugin interfaces
@@ -372,6 +502,7 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 
 ---
 
-**Last Updated**: October 30, 2025
+**Last Updated**: November 2, 2025
 **Task**: PO-034 - Plugin Manager Core
 **Status**: ✅ Complete
+**PR #200**: Added hot reload support and event system
