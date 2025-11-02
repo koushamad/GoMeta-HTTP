@@ -831,7 +831,7 @@ func Benchmark{{.Name}}Plugin(b *testing.B) {
 	})
 
 	require.NoError(b, p.Init(ctx.Context))
-	defer p.Shutdown(ctx.Context)
+	defer func() { _ = p.Shutdown(ctx.Context) }()
 
 	b.ResetTimer()
 

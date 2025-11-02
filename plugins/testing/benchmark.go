@@ -90,7 +90,7 @@ func (r *BenchmarkRunner) Run(plugin plugins.ExtendedPlugin, opts BenchmarkOptio
 		result.Errors++
 		return result
 	}
-	defer plugin.Cleanup(ctx)
+	defer func() { _ = plugin.Cleanup(ctx) }()
 
 	// Warmup runs
 	for i := 0; i < opts.WarmupRuns; i++ {

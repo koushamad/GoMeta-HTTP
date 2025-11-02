@@ -239,7 +239,7 @@ func (i *ProcessIsolator) StopIsolatedPlugin(pluginID string, timeout time.Durat
 
 	// Clean up work directory
 	workDir := fmt.Sprintf("%s/%s", i.workDir, pluginID)
-	os.RemoveAll(workDir)
+	_ = os.RemoveAll(workDir)
 
 	return nil
 }
