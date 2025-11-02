@@ -60,37 +60,3 @@ func scanForIntegrationTests(modulePath string) (bool, error) {
 
 	return len(matches) > 0, nil
 }
-
-// getModuleFunctions scans a module to find exported functions/methods
-// that should be tested
-func getModuleFunctions(modulePath string) ([]string, error) {
-	pattern := filepath.Join(modulePath, "*.go")
-	files, err := filepath.Glob(pattern)
-	if err != nil {
-		return nil, fmt.Errorf("glob failed: %w", err)
-	}
-
-	var functions []string
-
-	for _, file := range files {
-		// Skip test files
-		if filepath.Base(file) == filepath.Base(file)+"_test.go" {
-			continue
-		}
-
-		// Parse file to find exported functions
-		// For now, we'll use a simple heuristic
-		// In a full implementation, we'd use go/parser to properly parse the AST
-		functions = append(functions, extractFunctions(file)...)
-	}
-
-	return functions, nil
-}
-
-// extractFunctions is a placeholder for proper AST parsing
-// In production, this should use go/parser to extract exported functions
-func extractFunctions(filePath string) []string {
-	// For now, return a placeholder
-	// Real implementation would parse the Go file and extract exported function names
-	return []string{}
-}
