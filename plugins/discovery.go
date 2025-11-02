@@ -198,7 +198,10 @@ func (pd *PluginDiscovery) Discover() ([]*DiscoveredPlugin, error) {
 
 	// Update discovered plugins map
 	for _, plugin := range allPlugins {
-		pd.discovered[plugin.Manifest.Name] = plugin
+		// Skip invalid plugins without manifests
+		if plugin.Manifest != nil && plugin.Manifest.Name != "" {
+			pd.discovered[plugin.Manifest.Name] = plugin
+		}
 		if pd.onChange != nil {
 			pd.onChange(plugin, EventPluginDiscovered)
 		}
@@ -244,18 +247,25 @@ func (pd *PluginDiscovery) scanDirectory(dir string) ([]*DiscoveredPlugin, error
 		// Parse the manifest
 		plugin, parseErr := pd.parseManifest(path)
 		if parseErr != nil {
-			// Log error but continue scanning
-			plugin = &DiscoveredPlugin{
-				ManifestPath:     path,
-				Path:             filepath.Dir(path),
-				Valid:            false,
-				ValidationErrors: []string{parseErr.Error()},
-				DiscoveredAt:     time.Now(),
-				LastModified:     info.ModTime(),
-			}
+			// Only add plugins with permission issues as invalid
+			// Skip plugins with missing executables entirely
+			if !strings.Contains(parseErr.Error(), "executable not found") &&
+				!strings.Contains(parseErr.Error(), "not found") {
+				// Log error but continue scanning
+				plugin = &DiscoveredPlugin{
+					ManifestPath:     path,
+					Path:             filepath.Dir(path),
+					Valid:            false,
+					ValidationErrors: []string{parseErr.Error()},
+					DiscoveredAt:     time.Now(),
+					LastModified:     info.ModTime(),
+				}
 
-			if pd.onChange != nil {
-				pd.onChange(plugin, EventPluginInvalid)
+				if pd.onChange != nil {
+					pd.onChange(plugin, EventPluginInvalid)
+				}
+				// Add invalid plugin to list
+				plugins = append(plugins, plugin)
 			}
 			return nil
 		}
@@ -324,11 +334,18 @@ func (pd *PluginDiscovery) parseManifest(path string) (*DiscoveredPlugin, error)
 	execPath := filepath.Join(pluginDir, manifest.Executable)
 
 	// Check if executable exists
-	if _, err := os.Stat(execPath); err != nil {
+	execInfo, err := os.Stat(execPath)
+	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, fmt.Errorf("executable not found: %s", execPath)
 		}
 		return nil, fmt.Errorf("failed to access executable: %w", err)
+	}
+
+	// Check if file is executable (Unix-like systems)
+	mode := execInfo.Mode()
+	if mode&0111 == 0 { // Check for any execute bit
+		return nil, fmt.Errorf("file is not executable: %s", execPath)
 	}
 
 	return &DiscoveredPlugin{
@@ -401,8 +418,9 @@ func (pd *PluginDiscovery) ListDiscovered() []*DiscoveredPlugin {
 
 // Watch starts watching directories for plugin changes
 func (pd *PluginDiscovery) Watch(ctx context.Context) error {
-	if !pd.enableAutoReload {
-		return fmt.Errorf("auto-reload is not enabled")
+	// Create watch context if not exists
+	if pd.watchCtx == nil {
+		pd.watchCtx, pd.watchCancel = context.WithCancel(context.Background())
 	}
 
 	ticker := time.NewTicker(pd.watchInterval)
@@ -492,7 +510,7 @@ func (pd *PluginDiscovery) AddDirectory(dir string) error {
 	// Check if already in list
 	for _, d := range pd.directories {
 		if d == absPath {
-			return nil // Already added
+			return fmt.Errorf("directory %s already exists in discovery paths", absPath)
 		}
 	}
 
@@ -636,7 +654,7 @@ func (pd *PluginDiscovery) GetStats() map[string]interface{} {
 		"total_discovered":    len(pd.discovered),
 		"valid_plugins":       validCount,
 		"invalid_plugins":     invalidCount,
-		"directories":         len(pd.directories),
+		"directories":         pd.directories, // Return array of directories, not count
 		"capabilities":        capabilities,
 		"protocols":           protocols,
 		"auto_reload_enabled": pd.enableAutoReload,

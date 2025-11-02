@@ -408,6 +408,9 @@ func TestDispatcher(t *testing.T) {
 			_ = dispatcher.DispatchAsync(context.Background(), event)
 		}
 
+		// Wait for some events to be processed
+		time.Sleep(50 * time.Millisecond)
+
 		// At least one should have failed with queue full
 		stats := dispatcher.GetStats()
 		assert.True(t, stats["events_received"].(int64) > 0)

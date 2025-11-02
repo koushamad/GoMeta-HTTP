@@ -193,7 +193,9 @@ func TestFramework_Assertions(t *testing.T) {
 		// Now assert lifecycle events occurred
 		events := []plugintesting.LifecycleEvent{
 			{Type: "initialize", Timestamp: time.Now()},
+			{Type: "initialize.complete", Timestamp: time.Now()},
 			{Type: "execute", Timestamp: time.Now()},
+			{Type: "execute.complete", Timestamp: time.Now()},
 		}
 
 		// This validates lifecycle events occurred

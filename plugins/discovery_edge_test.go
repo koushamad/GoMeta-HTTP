@@ -448,7 +448,7 @@ func TestPluginDiscovery_ManifestModification(t *testing.T) {
 		}
 	}
 
-	pd.Watch(ctx)
+	go pd.Watch(ctx)
 
 	// Modify manifest
 	time.Sleep(150 * time.Millisecond) // Let watch cycle start
@@ -570,7 +570,7 @@ func TestPluginDiscovery_OnChangeCallback(t *testing.T) {
 	// Start watching
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	pd.Watch(ctx)
+	go pd.Watch(ctx)
 
 	// Wait a moment for watch to start
 	time.Sleep(150 * time.Millisecond)
