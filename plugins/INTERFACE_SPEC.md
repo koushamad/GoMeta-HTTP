@@ -1,3 +1,32 @@
+---
+title: "GoMeta Plugin Interface Specification"
+type: "Reference"
+description: "Complete specification of plugin interface contracts including ExtendedPlugin interface, RPC protocols, configuration management, and validation requirements"
+status: "published"
+phase: "3"
+priority: "P1"
+created: "2025-10-30"
+updated: "2025-10-30"
+tags:
+  - "plugin-system"
+  - "interface"
+  - "specification"
+  - "api"
+  - "rpc"
+  - "phase-3"
+audience:
+  - "plugin-authors"
+  - "developers"
+  - "architects"
+complexity: "advanced"
+dependencies:
+  - "plugins/README.md"
+related_documents:
+  - "plugins/RPC_IMPLEMENTATION.md"
+  - "plugins/DISCOVERY.md"
+  - "sdk/README.md"
+---
+
 # Plugin Interface Specification
 
 ## Overview

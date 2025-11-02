@@ -1,3 +1,29 @@
+---
+title: "GoMeta Structured Logging with slog"
+type: "Guide"
+description: "Comprehensive guide to GoMeta's structured logging system using Go's standard library log/slog with configuration, best practices, and performance optimization"
+status: "published"
+created: "2025-10-28"
+updated: "2025-10-28"
+tags:
+  - "logging"
+  - "slog"
+  - "structured-logging"
+  - "observability"
+  - "debugging"
+  - "core-system"
+audience:
+  - "developers"
+  - "module-authors"
+complexity: "intermediate"
+dependencies:
+  - "core/logger.go"
+  - "core/config.go"
+related_documents:
+  - "VALIDATION.md"
+  - "core/TRANSACTION_EXAMPLES.md"
+---
+
 # Structured Logging with slog
 
 This document provides comprehensive guidance on GoMeta's structured logging system using Go's standard library `log/slog`.

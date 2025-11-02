@@ -387,6 +387,7 @@ func TestCanApply(t *testing.T) {
 	if canApply {
 		t.Error("Expected cannot apply (already applied)")
 	}
+	_ = reason // Suppress unused warning
 
 	// Test with failed migration blocking
 	migration2 := &Migration{

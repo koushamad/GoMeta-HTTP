@@ -791,3 +791,25 @@ func BenchmarkValidate(b *testing.B) {
 		config.Validate()
 	}
 }
+
+// TestConfigWatch tests the Watch function which is not yet implemented
+func TestConfigWatch(t *testing.T) {
+	config := DefaultConfig()
+
+	// Call the Watch function with a callback
+	err := config.Watch(func(c *Config) {
+		// This callback should not be called since Watch is not implemented
+		t.Error("Watch callback should not be called for unimplemented feature")
+	})
+
+	// Should return an error indicating it's not implemented
+	if err == nil {
+		t.Fatal("Expected error from unimplemented Watch function")
+	}
+
+	// Verify the error message
+	expectedMsg := "configuration watching not yet implemented"
+	if err.Error() != expectedMsg {
+		t.Errorf("Expected error message '%s', got '%s'", expectedMsg, err.Error())
+	}
+}

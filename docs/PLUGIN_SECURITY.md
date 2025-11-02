@@ -1,3 +1,32 @@
+---
+title: "GoMeta Plugin Security Sandbox"
+type: "Guide"
+description: "Multi-layered security sandbox for plugins with process isolation, resource limits, filesystem controls, network restrictions, and capability-based permissions"
+status: "published"
+phase: "3"
+priority: "P0"
+created: "2025-10-30"
+updated: "2025-10-30"
+tags:
+  - "plugin-system"
+  - "security"
+  - "sandbox"
+  - "isolation"
+  - "resource-control"
+  - "phase-3"
+audience:
+  - "security-engineers"
+  - "plugin-authors"
+  - "architects"
+complexity: "advanced"
+dependencies:
+  - "modules/plugin/SECURITY.md"
+  - "plugins/README.md"
+related_documents:
+  - "plugins/RPC_IMPLEMENTATION.md"
+  - "modules/plugin/README.md"
+---
+
 # Plugin Security Sandbox Documentation
 
 ## Overview
