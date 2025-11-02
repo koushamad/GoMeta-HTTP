@@ -77,7 +77,7 @@ func (e *LinuxResourceEnforcer) ApplyMemoryLimits(pid int, limit, swap int64) er
 	// Set swap limit (if supported)
 	swapMaxPath := filepath.Join(cgroupPath, "memory.swap.max")
 	if _, err := os.Stat(swapMaxPath); err == nil {
-		ioutil.WriteFile(swapMaxPath, []byte(strconv.FormatInt(swap, 10)), 0644)
+		_ = ioutil.WriteFile(swapMaxPath, []byte(strconv.FormatInt(swap, 10)), 0644)
 	}
 
 	return e.addProcessToCgroup(pid, cgroupPath)
@@ -137,7 +137,7 @@ func (e *LinuxResourceEnforcer) ApplyProcessLimits(pid int, maxProcs, maxFiles, 
 		// Try cgroups v1
 		pidsMaxPath = filepath.Join(cgroupPath, "pids", "pids.max")
 		if err := os.MkdirAll(filepath.Dir(pidsMaxPath), 0755); err == nil {
-			ioutil.WriteFile(pidsMaxPath, []byte(strconv.Itoa(maxProcs)), 0644)
+			_ = ioutil.WriteFile(pidsMaxPath, []byte(strconv.Itoa(maxProcs)), 0644)
 		}
 	}
 
@@ -147,7 +147,7 @@ func (e *LinuxResourceEnforcer) ApplyProcessLimits(pid int, maxProcs, maxFiles, 
 			Cur: uint64(maxFiles),
 			Max: uint64(maxFiles),
 		}
-		syscall.Setrlimit(syscall.RLIMIT_NOFILE, rlim)
+		_ = syscall.Setrlimit(syscall.RLIMIT_NOFILE, rlim)
 	}
 
 	if maxProcs > 0 {
@@ -158,7 +158,7 @@ func (e *LinuxResourceEnforcer) ApplyProcessLimits(pid int, maxProcs, maxFiles, 
 		// RLIMIT_NPROC: const defined as 6 on Linux
 		// Using constant directly as syscall.RLIMIT_NPROC is not available on all platforms
 		const RLIMIT_NPROC = 6
-		syscall.Setrlimit(RLIMIT_NPROC, rlim)
+		_ = syscall.Setrlimit(RLIMIT_NPROC, rlim)
 	}
 
 	return e.addProcessToCgroup(pid, cgroupPath)
@@ -266,7 +266,7 @@ func (e *LinuxResourceEnforcer) Cleanup(pid int) error {
 
 	// Try to remove the cgroup directory
 	// This will fail if there are still processes in it
-	os.RemoveAll(cgroupPath)
+	_ = os.RemoveAll(cgroupPath)
 
 	return nil
 }
@@ -295,7 +295,7 @@ func (e *LinuxResourceEnforcer) ensureCgroup(pid int) (string, error) {
 	subtreeControlPath := filepath.Join(e.cgroupPath, "cgroup.subtree_control")
 	if _, err := os.Stat(subtreeControlPath); err == nil {
 		controllers := "+cpu +memory +io +pids"
-		ioutil.WriteFile(subtreeControlPath, []byte(controllers), 0644)
+		_ = ioutil.WriteFile(subtreeControlPath, []byte(controllers), 0644)
 	}
 
 	e.pids[pid] = cgroupPath

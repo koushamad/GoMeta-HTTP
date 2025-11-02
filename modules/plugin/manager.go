@@ -129,7 +129,7 @@ func (pm *PluginManager) LoadPlugin(name string) error {
 	}
 
 	// Emit before load event
-	pm.hooks.Emit(context.Background(), NewEvent(EventBeforeLoad, name))
+	_ = pm.hooks.Emit(context.Background(), NewEvent(EventBeforeLoad, name))
 
 	// Transition to loading state
 	if err := managedPlugin.TransitionTo(PluginStateLoading); err != nil {
@@ -173,7 +173,7 @@ func (pm *PluginManager) LoadPlugin(name string) error {
 	pm.logger.Info("plugin loaded successfully", "name", name)
 
 	// Emit after load event
-	pm.hooks.Emit(context.Background(), NewEvent(EventAfterLoad, name))
+	_ = pm.hooks.Emit(context.Background(), NewEvent(EventAfterLoad, name))
 
 	return nil
 }
@@ -297,7 +297,7 @@ func (pm *PluginManager) StopPlugin(name string) error {
 	}
 
 	// Emit before shutdown event
-	pm.hooks.Emit(context.Background(), NewEvent(EventBeforeShutdown, name))
+	_ = pm.hooks.Emit(context.Background(), NewEvent(EventBeforeShutdown, name))
 
 	pm.logger.Info("stopping plugin", "name", name)
 
@@ -330,7 +330,7 @@ func (pm *PluginManager) StopPlugin(name string) error {
 	pm.logger.Info("plugin stopped", "name", name)
 
 	// Emit after shutdown event
-	pm.hooks.Emit(context.Background(), NewEvent(EventAfterShutdown, name))
+	_ = pm.hooks.Emit(context.Background(), NewEvent(EventAfterShutdown, name))
 
 	return nil
 }

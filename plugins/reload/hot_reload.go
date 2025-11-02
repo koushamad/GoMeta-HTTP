@@ -426,7 +426,7 @@ func (hrm *HotReloadManager) executeReload(reloadCtx *ReloadContext) {
 	hrm.metricsCollector.RecordReloadSuccess(reloadCtx.PluginName, duration)
 
 	// Update version in version manager
-	hrm.versionManager.RecordVersion(reloadCtx.PluginName, reloadCtx.NewVersion)
+	_ = hrm.versionManager.RecordVersion(reloadCtx.PluginName, reloadCtx.NewVersion)
 }
 
 // preserveState preserves the current state of a plugin

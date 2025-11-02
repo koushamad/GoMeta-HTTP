@@ -305,7 +305,7 @@ func (bm *BackupManager) cleanupOldBackups(pluginName string) {
 	// Keep only maxBackups, delete the rest
 	toDelete := backups[bm.maxBackups:]
 	for _, backup := range toDelete {
-		os.Remove(backup.BackupPath)
+		_ = os.Remove(backup.BackupPath)
 	}
 
 	bm.backups[pluginName] = backups[:bm.maxBackups]

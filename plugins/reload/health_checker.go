@@ -105,7 +105,7 @@ func (hc *DefaultHealthChecker) ScheduleHealthCheck(pluginName string, interval 
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				hc.CheckHealth(ctx, pluginName)
+				_ = hc.CheckHealth(ctx, pluginName)
 			}
 		}
 	}()

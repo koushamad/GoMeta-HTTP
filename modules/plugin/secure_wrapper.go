@@ -255,7 +255,7 @@ func (w *SecurePluginWrapper) Execute(ctx context.Context, args []string) error 
 
 		// Check if we should kill the plugin
 		if w.config.KillOnViolation && len(w.violations) >= w.config.MaxViolations {
-			w.isolator.StopIsolatedPlugin(w.pluginID, 5*time.Second)
+			_ = w.isolator.StopIsolatedPlugin(w.pluginID, 5*time.Second)
 		}
 	}
 
@@ -286,7 +286,7 @@ func (w *SecurePluginWrapper) Execute(ctx context.Context, args []string) error 
 		}
 	case <-execCtx.Done():
 		// Timeout or cancellation
-		w.isolator.StopIsolatedPlugin(w.pluginID, 5*time.Second)
+		_ = w.isolator.StopIsolatedPlugin(w.pluginID, 5*time.Second)
 		return fmt.Errorf("plugin execution timeout")
 	}
 
@@ -520,6 +520,6 @@ func (m *SecurityMonitor) handleViolation(violation SecurityViolation) {
 
 	if m.wrapper.config.KillOnViolation && totalViolations >= m.wrapper.config.MaxViolations {
 		// Stop the plugin
-		m.wrapper.Stop(5 * time.Second)
+		_ = m.wrapper.Stop(5 * time.Second)
 	}
 }
