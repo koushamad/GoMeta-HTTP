@@ -293,8 +293,9 @@ func TestTestHarness_Context(t *testing.T) {
 		plugin := plugintesting.NewSimpleFixturePlugin()
 		harness := framework.NewHarness(plugin)
 
-		// Use custom context
-		ctx := context.WithValue(context.Background(), "key", "value")
+		// Use custom context with custom type to avoid collisions
+		type contextKey string
+		ctx := context.WithValue(context.Background(), contextKey("key"), "value")
 		harness = harness.WithContext(ctx)
 
 		config := plugins.PluginConfig{Name: "test", Version: "1.0.0"}

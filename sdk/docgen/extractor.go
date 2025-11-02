@@ -595,6 +595,7 @@ func (e *Extractor) parseEnum(enumStr string) []interface{} {
 	return values
 }
 
+//nolint:unused // Reserved for nested field extraction functionality
 func (e *Extractor) extractNestedFields(fields []ParsedField) map[string]ConfigField {
 	result := make(map[string]ConfigField)
 	for _, field := range fields {

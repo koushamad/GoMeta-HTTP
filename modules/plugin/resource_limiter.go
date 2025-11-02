@@ -19,7 +19,7 @@ type ResourceLimiter struct {
 	// Memory Limits
 	memoryLimit    int64 // Maximum memory in bytes
 	memorySwap     int64 // Maximum swap in bytes
-	oomKillDisable bool  // Disable OOM killer
+	oomKillDisable bool  //nolint:unused // Disable OOM killer (reserved for future use)
 
 	// I/O Limits
 	diskReadBPS   int64 // Disk read bytes per second
@@ -38,7 +38,7 @@ type ResourceLimiter struct {
 
 	// Enforcement
 	enforcer ResourceEnforcer
-	monitor  *ResourceMonitor
+	monitor  *ResourceMonitor //nolint:unused // Reserved for resource monitoring integration
 	mu       sync.RWMutex
 }
 

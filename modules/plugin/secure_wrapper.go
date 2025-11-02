@@ -12,7 +12,7 @@ import (
 type SecurePluginWrapper struct {
 	pluginID      string
 	pluginPath    string
-	plugin        *Plugin
+	plugin        *Plugin //nolint:unused // Reserved for direct plugin reference
 	config        *SecureWrapperConfig
 
 	// Security components
