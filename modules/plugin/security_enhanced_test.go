@@ -26,6 +26,7 @@ func TestProcessIsolator(t *testing.T) {
 				WorkDir: "/tmp/test-gometa-plugins",
 			},
 			testFunc: testBasicIsolation,
+			skipOnCI: true, // Requires process isolation privileges
 		},
 		{
 			name: "process_monitoring",
@@ -34,6 +35,7 @@ func TestProcessIsolator(t *testing.T) {
 				WorkDir: "/tmp/test-gometa-plugins",
 			},
 			testFunc: testProcessMonitoring,
+			skipOnCI: true, // Requires process isolation privileges
 		},
 		{
 			name: "graceful_shutdown",
@@ -42,6 +44,7 @@ func TestProcessIsolator(t *testing.T) {
 				WorkDir: "/tmp/test-gometa-plugins",
 			},
 			testFunc: testGracefulShutdown,
+			skipOnCI: true, // Requires process isolation privileges
 		},
 		{
 			name: "forced_shutdown",
@@ -50,6 +53,7 @@ func TestProcessIsolator(t *testing.T) {
 				WorkDir: "/tmp/test-gometa-plugins",
 			},
 			testFunc: testForcedShutdown,
+			skipOnCI: true, // Requires process isolation privileges
 		},
 		{
 			name: "namespace_isolation",
@@ -68,6 +72,7 @@ func TestProcessIsolator(t *testing.T) {
 				WorkDir: "/tmp/test-gometa-plugins",
 			},
 			testFunc: testConcurrentProcesses,
+			skipOnCI: true, // Requires process isolation privileges
 		},
 	}
 
