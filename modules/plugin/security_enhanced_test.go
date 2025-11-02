@@ -565,7 +565,15 @@ func TestSecureWrapper(t *testing.T) {
 		{
 			name: "network_filtering",
 			config: &SecureWrapperConfig{
-				Policy:          DefaultSecurityPolicy(),
+				Policy: &SecurityPolicy{
+					NetworkEnabled:   true,
+					AllowedDomains:   []string{"example.com", "*.google.com"},
+					AllowedProtocols: []string{"https"},
+					MaxMemoryMB:      256,
+					MaxCPUPercent:    50,
+					MaxGoroutines:    100,
+					Timeout:          30 * time.Second,
+				},
 				IsolationConfig: DefaultIsolationConfig(),
 				ResourceConfig:  DefaultResourceLimiterConfig(),
 				NetworkConfig: &NetworkConfig{

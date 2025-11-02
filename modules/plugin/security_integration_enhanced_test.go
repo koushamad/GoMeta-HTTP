@@ -109,7 +109,7 @@ func testSecureWrapperValidation(t *testing.T) {
 			},
 			DeniedPaths: []string{"/etc", "/sys", "/proc"},
 			NetworkEnabled: true,
-			AllowedDomains: []string{"localhost", "*.test.com"},
+			AllowedDomains: []string{"localhost", "*.test.com", "*.example.org"},
 			AllowedProtocols: []string{"https", "grpc"},
 			Capabilities: []string{"read", "write", "execute"},
 		},

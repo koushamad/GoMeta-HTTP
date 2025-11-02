@@ -435,7 +435,14 @@ func (f *NetworkFilter) checkAccess(domain, protocol string) error {
 	if f.config.Mode == NetworkModeRestricted {
 		allowed := false
 		for _, allowedDomain := range f.config.AllowedDomains {
-			if domain == allowedDomain || strings.HasSuffix(domain, "."+allowedDomain) {
+			// Handle wildcard patterns (e.g., "*.google.com")
+			if strings.HasPrefix(allowedDomain, "*.") {
+				baseDomain := strings.TrimPrefix(allowedDomain, "*.")
+				if domain == baseDomain || strings.HasSuffix(domain, "."+baseDomain) {
+					allowed = true
+					break
+				}
+			} else if domain == allowedDomain || strings.HasSuffix(domain, "."+allowedDomain) {
 				allowed = true
 				break
 			}
