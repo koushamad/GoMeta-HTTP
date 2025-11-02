@@ -1716,3 +1716,82 @@ func TestLoggingIntegration_ComplexWorkflow(t *testing.T) {
 		t.Errorf("Expected 3 modules, got %d", len(all))
 	}
 }
+
+// ============================================================================
+// Additional Coverage Tests for Uncovered Functions
+// ============================================================================
+
+// TestNoDependencies tests the NoDependencies helper function
+func TestNoDependencies(t *testing.T) {
+	deps := NoDependencies()
+
+	if deps == nil {
+		t.Fatal("NoDependencies should return non-nil slice")
+	}
+
+	if len(deps) != 0 {
+		t.Errorf("Expected empty slice, got %d elements", len(deps))
+	}
+}
+
+// TestGetAllStages tests retrieving all registered stages
+func TestGetAllStages(t *testing.T) {
+	cfg := DefaultConfig()
+	rt := NewRuntime(cfg)
+
+	// Initially should be empty
+	stages := rt.GetAllStages()
+	if len(stages) != 0 {
+		t.Errorf("Expected 0 stages initially, got %d", len(stages))
+	}
+
+	// Add some stages
+	stage1 := NewStage("stage1", []Module{})
+	stage2 := NewStage("stage2", []Module{})
+
+	err := rt.AddStage(stage1)
+	assertNoError(t, err)
+
+	err = rt.AddStage(stage2)
+	assertNoError(t, err)
+
+	// Should now have 2 stages
+	stages = rt.GetAllStages()
+	if len(stages) != 2 {
+		t.Errorf("Expected 2 stages, got %d", len(stages))
+	}
+}
+
+// TestStageMetricsRetrieval tests retrieving stage metrics
+func TestStageMetricsRetrieval(t *testing.T) {
+	cfg := DefaultConfig()
+	rt := NewRuntime(cfg)
+
+	// Add a stage with some modules
+	stage := NewStage("test-stage", []Module{
+		newMockModuleWithOrder("module1"),
+	})
+
+	err := rt.AddStage(stage)
+	assertNoError(t, err)
+
+	// Enable stage mode and run
+	rt.EnableStageMode()
+
+	err = rt.Init()
+	assertNoError(t, err)
+
+	err = rt.RunStages()
+	assertNoError(t, err)
+
+	// Get metrics
+	metrics := rt.StageMetrics()
+	if metrics == nil {
+		t.Fatal("StageMetrics should return non-nil map")
+	}
+
+	// Verify test-stage metrics exist
+	if _, exists := metrics["test-stage"]; !exists {
+		t.Error("Expected metrics for test-stage")
+	}
+}

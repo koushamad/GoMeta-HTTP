@@ -1060,3 +1060,42 @@ func BenchmarkTopologicalSort(b *testing.B) {
 		}
 	}
 }
+
+// TestInvalidateCache tests the InvalidateCache function
+func TestInvalidateCache(t *testing.T) {
+	graph := NewDependencyGraph()
+
+	// Create mock modules
+	modA := newMockModule("A")
+	modB := newMockModuleWithDeps("B", "A")
+	modC := newMockModuleWithDeps("C", "B")
+
+	// Add some nodes
+	graph.AddNode("A", modA, []string{})
+	graph.AddNode("B", modB, []string{"A"})
+	graph.AddNode("C", modC, []string{"B"})
+
+	// First sort should populate the cache
+	order, err := graph.TopologicalSort()
+	if err != nil {
+		t.Fatalf("TopologicalSort failed: %v", err)
+	}
+
+	if len(order) != 3 {
+		t.Errorf("Expected 3 nodes in sorted order, got %d", len(order))
+	}
+
+	// Invalidate the cache
+	graph.InvalidateCache()
+
+	// Sort again - should recompute since cache is invalidated
+	order2, err := graph.TopologicalSort()
+	if err != nil {
+		t.Fatalf("TopologicalSort after invalidation failed: %v", err)
+	}
+
+	// Results should still be correct
+	if len(order2) != 3 {
+		t.Errorf("Expected 3 nodes in sorted order after invalidation, got %d", len(order2))
+	}
+}
