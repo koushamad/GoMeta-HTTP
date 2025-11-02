@@ -94,7 +94,7 @@ func (r *BenchmarkRunner) Run(plugin plugins.ExtendedPlugin, opts BenchmarkOptio
 
 	// Warmup runs
 	for i := 0; i < opts.WarmupRuns; i++ {
-		_ = plugin.Execute(ctx, opts.Input)
+		_, _ = plugin.Execute(ctx, opts.Input)
 	}
 
 	// Collect initial memory stats
