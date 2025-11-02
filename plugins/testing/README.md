@@ -1,3 +1,34 @@
+---
+title: "GoMeta Plugin Testing Framework"
+type: "Guide"
+description: "Comprehensive testing framework for GoMeta plugins with test harnesses, fixtures, mocks, assertions, benchmarks, and coverage analysis tools"
+status: "published"
+phase: "3"
+priority: "P1"
+created: "2025-11-01"
+updated: "2025-11-02"
+tags:
+  - "plugin-system"
+  - "testing"
+  - "test-framework"
+  - "fixtures"
+  - "mocks"
+  - "benchmarks"
+  - "phase-3"
+audience:
+  - "developers"
+  - "plugin-authors"
+  - "qa-engineers"
+complexity: "intermediate"
+dependencies:
+  - "plugins/README.md"
+  - "plugins/INTERFACE_SPEC.md"
+related_documents:
+  - "plugins/events/README.md"
+  - "plugins/reload/README.md"
+  - "plugins/manager/LIFECYCLE_MANAGEMENT.md"
+---
+
 # Plugin Testing Framework
 
 **Status**: ✅ Production Ready

@@ -1,3 +1,35 @@
+---
+title: "GoMeta Plugin Module"
+type: "Guide"
+description: "Production-ready plugin system for GoMeta enabling third-party extensions with process isolation, RPC communication, lifecycle management, and comprehensive testing"
+status: "published"
+phase: "3"
+priority: "P1"
+created: "2025-10-30"
+updated: "2025-11-02"
+tags:
+  - "plugin-system"
+  - "modules"
+  - "rpc"
+  - "isolation"
+  - "extensions"
+  - "phase-3"
+audience:
+  - "developers"
+  - "plugin-authors"
+  - "architects"
+complexity: "advanced"
+dependencies:
+  - "core/module.go"
+  - "plugins/README.md"
+related_documents:
+  - "plugins/events/README.md"
+  - "plugins/reload/README.md"
+  - "plugins/testing/README.md"
+  - "plugins/manager/LIFECYCLE_MANAGEMENT.md"
+  - "modules/plugin/SECURITY.md"
+---
+
 # Plugin Module - GoMeta Plugin System
 
 **Status**: ✅ Implemented and Tested

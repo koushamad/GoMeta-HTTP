@@ -1,3 +1,33 @@
+---
+title: "GoMeta Plugin Lifecycle Management"
+type: "Guide"
+description: "Comprehensive documentation for plugin lifecycle management including state machines, events, resource tracking, hooks, and health checking in GoMeta"
+status: "published"
+phase: "3"
+priority: "P1"
+created: "2025-11-01"
+updated: "2025-11-02"
+tags:
+  - "plugin-system"
+  - "lifecycle"
+  - "state-machine"
+  - "resource-tracking"
+  - "health-checks"
+  - "phase-3"
+audience:
+  - "developers"
+  - "plugin-authors"
+  - "architects"
+complexity: "advanced"
+dependencies:
+  - "plugins/README.md"
+  - "plugins/INTERFACE_SPEC.md"
+  - "plugins/events/README.md"
+related_documents:
+  - "plugins/reload/README.md"
+  - "plugins/testing/README.md"
+---
+
 # Plugin Lifecycle Management Documentation
 
 ## Overview

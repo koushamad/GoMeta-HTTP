@@ -1,3 +1,22 @@
+---
+title: "GoMeta Changelog"
+type: "Reference"
+description: "Complete changelog documenting all notable changes to the GoMeta code generation framework following Keep a Changelog format and Semantic Versioning"
+status: "published"
+created: "2025-10-30"
+updated: "2025-11-02"
+tags:
+  - "changelog"
+  - "releases"
+  - "history"
+  - "pr-tracking"
+  - "versioning"
+audience:
+  - "developers"
+  - "maintainers"
+  - "users"
+---
+
 # Changelog
 
 All notable changes to the GoMeta project will be documented in this file.

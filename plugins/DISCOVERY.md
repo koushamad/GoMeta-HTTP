@@ -1,3 +1,32 @@
+---
+title: "GoMeta Plugin Discovery System"
+type: "Guide"
+description: "Automatic plugin discovery system scanning directories for manifests, validating plugins, and integrating with lifecycle management for hot-reload"
+status: "published"
+phase: "3"
+priority: "P1"
+created: "2025-10-30"
+updated: "2025-10-30"
+tags:
+  - "plugin-system"
+  - "discovery"
+  - "hot-reload"
+  - "manifests"
+  - "automation"
+  - "phase-3"
+audience:
+  - "developers"
+  - "devops"
+  - "plugin-authors"
+complexity: "intermediate"
+dependencies:
+  - "plugins/README.md"
+  - "plugins/INTERFACE_SPEC.md"
+related_documents:
+  - "plugins/reload/README.md"
+  - "plugins/manager/LIFECYCLE_MANAGEMENT.md"
+---
+
 # Plugin Discovery System
 
 ## Overview

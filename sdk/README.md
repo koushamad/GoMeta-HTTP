@@ -1,3 +1,32 @@
+---
+title: "GoMeta Plugin SDK"
+type: "Guide"
+description: "Comprehensive SDK for developing GoMeta plugins with base implementations, helpers, utilities, testing framework, and code generation tools"
+status: "published"
+phase: "3"
+priority: "P1"
+created: "2025-10-30"
+updated: "2025-11-02"
+tags:
+  - "plugin-system"
+  - "sdk"
+  - "development"
+  - "code-generation"
+  - "scaffolding"
+  - "phase-3"
+audience:
+  - "plugin-authors"
+  - "developers"
+complexity: "intermediate"
+dependencies:
+  - "plugins/README.md"
+  - "plugins/INTERFACE_SPEC.md"
+related_documents:
+  - "plugins/testing/README.md"
+  - "plugins/events/README.md"
+  - "examples/plugins/logger/README.md"
+---
+
 # GoMeta Plugin SDK
 
 A comprehensive SDK for developing GoMeta plugins with ease. The SDK provides base implementations, helper functions, utilities, and code generation tools to simplify plugin development.

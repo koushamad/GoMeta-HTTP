@@ -1,3 +1,32 @@
+---
+title: "GoMeta Plugin Event System"
+type: "Guide"
+description: "Comprehensive guide to the Plugin Event System providing async event distribution, filtering, registry, and event-driven communication for GoMeta plugins"
+status: "published"
+phase: "3"
+priority: "P1"
+created: "2025-11-01"
+updated: "2025-11-02"
+tags:
+  - "plugin-system"
+  - "events"
+  - "async"
+  - "pub-sub"
+  - "event-driven"
+  - "phase-3"
+audience:
+  - "developers"
+  - "plugin-authors"
+complexity: "intermediate"
+dependencies:
+  - "plugins/README.md"
+  - "plugins/INTERFACE_SPEC.md"
+related_documents:
+  - "plugins/reload/README.md"
+  - "plugins/testing/README.md"
+  - "plugins/manager/LIFECYCLE_MANAGEMENT.md"
+---
+
 # Plugin Event System
 
 **Status**: ✅ Production Ready
