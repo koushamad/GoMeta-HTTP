@@ -530,6 +530,7 @@ func TestSecureWrapper(t *testing.T) {
 			name:     "basic_execution",
 			config:   DefaultSecureWrapperConfig(),
 			testFunc: testBasicExecution,
+			skipOnCI: true, // Requires process privileges not available in CI
 		},
 		{
 			name: "timeout_enforcement",
@@ -571,6 +572,7 @@ func TestSecureWrapper(t *testing.T) {
 				},
 			},
 			testFunc: testNetworkFiltering,
+			skipOnCI: true, // Network filtering requires privileges not available in CI
 		},
 		{
 			name: "file_access_control",

@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"os"
 	"testing"
 	"time"
 )
@@ -10,6 +11,7 @@ func TestSecuritySandboxEnhancedIntegration(t *testing.T) {
 	tests := []struct {
 		name     string
 		testFunc func(*testing.T)
+		skipOnCI bool
 	}{
 		{
 			name:     "resource_limiter_basic",
@@ -18,10 +20,12 @@ func TestSecuritySandboxEnhancedIntegration(t *testing.T) {
 		{
 			name:     "secure_wrapper_validation",
 			testFunc: testSecureWrapperValidation,
+			skipOnCI: true, // Requires process privileges not available in CI
 		},
 		{
 			name:     "network_filter_advanced",
 			testFunc: testNetworkFilterAdvanced,
+			skipOnCI: true, // Network filtering requires privileges not available in CI
 		},
 		{
 			name:     "violation_tracking",
@@ -43,6 +47,9 @@ func TestSecuritySandboxEnhancedIntegration(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			if tt.skipOnCI && os.Getenv("CI") == "true" {
+				t.Skip("Skipping test that requires privileges in CI")
+			}
 			tt.testFunc(t)
 		})
 	}
