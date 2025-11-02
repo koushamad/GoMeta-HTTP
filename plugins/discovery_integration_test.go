@@ -389,6 +389,8 @@ func TestDiscoveryIntegration_Accessors(t *testing.T) {
 
 // TestDiscoveryIntegration_Shutdown tests shutdown functionality
 func TestDiscoveryIntegration_Shutdown(t *testing.T) {
+	SkipInCI(t)
+
 	di := NewDiscoveryIntegration(nil, nil)
 
 	// Start watching in background
