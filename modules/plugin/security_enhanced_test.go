@@ -295,6 +295,7 @@ func TestResourceLimiter(t *testing.T) {
 				MaxProcesses: 10,
 			},
 			testFunc: testBasicLimits,
+			skipOnCI: true, // Requires resource limit privileges
 		},
 		{
 			name: "memory_limits",
@@ -302,6 +303,7 @@ func TestResourceLimiter(t *testing.T) {
 				MemoryMB: 64,
 			},
 			testFunc: testMemoryLimits,
+			skipOnCI: true, // Requires resource limit privileges
 		},
 		{
 			name: "file_descriptor_limits",
@@ -309,6 +311,7 @@ func TestResourceLimiter(t *testing.T) {
 				MaxOpenFiles: 50,
 			},
 			testFunc: testFileDescriptorLimits,
+			skipOnCI: true, // Requires resource limit privileges
 		},
 		{
 			name: "violation_detection",
@@ -318,6 +321,7 @@ func TestResourceLimiter(t *testing.T) {
 				MaxOpenFiles: 20,
 			},
 			testFunc: testViolationDetection,
+			skipOnCI: true, // Requires resource limit privileges
 		},
 		{
 			name: "dynamic_limit_updates",
@@ -326,6 +330,7 @@ func TestResourceLimiter(t *testing.T) {
 				MemoryMB:   256,
 			},
 			testFunc: testDynamicLimitUpdates,
+			skipOnCI: true, // Requires resource limit privileges
 		},
 		{
 			name: "resource_monitoring",
@@ -334,6 +339,7 @@ func TestResourceLimiter(t *testing.T) {
 				MemoryMB:   128,
 			},
 			testFunc: testResourceMonitoringEnhanced,
+			skipOnCI: true, // Requires resource limit privileges
 		},
 	}
 
