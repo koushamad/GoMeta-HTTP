@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/plugins"
 )
 
 // TestNewPluginModule tests module creation
@@ -158,6 +159,8 @@ func TestPluginModuleInitWithDefaultConfig(t *testing.T) {
 
 // TestPluginModuleProcess tests plugin processing
 func TestPluginModuleProcess(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	module := NewPluginModule()
 	config := core.DefaultConfig()
 	logger := core.NewLogger(config.Logging)

@@ -526,6 +526,12 @@ func testResourceMonitoringEnhanced(t *testing.T, limiter *ResourceLimiter) {
 
 // TestSecureWrapper tests the secure plugin wrapper
 func TestSecureWrapper(t *testing.T) {
+	// Skip when race detector is enabled - ThreadSanitizer runs out of memory in CI
+	// with these heavy integration tests (errno: 12 - ENOMEM)
+	if raceEnabled {
+		t.Skip("Skipping TestSecureWrapper with race detector due to ThreadSanitizer OOM in CI")
+	}
+
 	tests := []struct {
 		name     string
 		config   *SecureWrapperConfig
