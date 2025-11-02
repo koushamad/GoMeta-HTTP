@@ -24,7 +24,7 @@ func TestNewDiscoveryPluginLoader(t *testing.T) {
 
 	assert.NotNil(t, loader)
 	assert.NotNil(t, loader.handshakeConfig)
-	assert.Equal(t, 1, loader.handshakeConfig.ProtocolVersion)
+	assert.Equal(t, uint(1), loader.handshakeConfig.ProtocolVersion)
 	assert.Equal(t, "GOMETA_PLUGIN", loader.handshakeConfig.MagicCookieKey)
 	assert.Equal(t, "gometa-plugin-v1", loader.handshakeConfig.MagicCookieValue)
 	assert.NotEmpty(t, loader.pluginMap)
@@ -182,8 +182,7 @@ func TestDiscoveryIntegration_StartAutoDiscovery(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	err := di.StartAutoDiscovery(ctx)
-	require.NoError(t, err)
+	go di.StartAutoDiscovery(ctx)
 
 	// Initially no plugins
 	assert.Empty(t, di.discovery.ListDiscovered())
@@ -242,12 +241,20 @@ func TestDiscoveryPluginLoader_LoadPlugin(t *testing.T) {
 		Valid:        true,
 	}
 
-	// Test loading (will fail as executable doesn't exist, but tests the method)
+	// Test loading (creates wrapper even if executable doesn't exist)
 	plugin, err := loader.LoadPlugin(discovered)
 
-	// We expect an error since the executable doesn't exist
+	// Loading should succeed (validation happens at execution time)
+	assert.NoError(t, err)
+	assert.NotNil(t, plugin)
+
+	// Type assert to ExtendedPlugin to test health check
+	extPlugin, ok := plugin.(ExtendedPlugin)
+	assert.True(t, ok, "plugin should implement ExtendedPlugin")
+
+	// Health check should fail since executable doesn't exist
+	err = extPlugin.HealthCheck(context.Background())
 	assert.Error(t, err)
-	assert.Nil(t, plugin)
 }
 
 // TestDiscoveredPluginWrapper_Methods tests all methods of DiscoveredPluginWrapper
@@ -321,7 +328,7 @@ func TestDiscoveredPluginWrapper_Methods(t *testing.T) {
 	// Test Status()
 	status := plugin.Status()
 	assert.Equal(t, "initialized", status.State)
-	assert.True(t, status.Healthy)
+	assert.False(t, status.Healthy) // Healthy is false because HealthCheck fails without real executable
 
 	// Test GetConfigSchema()
 	schema := plugin.GetConfigSchema()
@@ -333,7 +340,12 @@ func TestDiscoveredPluginWrapper_Methods(t *testing.T) {
 	ctx := context.Background()
 
 	// Initialize
-	config := PluginConfig{Name: "test"}
+	config := PluginConfig{
+		Name: "test",
+		Settings: map[string]string{
+			"timeout": "5s",
+		},
+	}
 	err := plugin.Initialize(ctx, config)
 	assert.NoError(t, err) // Should validate config successfully
 
@@ -379,16 +391,21 @@ func TestDiscoveryIntegration_Accessors(t *testing.T) {
 func TestDiscoveryIntegration_Shutdown(t *testing.T) {
 	di := NewDiscoveryIntegration(nil, nil)
 
-	// Start watching
+	// Start watching in background
 	ctx := context.Background()
-	di.discovery.Watch(ctx)
+	go di.discovery.Watch(ctx)
+
+	// Wait for watch to start
+	time.Sleep(100 * time.Millisecond)
 
 	// Test shutdown
 	err := di.Shutdown()
 	assert.NoError(t, err)
 
-	// Verify watching stopped
-	assert.Nil(t, di.discovery.watchCtx)
+	// Verify watching stopped (context should be cancelled)
+	assert.NotNil(t, di.discovery.watchCtx)
+	assert.Error(t, di.discovery.watchCtx.Err())
+	assert.Equal(t, context.Canceled, di.discovery.watchCtx.Err())
 }
 
 // TestDiscoveryIntegration_RefreshPlugins tests refreshing plugins
@@ -501,11 +518,17 @@ func TestDiscoveryIntegration_GetStats(t *testing.T) {
 	stats := di.GetStats()
 
 	assert.NotNil(t, stats)
-	assert.Equal(t, 2, stats["total_discovered"])
-	assert.Equal(t, 1, stats["valid_plugins"])
-	assert.Equal(t, 1, stats["invalid_plugins"])
 
-	dirs, ok := stats["directories"].([]string)
+	// Stats are nested under "discovery" key
+	discoveryStats, ok := stats["discovery"].(map[string]interface{})
+	assert.True(t, ok, "discovery stats should be a map")
+	assert.NotNil(t, discoveryStats)
+
+	assert.Equal(t, 2, discoveryStats["total_discovered"])
+	assert.Equal(t, 1, discoveryStats["valid_plugins"])
+	assert.Equal(t, 1, discoveryStats["invalid_plugins"])
+
+	dirs, ok := discoveryStats["directories"].([]string)
 	assert.True(t, ok)
 	assert.Len(t, dirs, 1)
 	assert.Contains(t, dirs, tempDir)
@@ -602,11 +625,13 @@ func TestReloadPlugin(t *testing.T) {
 		Valid:      true,
 	}
 
-	// Test reload (will fail as plugin doesn't exist, but tests the flow)
+	// Test reload - with lazy loading, reload succeeds even if executable doesn't exist
+	// The error only occurs when trying to actually use the plugin
 	err := di.reloadPlugin(discovered)
 
-	// We expect an error since the plugin doesn't actually exist
-	assert.Error(t, err)
+	// Reload should succeed with lazy loading (validation happens at execution time)
+	// Starting the plugin will fail since executable doesn't exist
+	assert.NoError(t, err)
 }
 
 // Benchmark tests

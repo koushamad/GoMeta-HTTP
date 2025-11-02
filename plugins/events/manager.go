@@ -553,14 +553,22 @@ func (rc *RateCalculator) Rate() float64 {
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
 
-	if len(rc.samples) == 0 {
-		return 0
-	}
+	now := time.Now()
+	cutoff := now.Add(-rc.window)
 
-	// Count total events in window
+	// Remove expired samples and count valid ones
+	validSamples := make([]rateSample, 0)
 	total := 0
 	for _, sample := range rc.samples {
-		total += sample.count
+		if sample.timestamp.After(cutoff) {
+			validSamples = append(validSamples, sample)
+			total += sample.count
+		}
+	}
+	rc.samples = validSamples
+
+	if len(rc.samples) == 0 {
+		return 0
 	}
 
 	// Calculate rate
