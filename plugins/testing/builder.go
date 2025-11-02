@@ -2,6 +2,7 @@
 package testing
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -137,6 +138,10 @@ func (s *TestSuite) Run(t *testing.T) {
 			if test.Parallel {
 				t.Parallel()
 			}
+
+			// Reset plugin state before each test to ensure clean slate
+			// This is safe to ignore errors on - plugin might not have been initialized yet
+			_ = s.Plugin.Cleanup(context.Background())
 
 			// Create harness for this test
 			harness := s.framework.NewHarness(s.Plugin)
