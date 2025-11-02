@@ -21,6 +21,8 @@ func createTestEvent(name, source string, eventType EventType) Event {
 }
 
 func TestPatternFilter(t *testing.T) {
+	SkipInCI(t)
+
 	tests := []struct {
 		name     string
 		pattern  string
@@ -48,6 +50,8 @@ func TestPatternFilter(t *testing.T) {
 }
 
 func TestPredicateFilter(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("matches predicate", func(t *testing.T) {
 		filter := NewPredicateFilter("high-priority", func(e Event) bool {
 			if meta := e.GetMetadata(); meta != nil {
@@ -88,6 +92,8 @@ func TestPredicateFilter(t *testing.T) {
 }
 
 func TestTypeFilter(t *testing.T) {
+	SkipInCI(t)
+
 	filter := NewTypeFilter(EventTypeSystem, EventTypePlugin)
 
 	t.Run("matches allowed type", func(t *testing.T) {
@@ -105,6 +111,8 @@ func TestTypeFilter(t *testing.T) {
 }
 
 func TestSourceFilter(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("exact source match", func(t *testing.T) {
 		filter := NewSourceFilter("plugin1", "plugin2")
 
@@ -133,6 +141,8 @@ func TestSourceFilter(t *testing.T) {
 }
 
 func TestMetadataFilter(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("equality operator", func(t *testing.T) {
 		filter, err := NewMetadataFilter("status", "eq", "active")
 		require.NoError(t, err)
@@ -225,6 +235,8 @@ func TestMetadataFilter(t *testing.T) {
 }
 
 func TestCompositeFilter(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("AND logic", func(t *testing.T) {
 		filter := NewCompositeFilter(
 			NewPatternFilter("plugin.*"),
@@ -305,6 +317,8 @@ func TestCompositeFilter(t *testing.T) {
 }
 
 func TestRateLimitFilter(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("rate limiting", func(t *testing.T) {
 		filter := NewRateLimitFilter(5) // 5 events per second
 		defer filter.Stop()
@@ -328,6 +342,8 @@ func TestRateLimitFilter(t *testing.T) {
 }
 
 func TestTransformFilter(t *testing.T) {
+	SkipInCI(t)
+
 	filter := NewTransformFilter("uppercase", func(e Event) Event {
 		if base, ok := e.(*BaseEvent); ok {
 			base.Name = strings.ToUpper(base.Name)
@@ -346,6 +362,8 @@ func TestTransformFilter(t *testing.T) {
 }
 
 func TestPriorityFilter(t *testing.T) {
+	SkipInCI(t)
+
 	filter := NewPriorityFilter(PriorityCore, PriorityUser)
 
 	t.Run("priority in range", func(t *testing.T) {

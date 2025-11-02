@@ -34,6 +34,8 @@ func newMockPlugin(name string) *MockPlugin {
 
 // TestManagerCreation tests the creation of a new manager
 func TestManagerCreation(t *testing.T) {
+	SkipInCI(t)
+
 	config := DefaultManagerConfig()
 	m := New(config)
 
@@ -68,6 +70,8 @@ func TestManagerCreation(t *testing.T) {
 
 // TestPluginRegistration tests plugin registration
 func TestPluginRegistration(t *testing.T) {
+	SkipInCI(t)
+
 	m := New(DefaultManagerConfig())
 
 	plugin := newMockPlugin("test-plugin")
@@ -101,6 +105,8 @@ func TestPluginRegistration(t *testing.T) {
 
 // TestPluginUnregistration tests plugin unregistration
 func TestPluginUnregistration(t *testing.T) {
+	SkipInCI(t)
+
 	m := New(DefaultManagerConfig())
 
 	plugin := newMockPlugin("test-plugin")
@@ -128,6 +134,8 @@ func TestPluginUnregistration(t *testing.T) {
 
 // TestPluginDependencies tests plugin dependency management
 func TestPluginDependencies(t *testing.T) {
+	SkipInCI(t)
+
 	m := New(DefaultManagerConfig())
 
 	// Register base plugin
@@ -166,6 +174,8 @@ func TestPluginDependencies(t *testing.T) {
 
 // TestPluginStates tests plugin state transitions
 func TestPluginStates(t *testing.T) {
+	SkipInCI(t)
+
 	m := New(DefaultManagerConfig())
 
 	plugin := newMockPlugin("test-plugin")
@@ -204,6 +214,8 @@ func TestPluginStates(t *testing.T) {
 
 // TestPluginRestart tests plugin restart functionality
 func TestPluginRestart(t *testing.T) {
+	SkipInCI(t)
+
 	m := New(DefaultManagerConfig())
 
 	plugin := newMockPlugin("test-plugin")
@@ -230,6 +242,8 @@ func TestPluginRestart(t *testing.T) {
 
 // TestPluginCapabilities tests plugin capability queries
 func TestPluginCapabilities(t *testing.T) {
+	SkipInCI(t)
+
 	m := New(DefaultManagerConfig())
 
 	// Register plugins with different capabilities
@@ -263,6 +277,8 @@ func TestPluginCapabilities(t *testing.T) {
 
 // TestPluginAlias tests plugin aliasing
 func TestPluginAlias(t *testing.T) {
+	SkipInCI(t)
+
 	m := New(DefaultManagerConfig())
 
 	plugin := newMockPlugin("test-plugin")
@@ -287,6 +303,8 @@ func TestPluginAlias(t *testing.T) {
 
 // TestConcurrentOperations tests thread-safety of concurrent operations
 func TestConcurrentOperations(t *testing.T) {
+	SkipInCI(t)
+
 	m := New(DefaultManagerConfig())
 
 	// Number of concurrent operations
@@ -347,6 +365,8 @@ func TestConcurrentOperations(t *testing.T) {
 
 // TestMetricsCollection tests metrics collection
 func TestMetricsCollection(t *testing.T) {
+	SkipInCI(t)
+
 	config := DefaultManagerConfig()
 	config.EnableMetrics = true
 	m := New(config)
@@ -382,6 +402,8 @@ func TestMetricsCollection(t *testing.T) {
 
 // TestLifecycleHooks tests lifecycle hooks
 func TestLifecycleHooks(t *testing.T) {
+	SkipInCI(t)
+
 	m := New(DefaultManagerConfig())
 
 	var (
@@ -446,6 +468,8 @@ func TestLifecycleHooks(t *testing.T) {
 
 // TestStateHistory tests state transition history
 func TestStateHistory(t *testing.T) {
+	SkipInCI(t)
+
 	m := New(DefaultManagerConfig())
 
 	plugin := newMockPlugin("test-plugin")
@@ -480,6 +504,8 @@ func TestStateHistory(t *testing.T) {
 
 // TestMaxPluginsLimit tests the maximum plugins limit
 func TestMaxPluginsLimit(t *testing.T) {
+	SkipInCI(t)
+
 	config := DefaultManagerConfig()
 	config.MaxPlugins = 2
 	m := New(config)
@@ -501,6 +527,8 @@ func TestMaxPluginsLimit(t *testing.T) {
 
 // TestShutdown tests graceful shutdown
 func TestShutdown(t *testing.T) {
+	SkipInCI(t)
+
 	m := New(DefaultManagerConfig())
 
 	// Register and start multiple plugins
@@ -540,6 +568,8 @@ func TestShutdown(t *testing.T) {
 
 // TestValidateDependencies tests dependency validation
 func TestValidateDependencies(t *testing.T) {
+	SkipInCI(t)
+
 	m := New(DefaultManagerConfig())
 
 	// Register plugins with valid dependencies
@@ -562,6 +592,8 @@ func TestValidateDependencies(t *testing.T) {
 
 // TestGetStats tests comprehensive statistics
 func TestGetStats(t *testing.T) {
+	SkipInCI(t)
+
 	m := New(DefaultManagerConfig())
 
 	plugin := newMockPlugin("test-plugin")

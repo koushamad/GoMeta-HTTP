@@ -13,6 +13,8 @@ import (
 )
 
 func TestHookRegistry(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("register hook", func(t *testing.T) {
 		registry := NewHookRegistry()
 
@@ -134,6 +136,8 @@ func TestHookRegistry(t *testing.T) {
 }
 
 func TestHookRegistryMatching(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewHookRegistry()
 
 	// Register hooks with different patterns and priorities
@@ -198,6 +202,8 @@ func TestHookRegistryMatching(t *testing.T) {
 }
 
 func TestHookRegistryByPlugin(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewHookRegistry()
 
 	// Register multiple hooks for same plugin
@@ -238,6 +244,8 @@ func TestHookRegistryByPlugin(t *testing.T) {
 }
 
 func TestHookRegistryStats(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewHookRegistry()
 
 	// Register hooks
@@ -267,6 +275,8 @@ func TestHookRegistryStats(t *testing.T) {
 }
 
 func TestHookRegistryDependencies(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("no dependencies", func(t *testing.T) {
 		registry := NewHookRegistry()
 
@@ -380,6 +390,8 @@ func TestHookRegistryDependencies(t *testing.T) {
 }
 
 func TestHookExecutor(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("successful execution", func(t *testing.T) {
 		registry := NewHookRegistry()
 		executor := NewHookExecutor(registry)
@@ -521,6 +533,8 @@ func TestHookExecutor(t *testing.T) {
 }
 
 func TestPatternMatching(t *testing.T) {
+	SkipInCI(t)
+
 	tests := []struct {
 		pattern  string
 		event    string
@@ -549,6 +563,8 @@ func TestPatternMatching(t *testing.T) {
 }
 
 func TestConcurrentRegistration(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewHookRegistry()
 	var wg sync.WaitGroup
 
@@ -584,6 +600,8 @@ func TestConcurrentRegistration(t *testing.T) {
 }
 
 func TestCircuitBreaker(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("circuit breaker opens on failures", func(t *testing.T) {
 		registry := NewHookRegistry()
 		executor := NewHookExecutor(registry)

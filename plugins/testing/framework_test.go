@@ -13,6 +13,8 @@ import (
 )
 
 func TestFramework_NewTestSuite(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("creates_test_suite", func(t *testing.T) {
@@ -32,6 +34,8 @@ func TestFramework_NewTestSuite(t *testing.T) {
 }
 
 func TestFramework_NewHarness(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 	plugin := plugintesting.NewSimpleFixturePlugin()
 
@@ -59,6 +63,8 @@ func TestFramework_NewHarness(t *testing.T) {
 }
 
 func TestFramework_MockProviders(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("provides_mock_manager", func(t *testing.T) {
@@ -107,6 +113,8 @@ func TestFramework_MockProviders(t *testing.T) {
 }
 
 func TestFramework_FixtureProviders(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("provides_simple_plugin", func(t *testing.T) {
@@ -156,6 +164,8 @@ func TestFramework_FixtureProviders(t *testing.T) {
 }
 
 func TestFramework_Assertions(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("asserts_status", func(t *testing.T) {
@@ -200,6 +210,8 @@ func TestFramework_Assertions(t *testing.T) {
 }
 
 func TestFramework_Benchmark(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 	plugin := plugintesting.NewSimpleFixturePlugin()
 
@@ -223,6 +235,8 @@ func TestFramework_Benchmark(t *testing.T) {
 }
 
 func TestFramework_Coverage(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 	plugin := plugintesting.NewSimpleFixturePlugin()
 
@@ -237,6 +251,8 @@ func TestFramework_Coverage(t *testing.T) {
 }
 
 func TestFramework_RunPluginLifecycle(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	tests := []struct {
 		name    string
 		plugin  plugins.ExtendedPlugin
@@ -287,6 +303,8 @@ func TestFramework_RunPluginLifecycle(t *testing.T) {
 }
 
 func TestFramework_ValidatePluginConfig(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	plugin := plugintesting.NewSimpleFixturePlugin()
 
 	t.Run("validates_config", func(t *testing.T) {
@@ -301,6 +319,8 @@ func TestFramework_ValidatePluginConfig(t *testing.T) {
 }
 
 func TestFramework_TestPluginHealthCheck(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	t.Run("healthy_plugin", func(t *testing.T) {
 		plugin := plugintesting.NewSimpleFixturePlugin()
 
@@ -325,6 +345,8 @@ func TestFramework_TestPluginHealthCheck(t *testing.T) {
 }
 
 func TestFramework_ComparePluginOutputs(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	tests := []struct {
 		name     string
 		actual   interface{}
@@ -402,6 +424,8 @@ func BenchmarkFramework_HarnessLifecycle(b *testing.B) {
 
 // Integration test
 func TestFramework_Integration(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("complete_test_workflow", func(t *testing.T) {

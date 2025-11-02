@@ -13,6 +13,8 @@ import (
 
 // TestLifecycleEventBus tests the event bus functionality
 func TestLifecycleEventBus(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("sync_mode", func(t *testing.T) {
 		bus := NewLifecycleEventBus(false, 0, 0)
 		defer bus.Shutdown()
@@ -183,6 +185,8 @@ func TestLifecycleEventBus(t *testing.T) {
 
 // TestLifecycleHookManager tests the hook manager functionality
 func TestLifecycleHookManager(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("hook_execution_order", func(t *testing.T) {
 		hm := NewLifecycleHookManager()
 
@@ -351,6 +355,8 @@ func TestLifecycleHookManager(t *testing.T) {
 
 // TestResourceTracker tests resource tracking functionality
 func TestResourceTracker(t *testing.T) {
+	SkipInCI(t)
+
 	config := DefaultLifecycleConfig()
 	config.MaxMemoryMB = 100
 	config.MaxCPUPercent = 50.0

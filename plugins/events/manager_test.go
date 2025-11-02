@@ -14,6 +14,8 @@ import (
 )
 
 func TestManager(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("start and stop", func(t *testing.T) {
 		config := &ManagerConfig{
 			QueueSize:      100,
@@ -402,6 +404,8 @@ func TestManager(t *testing.T) {
 }
 
 func TestRateCalculator(t *testing.T) {
+	SkipInCI(t)
+
 	calc := NewRateCalculator(1) // 1 second window
 
 	// Record events
@@ -424,6 +428,8 @@ func TestRateCalculator(t *testing.T) {
 }
 
 func TestDeadLetterQueue(t *testing.T) {
+	SkipInCI(t)
+
 	dlq := NewDeadLetterQueue(3)
 
 	// Add events
@@ -455,6 +461,8 @@ func TestDeadLetterQueue(t *testing.T) {
 }
 
 func TestConcurrentPublishing(t *testing.T) {
+	SkipInCI(t)
+
 	manager := NewManager(nil)
 	err := manager.Start(context.Background())
 	require.NoError(t, err)

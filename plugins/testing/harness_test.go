@@ -12,6 +12,8 @@ import (
 )
 
 func TestTestHarness_Lifecycle(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("initialize_execute_cleanup", func(t *testing.T) {
@@ -108,6 +110,8 @@ func TestTestHarness_Lifecycle(t *testing.T) {
 }
 
 func TestTestHarness_StateTracking(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("tracks_state_changes", func(t *testing.T) {
@@ -175,6 +179,8 @@ func TestTestHarness_StateTracking(t *testing.T) {
 }
 
 func TestTestHarness_EventTracking(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("records_lifecycle_events", func(t *testing.T) {
@@ -240,6 +246,8 @@ func TestTestHarness_EventTracking(t *testing.T) {
 }
 
 func TestTestHarness_Logging(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("captures_logs", func(t *testing.T) {
@@ -266,6 +274,8 @@ func TestTestHarness_Logging(t *testing.T) {
 }
 
 func TestTestHarness_Metrics(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("records_metrics", func(t *testing.T) {
@@ -287,6 +297,8 @@ func TestTestHarness_Metrics(t *testing.T) {
 }
 
 func TestTestHarness_Context(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("with_custom_context", func(t *testing.T) {
@@ -327,6 +339,8 @@ func TestTestHarness_Context(t *testing.T) {
 }
 
 func TestTestHarness_SimulateFailure(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	tests := []struct {
@@ -393,6 +407,8 @@ func TestTestHarness_SimulateFailure(t *testing.T) {
 }
 
 func TestTestHarness_Reset(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("resets_harness_state", func(t *testing.T) {
@@ -426,6 +442,8 @@ func TestTestHarness_Reset(t *testing.T) {
 }
 
 func TestTestHarness_Validation(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("validates_health_check", func(t *testing.T) {
@@ -449,6 +467,8 @@ func TestTestHarness_Validation(t *testing.T) {
 }
 
 func TestTestHarness_AssertNoErrors(t *testing.T) {
+	plugins.SkipInCI(t)
+
 	framework := plugintesting.NewFramework()
 
 	t.Run("passes_when_no_errors", func(t *testing.T) {

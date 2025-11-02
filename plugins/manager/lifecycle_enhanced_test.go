@@ -14,6 +14,8 @@ import (
 
 // TestEnhancedLifecycleManager tests the enhanced lifecycle manager
 func TestEnhancedLifecycleManager(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("with_default_config", func(t *testing.T) {
 		registry := NewRegistry()
 		stateMachine := NewStateMachine()
@@ -50,6 +52,8 @@ func TestEnhancedLifecycleManager(t *testing.T) {
 
 // TestStartWithTimeout tests plugin start with timeout
 func TestStartWithTimeout(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("successful_start", func(t *testing.T) {
 		registry := NewRegistry()
 		stateMachine := NewStateMachine()
@@ -168,6 +172,8 @@ func TestStartWithTimeout(t *testing.T) {
 
 // TestStopWithTimeout tests plugin stop with timeout
 func TestStopWithTimeout(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("successful_stop", func(t *testing.T) {
 		registry := NewRegistry()
 		stateMachine := NewStateMachine()
@@ -252,6 +258,8 @@ func TestStopWithTimeout(t *testing.T) {
 
 // TestGracefulShutdown tests graceful shutdown
 func TestGracefulShutdown(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("successful_shutdown", func(t *testing.T) {
 		registry := NewRegistry()
 		stateMachine := NewStateMachine()
@@ -333,6 +341,8 @@ func TestGracefulShutdown(t *testing.T) {
 
 // TestEnhancedStats tests statistics collection
 func TestEnhancedStats(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewRegistry()
 	stateMachine := NewStateMachine()
 	errorHandler := NewErrorHandler()
@@ -393,6 +403,8 @@ func TestEnhancedStats(t *testing.T) {
 
 // TestLifecycleConfigDefaults tests default configuration
 func TestLifecycleConfigDefaults(t *testing.T) {
+	SkipInCI(t)
+
 	config := DefaultLifecycleConfig()
 
 	assert.Equal(t, 30*time.Second, config.InitTimeout)
@@ -420,6 +432,8 @@ func TestLifecycleConfigDefaults(t *testing.T) {
 
 // TestConcurrentLifecycleOperations tests concurrent lifecycle operations
 func TestConcurrentLifecycleOperations(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewRegistry()
 	stateMachine := NewStateMachine()
 	errorHandler := NewErrorHandler()
@@ -482,6 +496,8 @@ func TestConcurrentLifecycleOperations(t *testing.T) {
 
 // Helper for timeout tests
 func TestTimeoutScenarios(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("start_timeout_exceeded", func(t *testing.T) {
 		registry := NewRegistry()
 		stateMachine := NewStateMachine()

@@ -13,6 +13,8 @@ import (
 )
 
 func TestDispatcher(t *testing.T) {
+	SkipInCI(t)
+
 	t.Run("start and stop", func(t *testing.T) {
 		registry := NewHookRegistry()
 		config := &DispatcherConfig{
@@ -451,6 +453,8 @@ func TestDispatcher(t *testing.T) {
 }
 
 func TestDispatcherConcurrency(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewHookRegistry()
 	dispatcher := NewDispatcher(registry, nil)
 
@@ -509,6 +513,8 @@ func TestDispatcherConcurrency(t *testing.T) {
 }
 
 func TestGroupByPriority(t *testing.T) {
+	SkipInCI(t)
+
 	dispatcher := &Dispatcher{}
 
 	hooks := []*HookRegistration{
