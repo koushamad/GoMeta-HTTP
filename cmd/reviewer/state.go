@@ -80,10 +80,18 @@ func (s *State) NeedsReview(pr PullRequest) (bool, string) {
 	}
 
 	if lastReviewedCommit != pr.HeadSHA {
-		return true, fmt.Sprintf("PR updated (was: %s, now: %s)", lastReviewedCommit[:7], pr.HeadSHA[:7])
+		return true, fmt.Sprintf("PR updated (was: %s, now: %s)", shortSHA(lastReviewedCommit), shortSHA(pr.HeadSHA))
 	}
 
 	return false, "already reviewed at current commit"
+}
+
+// shortSHA returns first 7 characters of SHA, or full SHA if shorter
+func shortSHA(sha string) string {
+	if len(sha) < 7 {
+		return sha
+	}
+	return sha[:7]
 }
 
 // MarkReviewed marks a PR as reviewed at a specific commit
