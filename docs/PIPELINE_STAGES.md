@@ -1,3 +1,31 @@
+---
+title: "GoMeta Pipeline Stage Management"
+type: "Guide"
+description: "Comprehensive guide to pipeline stage management with lifecycle hooks, stage-level error handling, execution metrics, and sequential execution control"
+status: "published"
+phase: "1"
+priority: "P1"
+created: "2025-10-28"
+updated: "2025-10-28"
+tags:
+  - "pipeline"
+  - "stages"
+  - "lifecycle"
+  - "runtime"
+  - "execution"
+  - "phase-1"
+audience:
+  - "developers"
+  - "architects"
+complexity: "intermediate"
+dependencies:
+  - "core/runtime.go"
+  - "core/module.go"
+related_documents:
+  - "docs/MODULE_PRIORITY_SYSTEM.md"
+  - "docs/ERROR_RECOVERY_GUIDE.md"
+---
+
 # Pipeline Stage Management
 
 This document provides comprehensive guidance on using GoMeta's pipeline stage management system.

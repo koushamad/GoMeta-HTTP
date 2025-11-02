@@ -1,3 +1,33 @@
+---
+title: "GoMeta Error Recovery Strategies"
+type: "Guide"
+description: "Comprehensive error recovery guide covering RetryStrategy, FallbackStrategy, and CircuitBreaker patterns for handling transient failures and preventing cascades"
+status: "published"
+phase: "1"
+priority: "P1"
+created: "2025-10-28"
+updated: "2025-10-28"
+tags:
+  - "error-handling"
+  - "recovery"
+  - "retry"
+  - "fallback"
+  - "circuit-breaker"
+  - "resilience"
+  - "phase-1"
+audience:
+  - "developers"
+  - "module-authors"
+complexity: "intermediate"
+dependencies:
+  - "errors/README.md"
+  - "core/module.go"
+related_documents:
+  - "VALIDATION.md"
+  - "LOGGING.md"
+  - "docs/PIPELINE_STAGES.md"
+---
+
 # Error Recovery Strategies Guide
 
 ## Overview

@@ -1,3 +1,31 @@
+---
+title: "Logger Plugin - SDK Example (Disabled)"
+type: "Guide"
+description: "Production-ready logger plugin demonstrating comprehensive SDK capabilities with multiple formats, destinations, buffering, rotation, and performance optimizations"
+status: "archived"
+phase: "3"
+priority: "P3"
+created: "2025-10-30"
+updated: "2025-11-01"
+tags:
+  - "plugin-system"
+  - "sdk"
+  - "example"
+  - "logger"
+  - "production-ready"
+  - "archived"
+audience:
+  - "plugin-authors"
+  - "developers"
+complexity: "advanced"
+dependencies:
+  - "sdk/README.md"
+  - "plugins/INTERFACE_SPEC.md"
+related_documents:
+  - "examples/plugins/logger/README.md"
+  - "LOGGING.md"
+---
+
 # Logger Plugin - GoMeta SDK Example
 
 A production-ready logger plugin that demonstrates the comprehensive capabilities of the GoMeta Plugin SDK. This plugin provides advanced logging functionality with multiple output formats, destinations, buffering, rotation, and performance optimizations.

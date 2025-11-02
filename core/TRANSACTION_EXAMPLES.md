@@ -1,3 +1,31 @@
+---
+title: "GoMeta Transaction System Examples"
+type: "Guide"
+description: "Comprehensive examples for using the transaction system including basic usage, error handling, nested transactions, concurrency, timeouts, and best practices"
+status: "published"
+phase: "1"
+priority: "P2"
+created: "2025-10-28"
+updated: "2025-10-28"
+tags:
+  - "transactions"
+  - "context"
+  - "examples"
+  - "concurrency"
+  - "best-practices"
+  - "phase-1"
+audience:
+  - "developers"
+  - "module-authors"
+complexity: "intermediate"
+dependencies:
+  - "core/context.go"
+related_documents:
+  - "LOGGING.md"
+  - "docs/ERROR_RECOVERY_GUIDE.md"
+  - "errors/README.md"
+---
+
 # Transaction System Examples
 
 This document provides comprehensive examples for using the GoMeta transaction system.
