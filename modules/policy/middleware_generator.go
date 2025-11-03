@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"text/template"
+	"unicode"
 )
 
 // MiddlewareFramework represents supported HTTP frameworks
@@ -431,19 +432,14 @@ func toSafeMiddlewareName(name string) string {
 
 // toSafeName converts a string to a safe Go identifier
 func toSafeName(s string) string {
-	if s == "" {
-		return "GeneratedPolicy"
-	}
-
 	// Replace spaces, hyphens, and other non-alphanumeric chars with underscores
 	var result strings.Builder
 	for i, r := range s {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
 			result.WriteRune(r)
 		} else if i > 0 && result.Len() > 0 {
 			// Add underscore if not at start and we have content
-			lastChar := result.String()[result.Len()-1]
-			if lastChar != '_' {
+			if result.String()[result.Len()-1] != '_' {
 				result.WriteRune('_')
 			}
 		}
@@ -452,7 +448,7 @@ func toSafeName(s string) string {
 	name := result.String()
 
 	// Ensure it starts with a letter
-	if len(name) > 0 && (name[0] < 'A' || (name[0] > 'Z' && name[0] < 'a') || name[0] > 'z') {
+	if len(name) > 0 && !unicode.IsLetter(rune(name[0])) {
 		name = "Policy_" + name
 	}
 

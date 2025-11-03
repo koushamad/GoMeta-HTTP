@@ -346,8 +346,8 @@ func TestGenerateMiddleware_HTTP_Basic(t *testing.T) {
 	}
 
 	// Verify middleware function
-	// Safe name for "Test Policy" is "Test" (removes "Policy" suffix)
-	if !strings.Contains(codeStr, "func TestMiddleware(engine *policy.PolicyEngine)") {
+	// Safe name for "Test Policy" is "Test_Policy" (replaces space with underscore)
+	if !strings.Contains(codeStr, "func Test_PolicyMiddleware(engine *policy.PolicyEngine)") {
 		t.Errorf("Expected middleware function declaration, got:\n%s", codeStr)
 	}
 
