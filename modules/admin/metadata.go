@@ -210,59 +210,53 @@ func extractValidationConstraints(field *FieldMetadata, tags map[string]string) 
 		field.Validators = append(field.Validators, part)
 
 		// Extract specific constraints
-		if strings.HasPrefix(part, "min=") {
+		// Check for min= constraint
+		minVal := strings.TrimPrefix(part, "min=")
+		if minVal != part {
+			// Has "min=" prefix
 			if field.Type == "string" {
 				// String min length
-				if val := extractIntValue(part, "min="); val != nil {
-					field.MinLength = val
+				var value int
+				if _, err := fmt.Sscanf(minVal, "%d", &value); err == nil {
+					field.MinLength = &value
 				}
 			} else {
 				// Numeric min value
-				if val := extractFloatValue(part, "min="); val != nil {
-					field.MinValue = val
+				var value float64
+				if _, err := fmt.Sscanf(minVal, "%f", &value); err == nil {
+					field.MinValue = &value
 				}
 			}
-		} else if strings.HasPrefix(part, "max=") {
+			continue
+		}
+
+		// Check for max= constraint
+		maxVal := strings.TrimPrefix(part, "max=")
+		if maxVal != part {
+			// Has "max=" prefix
 			if field.Type == "string" {
 				// String max length
-				if val := extractIntValue(part, "max="); val != nil {
-					field.MaxLength = val
+				var value int
+				if _, err := fmt.Sscanf(maxVal, "%d", &value); err == nil {
+					field.MaxLength = &value
 				}
 			} else {
 				// Numeric max value
-				if val := extractFloatValue(part, "max="); val != nil {
-					field.MaxValue = val
+				var value float64
+				if _, err := fmt.Sscanf(maxVal, "%f", &value); err == nil {
+					field.MaxValue = &value
 				}
 			}
-		} else {
-			// Check for regexp pattern
-			pattern := strings.TrimPrefix(part, "regexp=")
-			if pattern != part {
-				// Prefix was found and removed
-				field.Pattern = pattern
-			}
+			continue
+		}
+
+		// Check for regexp pattern
+		pattern := strings.TrimPrefix(part, "regexp=")
+		if pattern != part {
+			// Prefix was found and removed
+			field.Pattern = pattern
 		}
 	}
-}
-
-// extractIntValue extracts an integer value from a validator string
-func extractIntValue(validator string, prefix string) *int {
-	valueStr := strings.TrimPrefix(validator, prefix)
-	var value int
-	if _, err := fmt.Sscanf(valueStr, "%d", &value); err == nil {
-		return &value
-	}
-	return nil
-}
-
-// extractFloatValue extracts a float value from a validator string
-func extractFloatValue(validator string, prefix string) *float64 {
-	valueStr := strings.TrimPrefix(validator, prefix)
-	var value float64
-	if _, err := fmt.Sscanf(valueStr, "%f", &value); err == nil {
-		return &value
-	}
-	return nil
 }
 
 // generateRelationships generates relationship metadata
