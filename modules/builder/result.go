@@ -103,7 +103,7 @@ func (r *BuildReport) GetFailed() []*BuildResult {
 func (r *BuildReport) Summary() string {
 	var sb strings.Builder
 
-	sb.WriteString(fmt.Sprintf("Build Summary:\n"))
+	sb.WriteString("Build Summary:\n")
 	sb.WriteString(fmt.Sprintf("  Total Targets: %d\n", r.TotalTargets))
 	sb.WriteString(fmt.Sprintf("  Successful: %d\n", r.SuccessfulTargets))
 	sb.WriteString(fmt.Sprintf("  Failed: %d\n", r.FailedTargets))

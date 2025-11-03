@@ -419,6 +419,7 @@ func TestBuildReportGetResult(t *testing.T) {
 	result := report.GetResult("target1")
 	if result == nil {
 		t.Error("GetResult() should return result for existing target")
+		return
 	}
 	if result.Target != "target1" {
 		t.Errorf("GetResult() returned wrong target: %s", result.Target)
