@@ -1,3 +1,20 @@
+---
+title: "Generator Module Test Data"
+type: "Reference"
+description: "Test fixtures including model and handler templates for generator module testing"
+status: "published"
+created: "2025-10-28"
+updated: "2025-10-28"
+tags:
+  - "test-data"
+  - "fixtures"
+  - "templates"
+  - "generator"
+audience:
+  - "developers"
+  - "testers"
+---
+
 # Generator Module Test Data
 
 This directory contains test fixtures for the generator module.

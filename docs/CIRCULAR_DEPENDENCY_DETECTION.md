@@ -1,3 +1,31 @@
+---
+title: "GoMeta Circular Dependency Detection"
+type: "Guide"
+description: "Automatic circular dependency detection using DFS and Kahn's algorithm to prevent deadlocks and ensure valid module execution order with actionable error messages"
+status: "published"
+phase: "1"
+priority: "P1"
+created: "2025-10-28"
+updated: "2025-10-28"
+tags:
+  - "dependencies"
+  - "dag"
+  - "algorithms"
+  - "validation"
+  - "error-detection"
+  - "phase-1"
+audience:
+  - "developers"
+  - "module-authors"
+complexity: "advanced"
+dependencies:
+  - "core/dag.go"
+  - "core/registry.go"
+related_documents:
+  - "docs/MODULE_PRIORITY_SYSTEM.md"
+  - "VALIDATION.md"
+---
+
 # Circular Dependency Detection
 
 ## Overview

@@ -66,7 +66,7 @@ func (rm *RollbackManager) RollbackToVersion(ctx *core.Context, targetVersion st
 		ctx.Logger.Info("Rolling back migration", "version", migration.Version, "name", migration.Name)
 
 		if err := migration.Down(ctx); err != nil {
-			rm.versionManager.MarkAsFailed(migration.Version, migration.Name, fmt.Sprintf("rollback failed: %v", err))
+			_ = rm.versionManager.MarkAsFailed(migration.Version, migration.Name, fmt.Sprintf("rollback failed: %v", err))
 			return fmt.Errorf("failed to rollback migration %s: %w", migration.Version, err)
 		}
 
@@ -96,7 +96,7 @@ func (rm *RollbackManager) RollbackLast(ctx *core.Context) error {
 	ctx.Logger.Info("Rolling back last migration", "version", migration.Version, "name", migration.Name)
 
 	if err := migration.Down(ctx); err != nil {
-		rm.versionManager.MarkAsFailed(migration.Version, migration.Name, fmt.Sprintf("rollback failed: %v", err))
+		_ = rm.versionManager.MarkAsFailed(migration.Version, migration.Name, fmt.Sprintf("rollback failed: %v", err))
 		return fmt.Errorf("failed to rollback migration %s: %w", migration.Version, err)
 	}
 
@@ -130,7 +130,7 @@ func (rm *RollbackManager) RollbackAll(ctx *core.Context) error {
 		ctx.Logger.Info("Rolling back migration", "version", migration.Version, "name", migration.Name)
 
 		if err := migration.Down(ctx); err != nil {
-			rm.versionManager.MarkAsFailed(migration.Version, migration.Name, fmt.Sprintf("rollback failed: %v", err))
+			_ = rm.versionManager.MarkAsFailed(migration.Version, migration.Name, fmt.Sprintf("rollback failed: %v", err))
 			return fmt.Errorf("failed to rollback migration %s: %w", migration.Version, err)
 		}
 
@@ -232,7 +232,7 @@ func (rp *RollbackPlan) Execute(ctx *core.Context, versionManager *VersionManage
 		ctx.Logger.Info("Executing rollback", "version", migration.Version, "name", migration.Name)
 
 		if err := migration.Down(ctx); err != nil {
-			versionManager.MarkAsFailed(migration.Version, migration.Name, fmt.Sprintf("rollback failed: %v", err))
+			_ = versionManager.MarkAsFailed(migration.Version, migration.Name, fmt.Sprintf("rollback failed: %v", err))
 			return fmt.Errorf("rollback failed for migration %s: %w", migration.Version, err)
 		}
 
