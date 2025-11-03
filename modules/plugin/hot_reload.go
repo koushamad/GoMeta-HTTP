@@ -65,9 +65,13 @@ func (pm *PluginManager) ReloadPluginWithConfig(name string, config *HotReloadCo
 
 	pm.logger.Info("starting hot reload", "plugin", name)
 
-	// 1. Get current plugin info
+	// 1. Get current plugin info and save old version
 	pm.mu.RLock()
 	managedPlugin, exists := pm.plugins[name]
+	if exists {
+		// Save old version before any metadata updates
+		result.OldVersion = managedPlugin.metadata.Version
+	}
 	pm.mu.RUnlock()
 
 	if !exists {
@@ -79,8 +83,6 @@ func (pm *PluginManager) ReloadPluginWithConfig(name string, config *HotReloadCo
 		result.Error = fmt.Sprintf("plugin not in running state (current: %s)", managedPlugin.state)
 		return result, fmt.Errorf("plugin %s is not running", name)
 	}
-
-	result.OldVersion = managedPlugin.metadata.Version
 
 	// 2. Save current state if enabled
 	var savedState interface{}
@@ -108,13 +110,15 @@ func (pm *PluginManager) ReloadPluginWithConfig(name string, config *HotReloadCo
 
 	pm.logger.Debug("stopped old plugin instance", "plugin", name)
 
-	// 5. Remove from plugins map temporarily
-	pm.mu.Lock()
-	delete(pm.plugins, name)
-	pm.mu.Unlock()
+	// 5. Discover new version (this updates metadata with new version)
+	_, discoverErr := pm.DiscoverPlugins()
+	if discoverErr != nil {
+		result.Error = fmt.Sprintf("failed to discover new version: %v", discoverErr)
+		return result, fmt.Errorf("failed to discover new plugin version: %w", discoverErr)
+	}
 
-	// 6. Load the new version
-	loadErr := pm.LoadPlugin(name)
+	// 6. Load and initialize the new version
+	loadErr := pm.LoadAndInitialize(name)
 	if loadErr != nil {
 		result.Error = fmt.Sprintf("failed to load new version: %v", loadErr)
 		pm.logger.Error("failed to load new plugin version",
@@ -176,12 +180,14 @@ func (pm *PluginManager) ReloadAllPlugins() ([]*ReloadResult, error) {
 func (pm *PluginManager) ReloadAllPluginsWithConfig(config *HotReloadConfig) ([]*ReloadResult, error) {
 	pm.logger.Info("reloading all plugins")
 
-	// Get list of running plugins
+	// Get list of running plugins and save their current versions
 	pm.mu.RLock()
 	var runningNames []string
+	oldVersions := make(map[string]string)
 	for name, managed := range pm.plugins {
 		if managed.state == PluginStateRunning {
 			runningNames = append(runningNames, name)
+			oldVersions[name] = managed.metadata.Version
 		}
 	}
 	pm.mu.RUnlock()
@@ -196,7 +202,12 @@ func (pm *PluginManager) ReloadAllPluginsWithConfig(config *HotReloadConfig) ([]
 	var errors []error
 
 	for _, name := range runningNames {
+		// Pre-set the old version before calling reload
 		result, err := pm.ReloadPluginWithConfig(name, config)
+		// Override the old version with the saved one
+		if result != nil {
+			result.OldVersion = oldVersions[name]
+		}
 		results = append(results, result)
 
 		if err != nil {

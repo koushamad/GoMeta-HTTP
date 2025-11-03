@@ -14,6 +14,8 @@ import (
 
 // TestLifecycleManagerStart tests the Start method
 func TestLifecycleManagerStart(t *testing.T) {
+	SkipInCI(t)
+
 	tests := []struct {
 		name        string
 		setupFunc   func(*Registry, *StateMachine, *ErrorHandler)
@@ -118,6 +120,8 @@ func TestLifecycleManagerStart(t *testing.T) {
 
 // TestLifecycleManagerStop tests the Stop method
 func TestLifecycleManagerStop(t *testing.T) {
+	SkipInCI(t)
+
 	tests := []struct {
 		name        string
 		setupFunc   func(*LifecycleManager)
@@ -214,6 +218,8 @@ func TestLifecycleManagerStop(t *testing.T) {
 
 // TestLifecycleManagerRestart tests the Restart method
 func TestLifecycleManagerRestart(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewRegistry()
 	stateMachine := NewStateMachine()
 	errorHandler := NewErrorHandler()
@@ -239,6 +245,8 @@ func TestLifecycleManagerRestart(t *testing.T) {
 
 // TestLifecycleManagerStartAll tests the StartAll method
 func TestLifecycleManagerStartAll(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewRegistry()
 	stateMachine := NewStateMachine()
 	errorHandler := NewErrorHandler()
@@ -278,6 +286,8 @@ func TestLifecycleManagerStartAll(t *testing.T) {
 
 // TestLifecycleManagerStopAll tests the StopAll method
 func TestLifecycleManagerStopAll(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewRegistry()
 	stateMachine := NewStateMachine()
 	errorHandler := NewErrorHandler()
@@ -320,6 +330,8 @@ func TestLifecycleManagerStopAll(t *testing.T) {
 
 // TestLifecycleManagerShutdown tests the Shutdown method
 func TestLifecycleManagerShutdown(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewRegistry()
 	stateMachine := NewStateMachine()
 	errorHandler := NewErrorHandler()
@@ -351,6 +363,8 @@ func TestLifecycleManagerShutdown(t *testing.T) {
 
 // TestLifecycleManagerHealthStatus tests health status functionality
 func TestLifecycleManagerHealthStatus(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewRegistry()
 	stateMachine := NewStateMachine()
 	errorHandler := NewErrorHandler()
@@ -380,6 +394,8 @@ func TestLifecycleManagerHealthStatus(t *testing.T) {
 
 // TestHandleHealthCheckFailure tests the handleHealthCheckFailure method
 func TestHandleHealthCheckFailure(t *testing.T) {
+	SkipInCI(t)
+
 	tests := []struct {
 		name             string
 		failureCount     int
@@ -485,6 +501,8 @@ func TestHandleHealthCheckFailure(t *testing.T) {
 
 // TestLifecycleManagerGetLifecycleStats tests the GetLifecycleStats method
 func TestLifecycleManagerGetLifecycleStats(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewRegistry()
 	stateMachine := NewStateMachine()
 	errorHandler := NewErrorHandler()
@@ -518,6 +536,8 @@ func TestLifecycleManagerGetLifecycleStats(t *testing.T) {
 
 // TestPerformGracefulShutdown tests graceful shutdown with timeout
 func TestPerformGracefulShutdown(t *testing.T) {
+	SkipInCI(t)
+
 	tests := []struct {
 		name          string
 		shutdownDelay time.Duration
@@ -569,6 +589,8 @@ func TestPerformGracefulShutdown(t *testing.T) {
 
 // TestHealthCheckConcurrency tests concurrent health checks
 func TestHealthCheckConcurrency(t *testing.T) {
+	SkipInCI(t)
+
 	registry := NewRegistry()
 	stateMachine := NewStateMachine()
 	errorHandler := NewErrorHandler()

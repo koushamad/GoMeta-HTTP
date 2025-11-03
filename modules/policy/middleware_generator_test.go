@@ -270,7 +270,7 @@ func TestValidateJWTConfig_NoKeyVars(t *testing.T) {
 }
 
 func TestNewMiddlewareGenerator(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
 	generator := NewMiddlewareGenerator(registry, logger)
@@ -306,12 +306,12 @@ func TestNewMiddlewareGenerator_NilLogger_Panics(t *testing.T) {
 		}
 	}()
 
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	NewMiddlewareGenerator(registry, nil)
 }
 
 func TestGenerateMiddleware_HTTP_Basic(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -345,8 +345,8 @@ func TestGenerateMiddleware_HTTP_Basic(t *testing.T) {
 	}
 
 	// Verify middleware function
-	// Safe name for "Test Policy" is "Test" (removes "Policy" suffix)
-	if !strings.Contains(codeStr, "func TestMiddleware(engine *policy.PolicyEngine)") {
+	// Safe name for "Test Policy" is "Test_PolicyMiddleware"
+	if !strings.Contains(codeStr, "func Test_PolicyMiddleware(engine *policy.PolicyEngine)") {
 		t.Errorf("Expected middleware function declaration, got:\n%s", codeStr)
 	}
 
@@ -371,7 +371,7 @@ func TestGenerateMiddleware_HTTP_Basic(t *testing.T) {
 }
 
 func TestGenerateMiddleware_Gin_Basic(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -417,7 +417,7 @@ func TestGenerateMiddleware_Gin_Basic(t *testing.T) {
 }
 
 func TestGenerateMiddleware_Echo_Basic(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -463,7 +463,7 @@ func TestGenerateMiddleware_Echo_Basic(t *testing.T) {
 }
 
 func TestGenerateMiddleware_JWT(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -527,7 +527,7 @@ func TestGenerateMiddleware_JWT(t *testing.T) {
 }
 
 func TestGenerateMiddleware_NilPolicy(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -545,7 +545,7 @@ func TestGenerateMiddleware_NilPolicy(t *testing.T) {
 }
 
 func TestGenerateMiddleware_InvalidConfig(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -566,7 +566,7 @@ func TestGenerateMiddleware_InvalidConfig(t *testing.T) {
 }
 
 func TestGenerateMiddleware_UnsupportedFramework(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -585,30 +585,60 @@ func TestGenerateMiddleware_UnsupportedFramework(t *testing.T) {
 }
 
 func TestGenerateAllMiddleware(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
 	// Register multiple policies
 	policy1 := createTestPolicy()
 	policy2 := &Policy{
-		ID:          "admin-policy",
 		Name:        "Admin Policy",
+		Resource:    "Admin",
 		Description: "Admin access policy",
-		Enabled:     true,
+		Scope:       ScopeGlobal,
+		Roles: []Role{
+			{
+				Name:        "admin",
+				Description: "Administrator role",
+				Permissions: []string{"admin:read", "admin:write"},
+				Priority:    100,
+			},
+		},
+		Permissions: []Permission{
+			{
+				ID:          "admin:read",
+				Action:      ActionRead,
+				Resource:    "admin",
+				Description: "Read admin data",
+			},
+			{
+				ID:          "admin:write",
+				Action:      ActionUpdate,
+				Resource:    "admin",
+				Description: "Write admin data",
+			},
+		},
 		Rules: []Rule{
 			{
-				ID:        "admin-all",
-				Resource:  "admin",
-				Action:    ActionAll,
-				Effect:    EffectAllow,
-				Condition: &RoleCondition{Role: "admin"},
+				ID:          "admin-all",
+				Name:        "Admin All Access",
+				Description: "Admin has all access",
+				Roles:       []string{"admin"},
+				Permissions: []string{"admin:read", "admin:write"},
+				Effect:      EffectAllow,
+				Conditions: []Condition{
+					{
+						Field:    "role",
+						Operator: OperatorEqual,
+						Value:    "admin",
+					},
+				},
 			},
 		},
 	}
 
-	registry.Register(policy1)
-	registry.Register(policy2)
+	registry.AddPolicy(policy1)
+	registry.AddPolicy(policy2)
 
 	config := DefaultMiddlewareConfig()
 
@@ -622,25 +652,25 @@ func TestGenerateAllMiddleware(t *testing.T) {
 		t.Errorf("Expected 2 middleware, got %d", len(allMiddleware))
 	}
 
-	// Verify both policies have generated code
-	if _, ok := allMiddleware["test-policy"]; !ok {
-		t.Error("Expected middleware for test-policy")
+	// Verify both policies have generated code (keyed by policy name)
+	if _, ok := allMiddleware["Test Policy"]; !ok {
+		t.Error("Expected middleware for Test Policy")
 	}
 
-	if _, ok := allMiddleware["admin-policy"]; !ok {
-		t.Error("Expected middleware for admin-policy")
+	if _, ok := allMiddleware["Admin Policy"]; !ok {
+		t.Error("Expected middleware for Admin Policy")
 	}
 
 	// Verify generated code is non-empty
-	for policyID, code := range allMiddleware {
+	for policyName, code := range allMiddleware {
 		if len(code) == 0 {
-			t.Errorf("Expected non-empty code for policy %s", policyID)
+			t.Errorf("Expected non-empty code for policy %s", policyName)
 		}
 	}
 }
 
 func TestGenerateAllMiddleware_EmptyRegistry(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -658,7 +688,7 @@ func TestGenerateAllMiddleware_EmptyRegistry(t *testing.T) {
 }
 
 func TestGenerateToFile(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -696,7 +726,7 @@ func TestGenerateToFile(t *testing.T) {
 }
 
 func TestGenerateToFile_EmptyFilePath(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -715,7 +745,7 @@ func TestGenerateToFile_EmptyFilePath(t *testing.T) {
 }
 
 func TestGenerateToFile_InvalidDirectory(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -783,18 +813,41 @@ func TestToSafeMiddlewareName(t *testing.T) {
 // Helper function to create a test policy
 func createTestPolicy() *Policy {
 	return &Policy{
-		ID:          "test-policy",
 		Name:        "Test Policy",
+		Resource:    "User",
 		Description: "Test policy for middleware generation",
-		Enabled:     true,
+		Scope:       ScopeGlobal,
+		Roles: []Role{
+			{
+				Name:        "admin",
+				Description: "Administrator role",
+				Permissions: []string{"user:read"},
+				Priority:    100,
+			},
+		},
+		Permissions: []Permission{
+			{
+				ID:          "user:read",
+				Action:      ActionRead,
+				Resource:    "user",
+				Description: "Read user data",
+			},
+		},
 		Rules: []Rule{
 			{
-				ID:        "test-rule",
-				Resource:  "user",
-				Action:    ActionRead,
-				Effect:    EffectAllow,
-				Condition: &RoleCondition{Role: "admin"},
-				Priority:  100,
+				ID:          "test-rule",
+				Name:        "Test Rule",
+				Description: "Test rule for admin access",
+				Roles:       []string{"admin"},
+				Permissions: []string{"user:read"},
+				Effect:      EffectAllow,
+				Conditions: []Condition{
+					{
+						Field:    "role",
+						Operator: OperatorEqual,
+						Value:    "admin",
+					},
+				},
 			},
 		},
 	}
