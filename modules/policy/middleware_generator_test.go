@@ -316,7 +316,7 @@ func TestGenerateMiddleware_HTTP_Basic(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
-	policy := createTestPolicy()
+	policy := createTestMiddlewarePolicy()
 	config := DefaultMiddlewareConfig()
 
 	code, err := generator.GenerateMiddleware(policy, FrameworkHTTP, config)
@@ -376,7 +376,7 @@ func TestGenerateMiddleware_Gin_Basic(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
-	policy := createTestPolicy()
+	policy := createTestMiddlewarePolicy()
 	config := DefaultMiddlewareConfig()
 
 	code, err := generator.GenerateMiddleware(policy, FrameworkGin, config)
@@ -422,7 +422,7 @@ func TestGenerateMiddleware_Echo_Basic(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
-	policy := createTestPolicy()
+	policy := createTestMiddlewarePolicy()
 	config := DefaultMiddlewareConfig()
 
 	code, err := generator.GenerateMiddleware(policy, FrameworkEcho, config)
@@ -468,7 +468,7 @@ func TestGenerateMiddleware_JWT(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
-	policy := createTestPolicy()
+	policy := createTestMiddlewarePolicy()
 	config := &MiddlewareConfig{
 		PackageName: "middleware",
 		SubjectExtractor: SubjectExtractorConfig{
@@ -550,7 +550,7 @@ func TestGenerateMiddleware_InvalidConfig(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
-	policy := createTestPolicy()
+	policy := createTestMiddlewarePolicy()
 	config := &MiddlewareConfig{
 		PackageName: "", // Invalid: empty package name
 	}
@@ -571,7 +571,7 @@ func TestGenerateMiddleware_UnsupportedFramework(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
-	policy := createTestPolicy()
+	policy := createTestMiddlewarePolicy()
 	config := DefaultMiddlewareConfig()
 
 	_, err := generator.GenerateMiddleware(policy, MiddlewareFramework("unsupported"), config)
@@ -664,7 +664,7 @@ func TestGenerateToFile(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
-	policy := createTestPolicy()
+	policy := createTestMiddlewarePolicy()
 	config := DefaultMiddlewareConfig()
 
 	// Use temporary directory
@@ -702,7 +702,7 @@ func TestGenerateToFile_EmptyFilePath(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
-	policy := createTestPolicy()
+	policy := createTestMiddlewarePolicy()
 	config := DefaultMiddlewareConfig()
 
 	err := generator.GenerateToFile(policy, FrameworkHTTP, config, "")
@@ -721,7 +721,7 @@ func TestGenerateToFile_InvalidDirectory(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
-	policy := createTestPolicy()
+	policy := createTestMiddlewarePolicy()
 	config := DefaultMiddlewareConfig()
 
 	// Use a path with invalid characters (platform-dependent)
@@ -783,7 +783,7 @@ func TestToSafeMiddlewareName(t *testing.T) {
 }
 
 // Helper function to create a test policy
-func createTestPolicy() *Policy {
+func createTestMiddlewarePolicy() *Policy {
 	return &Policy{
 		Name:        "Test Policy",
 		Resource:    "user",
