@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDefaultMiddlewareConfig(t *testing.T) {
@@ -592,23 +593,24 @@ func TestGenerateAllMiddleware(t *testing.T) {
 	// Register multiple policies
 	policy1 := createTestPolicy()
 	policy2 := &Policy{
-		ID:          "admin-policy",
 		Name:        "Admin Policy",
+		Resource:    "admin",
 		Description: "Admin access policy",
-		Enabled:     true,
+		CreatedAt:   time.Now(),
 		Rules: []Rule{
 			{
-				ID:        "admin-all",
-				Resource:  "admin",
-				Action:    ActionAll,
-				Effect:    EffectAllow,
-				Condition: &RoleCondition{Role: "admin"},
+				ID:          "admin-all",
+				Name:        "Admin Full Access",
+				Description: "Allow all admin operations",
+				Roles:       []string{"admin"},
+				Permissions: []string{"create", "read", "update", "delete"},
+				Effect:      EffectAllow,
 			},
 		},
 	}
 
-	registry.Register(policy1)
-	registry.Register(policy2)
+	registry.AddPolicy(policy1)
+	registry.AddPolicy(policy2)
 
 	config := DefaultMiddlewareConfig()
 
@@ -783,18 +785,25 @@ func TestToSafeMiddlewareName(t *testing.T) {
 // Helper function to create a test policy
 func createTestPolicy() *Policy {
 	return &Policy{
-		ID:          "test-policy",
 		Name:        "Test Policy",
+		Resource:    "user",
 		Description: "Test policy for middleware generation",
-		Enabled:     true,
+		CreatedAt:   time.Now(),
 		Rules: []Rule{
 			{
-				ID:        "test-rule",
-				Resource:  "user",
-				Action:    ActionRead,
-				Effect:    EffectAllow,
-				Condition: &RoleCondition{Role: "admin"},
-				Priority:  100,
+				ID:          "test-rule",
+				Name:        "Test Read Rule",
+				Description: "Allow admin to read users",
+				Roles:       []string{"admin"},
+				Permissions: []string{"read"},
+				Effect:      EffectAllow,
+				Conditions: []Condition{
+					{
+						Field:    "role",
+						Operator: OperatorEqual,
+						Value:    "admin",
+					},
+				},
 			},
 		},
 	}
