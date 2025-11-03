@@ -17,9 +17,7 @@ func GenerateCommand(enrichedStruct *parser.EnrichedStruct, annotations *CLIAnno
 		return nil, fmt.Errorf("annotations cannot be nil")
 	}
 
-	if config == nil {
-		config = DefaultCLIConfig()
-	}
+	// Note: config parameter is accepted for future extensibility but not currently used
 
 	// Validate annotations
 	if err := ValidateAnnotations(annotations); err != nil {
