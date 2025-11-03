@@ -1,0 +1,27 @@
+version: "1.0"
+generated: "2025-11-03T12:00:00Z"
+policies:
+    - id: test-1
+      name: User
+      description: Test policy for User
+      enabled: true
+      created_at: "2025-11-03T12:00:00Z"
+      updated_at: "2025-11-03T13:00:00Z"
+      rules:
+        - id: test-1-rule-1
+          resource: User
+          action: read
+          effect: allow
+          priority: 100
+          condition_type: role
+          condition_details:
+            role: admin
+        - id: test-1-rule-2
+          resource: User
+          action: write
+          effect: deny
+          priority: 50
+          condition_type: owner
+          condition_details:
+            resource_key: owner_id
+            subject_key: user_id
