@@ -345,8 +345,8 @@ func TestGenerateMiddleware_HTTP_Basic(t *testing.T) {
 	}
 
 	// Verify middleware function
-	// Safe name for "Test Policy" is "Test" (removes "Policy" suffix)
-	if !strings.Contains(codeStr, "func TestMiddleware(engine *policy.PolicyEngine)") {
+	// Safe name for "Test Policy" is "Test_Policy" (converts to safe name with underscore)
+	if !strings.Contains(codeStr, "func Test_PolicyMiddleware(engine *policy.PolicyEngine)") {
 		t.Errorf("Expected middleware function declaration, got:\n%s", codeStr)
 	}
 
@@ -592,23 +592,57 @@ func TestGenerateAllMiddleware(t *testing.T) {
 	// Register multiple policies
 	policy1 := createTestPolicy()
 	policy2 := &Policy{
-		ID:          "admin-policy",
 		Name:        "Admin Policy",
+		Resource:    "Admin",
 		Description: "Admin access policy",
-		Enabled:     true,
+		Scope:       ScopeGlobal,
+		Roles: []Role{
+			{
+				Name:        "admin",
+				Description: "Administrator role",
+				Permissions: []string{"admin:read", "admin:write"},
+				Priority:    100,
+			},
+		},
+		Permissions: []Permission{
+			{
+				ID:          "admin:read",
+				Action:      ActionRead,
+				Resource:    "admin",
+				Description: "Read admin resources",
+			},
+			{
+				ID:          "admin:write",
+				Action:      ActionUpdate,
+				Resource:    "admin",
+				Description: "Write admin resources",
+			},
+		},
 		Rules: []Rule{
 			{
-				ID:        "admin-all",
-				Resource:  "admin",
-				Action:    ActionAll,
-				Effect:    EffectAllow,
-				Condition: &RoleCondition{Role: "admin"},
+				ID:          "admin-all",
+				Name:        "Admin All Access",
+				Description: "Admins can access all",
+				Roles:       []string{"admin"},
+				Permissions: []string{"admin:read", "admin:write"},
+				Effect:      EffectAllow,
+				Conditions: []Condition{
+					{
+						Field:    "role",
+						Operator: OperatorEqual,
+						Value:    "admin",
+					},
+				},
 			},
 		},
 	}
 
-	registry.Register(policy1)
-	registry.Register(policy2)
+	if err := registry.AddPolicy(policy1); err != nil {
+		t.Fatalf("Failed to add policy1: %v", err)
+	}
+	if err := registry.AddPolicy(policy2); err != nil {
+		t.Fatalf("Failed to add policy2: %v", err)
+	}
 
 	config := DefaultMiddlewareConfig()
 
@@ -622,19 +656,19 @@ func TestGenerateAllMiddleware(t *testing.T) {
 		t.Errorf("Expected 2 middleware, got %d", len(allMiddleware))
 	}
 
-	// Verify both policies have generated code
-	if _, ok := allMiddleware["test-policy"]; !ok {
-		t.Error("Expected middleware for test-policy")
+	// Verify both policies have generated code (use policy names as keys)
+	if _, ok := allMiddleware["Test Policy"]; !ok {
+		t.Error("Expected middleware for Test Policy")
 	}
 
-	if _, ok := allMiddleware["admin-policy"]; !ok {
-		t.Error("Expected middleware for admin-policy")
+	if _, ok := allMiddleware["Admin Policy"]; !ok {
+		t.Error("Expected middleware for Admin Policy")
 	}
 
 	// Verify generated code is non-empty
-	for policyID, code := range allMiddleware {
+	for policyName, code := range allMiddleware {
 		if len(code) == 0 {
-			t.Errorf("Expected non-empty code for policy %s", policyID)
+			t.Errorf("Expected non-empty code for policy %s", policyName)
 		}
 	}
 }
@@ -783,18 +817,41 @@ func TestToSafeMiddlewareName(t *testing.T) {
 // Helper function to create a test policy
 func createTestPolicy() *Policy {
 	return &Policy{
-		ID:          "test-policy",
 		Name:        "Test Policy",
+		Resource:    "User",
 		Description: "Test policy for middleware generation",
-		Enabled:     true,
+		Scope:       ScopeGlobal,
+		Roles: []Role{
+			{
+				Name:        "admin",
+				Description: "Administrator role",
+				Permissions: []string{"user:read"},
+				Priority:    100,
+			},
+		},
+		Permissions: []Permission{
+			{
+				ID:          "user:read",
+				Action:      ActionRead,
+				Resource:    "user",
+				Description: "Read user resources",
+			},
+		},
 		Rules: []Rule{
 			{
-				ID:        "test-rule",
-				Resource:  "user",
-				Action:    ActionRead,
-				Effect:    EffectAllow,
-				Condition: &RoleCondition{Role: "admin"},
-				Priority:  100,
+				ID:          "test-rule",
+				Name:        "Test Rule",
+				Description: "Test rule for admins",
+				Roles:       []string{"admin"},
+				Permissions: []string{"user:read"},
+				Effect:      EffectAllow,
+				Conditions: []Condition{
+					{
+						Field:    "role",
+						Operator: OperatorEqual,
+						Value:    "admin",
+					},
+				},
 			},
 		},
 	}
