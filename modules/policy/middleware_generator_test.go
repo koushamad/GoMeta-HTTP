@@ -590,7 +590,7 @@ func TestGenerateAllMiddleware(t *testing.T) {
 	generator := NewMiddlewareGenerator(registry, logger)
 
 	// Register multiple policies
-	policy1 := createTestPolicy()
+	policy1 := createTestMiddlewarePolicy()
 	policy2 := &Policy{
 		Name:        "Admin Policy",
 		Resource:    "Admin",
