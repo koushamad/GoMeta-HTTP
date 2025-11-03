@@ -1,3 +1,30 @@
+---
+title: "GoMeta Migration Module"
+type: "Guide"
+description: "Comprehensive database migration system for GoMeta with version tracking, up/down migrations, automatic sorting, and concurrency-safe operations"
+status: "published"
+phase: "1"
+priority: "P2"
+created: "2025-10-28"
+updated: "2025-10-28"
+tags:
+  - "migrations"
+  - "database"
+  - "schema"
+  - "versioning"
+  - "modules"
+  - "phase-1"
+audience:
+  - "developers"
+  - "database-admins"
+complexity: "intermediate"
+dependencies:
+  - "core/module.go"
+related_documents:
+  - "modules/generator/README.md"
+  - "core/TRANSACTION_EXAMPLES.md"
+---
+
 # Migration Module
 
 The Migration Module provides a comprehensive database migration system for GoMeta, enabling version-controlled schema changes with up/down migration support.

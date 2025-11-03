@@ -17,7 +17,7 @@ type PluginTestSuite struct {
 	t          *testing.T
 	pluginPath string
 	workDir    string
-	manager    *plugin.PluginManager
+	manager    *plugin.PluginManager //nolint:unused // Reserved for future plugin manager integration
 	config     *plugin.PluginConfig
 }
 
@@ -266,7 +266,7 @@ func BenchmarkPlugin(b *testing.B, p plugin.Plugin, input *plugin.PluginInput) {
 	if err := p.Init(config); err != nil {
 		b.Fatalf("Init failed: %v", err)
 	}
-	defer p.Shutdown()
+	defer func() { _ = p.Shutdown() }()
 
 	ctx := context.Background()
 
@@ -293,7 +293,7 @@ func TestPluginConcurrency(t *testing.T, p plugin.Plugin, input *plugin.PluginIn
 	if err := p.Init(config); err != nil {
 		t.Fatalf("Init failed: %v", err)
 	}
-	defer p.Shutdown()
+	defer func() { _ = p.Shutdown() }()
 
 	ctx := context.Background()
 	done := make(chan bool, concurrent)

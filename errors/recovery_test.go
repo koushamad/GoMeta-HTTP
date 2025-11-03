@@ -1163,3 +1163,77 @@ func TestCircuitBreakerStateConstants(t *testing.T) {
 		t.Errorf("wrong half-open state value")
 	}
 }
+
+// TestMustRecover tests the MustRecover function
+func TestMustRecover(t *testing.T) {
+	// Test with nil error
+	err := MustRecover(nil)
+	if err != nil {
+		t.Errorf("MustRecover with nil should return nil, got %v", err)
+	}
+
+	// Test with recoverable error
+	recoverableErr := NewModuleNotFound("test-module") // This is recoverable
+	err = MustRecover(recoverableErr)
+	if err == nil {
+		t.Fatal("MustRecover with recoverable error should return the error")
+	}
+
+	// Test with non-recoverable error (should panic)
+	nonRecoverableErr := NewInvalidConfig("test") // This is non-recoverable
+	defer func() {
+		if r := recover(); r == nil {
+			t.Error("MustRecover with non-recoverable error should panic")
+		}
+	}()
+	MustRecover(nonRecoverableErr)
+}
+
+// TestHandleWithFallback tests the HandleWithFallback function
+func TestHandleWithFallback(t *testing.T) {
+	fallbackValue := "fallback"
+	handler := func(err error) error {
+		return nil // Successfully handled
+	}
+
+	// Test with nil error
+	result, err := HandleWithFallback(nil, ErrCodeInvalidInput, handler, fallbackValue)
+	if err != nil {
+		t.Errorf("HandleWithFallback with nil error should return nil error, got %v", err)
+	}
+	if result != fallbackValue {
+		t.Errorf("HandleWithFallback with nil error should return fallback value, got %v", result)
+	}
+
+	// Test with matching error code
+	matchingErr := NewInvalidInput("field", "test error")
+	result, err = HandleWithFallback(matchingErr, ErrCodeInvalidInput, handler, fallbackValue)
+	if err != nil {
+		t.Errorf("HandleWithFallback with handled error should return nil error, got %v", err)
+	}
+	if result != fallbackValue {
+		t.Errorf("HandleWithFallback with handled error should return fallback value, got %v", result)
+	}
+
+	// Test with non-matching error code
+	nonMatchingErr := NewInternal("test error")
+	result, err = HandleWithFallback(nonMatchingErr, ErrCodeInvalidInput, handler, fallbackValue)
+	if err == nil {
+		t.Error("HandleWithFallback with non-matching error should return the error")
+	}
+	if result != nil {
+		t.Errorf("HandleWithFallback with non-matching error should return nil result, got %v", result)
+	}
+}
+
+// TestWithFallbackLogger tests the WithFallbackLogger option
+func TestWithFallbackLogger(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+
+	// Create fallback strategy with logger option
+	fs := NewFallbackStrategy("fallback", WithFallbackLogger(logger))
+
+	if fs.logger != logger {
+		t.Error("WithFallbackLogger should set the logger on FallbackStrategy")
+	}
+}

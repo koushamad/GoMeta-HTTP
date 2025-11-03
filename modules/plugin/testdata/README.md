@@ -1,3 +1,20 @@
+---
+title: "Plugin System Test Data"
+type: "Reference"
+description: "Test fixtures including valid, invalid, and multi-plugin scenarios for comprehensive plugin system testing"
+status: "published"
+created: "2025-10-30"
+updated: "2025-10-30"
+tags:
+  - "test-data"
+  - "fixtures"
+  - "plugin-system"
+  - "testing"
+audience:
+  - "developers"
+  - "testers"
+---
+
 # Plugin Test Data
 
 This directory contains test fixtures for plugin system testing.

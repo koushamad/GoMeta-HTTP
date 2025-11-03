@@ -1,3 +1,34 @@
+---
+title: "GoMeta Module Priority System"
+type: "Reference"
+description: "Module priority system for controlling execution order of independent modules with P0-P3 priority levels, dependency precedence, and deterministic ordering"
+status: "published"
+phase: "1"
+priority: "P1"
+created: "2025-10-28"
+updated: "2025-10-28"
+tags:
+  - "priorities"
+  - "modules"
+  - "execution-order"
+  - "dag"
+  - "scheduling"
+  - "phase-1"
+audience:
+  - "developers"
+  - "module-authors"
+  - "architects"
+complexity: "intermediate"
+dependencies:
+  - "core/module.go"
+  - "core/registry.go"
+  - "core/dag.go"
+related_documents:
+  - "docs/PRIORITY_SYSTEM_USER_GUIDE.md"
+  - "docs/CIRCULAR_DEPENDENCY_DETECTION.md"
+  - "docs/PIPELINE_STAGES.md"
+---
+
 # Module Priority System
 
 ## Overview

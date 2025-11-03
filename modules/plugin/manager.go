@@ -94,12 +94,19 @@ func (pm *PluginManager) DiscoverPlugins() ([]string, error) {
 			break
 		}
 
-		// Create managed plugin in discovered state
-		managedPlugin := NewManagedPlugin(metadata)
-		pm.plugins[metadata.Name] = managedPlugin
+		// Check if plugin already exists (for hot reload scenarios)
+		existingPlugin, exists := pm.plugins[metadata.Name]
+		if exists {
+			// Update metadata but preserve state and client
+			existingPlugin.metadata = metadata
+			pm.logger.Debug("plugin metadata updated", "name", metadata.Name, "version", metadata.Version, "state", existingPlugin.state)
+		} else {
+			// Create new managed plugin in discovered state
+			managedPlugin := NewManagedPlugin(metadata)
+			pm.plugins[metadata.Name] = managedPlugin
+			pm.logger.Debug("plugin registered", "name", metadata.Name, "version", metadata.Version)
+		}
 		pluginNames = append(pluginNames, metadata.Name)
-
-		pm.logger.Debug("plugin registered", "name", metadata.Name, "version", metadata.Version)
 	}
 
 	return pluginNames, nil
@@ -122,7 +129,7 @@ func (pm *PluginManager) LoadPlugin(name string) error {
 	}
 
 	// Emit before load event
-	pm.hooks.Emit(context.Background(), NewEvent(EventBeforeLoad, name))
+	_ = pm.hooks.Emit(context.Background(), NewEvent(EventBeforeLoad, name))
 
 	// Transition to loading state
 	if err := managedPlugin.TransitionTo(PluginStateLoading); err != nil {
@@ -166,7 +173,7 @@ func (pm *PluginManager) LoadPlugin(name string) error {
 	pm.logger.Info("plugin loaded successfully", "name", name)
 
 	// Emit after load event
-	pm.hooks.Emit(context.Background(), NewEvent(EventAfterLoad, name))
+	_ = pm.hooks.Emit(context.Background(), NewEvent(EventAfterLoad, name))
 
 	return nil
 }
@@ -183,14 +190,10 @@ func (pm *PluginManager) createPluginClient(metadata *PluginMetadata) (*plugin.C
 
 	// Configure plugin client
 	clientConfig := &plugin.ClientConfig{
-		HandshakeConfig: plugin.HandshakeConfig{
-			ProtocolVersion:  1,
-			MagicCookieKey:   "GOMETA_PLUGIN",
-			MagicCookieValue: "gometa",
-		},
-		Plugins:          make(map[string]plugin.Plugin), // Will be populated by specific plugin types
+		HandshakeConfig:  HandshakeConfig, // Use the global HandshakeConfig from rpc.go
+		Plugins:          PluginMap,       // Use the global PluginMap from rpc.go
 		Cmd:              exec.Command(metadata.EntryPoint),
-		AllowedProtocols: []plugin.Protocol{plugin.ProtocolGRPC},
+		AllowedProtocols: []plugin.Protocol{plugin.ProtocolNetRPC},
 		Logger:           hcLogger,
 		StartTimeout:     pm.config.LoadTimeout,
 	}
@@ -294,7 +297,7 @@ func (pm *PluginManager) StopPlugin(name string) error {
 	}
 
 	// Emit before shutdown event
-	pm.hooks.Emit(context.Background(), NewEvent(EventBeforeShutdown, name))
+	_ = pm.hooks.Emit(context.Background(), NewEvent(EventBeforeShutdown, name))
 
 	pm.logger.Info("stopping plugin", "name", name)
 
@@ -327,7 +330,7 @@ func (pm *PluginManager) StopPlugin(name string) error {
 	pm.logger.Info("plugin stopped", "name", name)
 
 	// Emit after shutdown event
-	pm.hooks.Emit(context.Background(), NewEvent(EventAfterShutdown, name))
+	_ = pm.hooks.Emit(context.Background(), NewEvent(EventAfterShutdown, name))
 
 	return nil
 }
