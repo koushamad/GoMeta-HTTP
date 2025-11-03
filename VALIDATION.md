@@ -1,3 +1,29 @@
+---
+title: "GoMeta Configuration Validation"
+type: "Guide"
+description: "Comprehensive two-phase validation system for GoMeta configuration using struct validation and business rules to prevent runtime errors with clear, actionable messages"
+status: "published"
+created: "2025-10-28"
+updated: "2025-10-28"
+tags:
+  - "configuration"
+  - "validation"
+  - "error-handling"
+  - "core-system"
+  - "best-practices"
+audience:
+  - "developers"
+  - "module-authors"
+  - "devops"
+complexity: "intermediate"
+dependencies:
+  - "core/config.go"
+  - "core/validators.go"
+related_documents:
+  - "LOGGING.md"
+  - "docs/ERROR_RECOVERY_GUIDE.md"
+---
+
 # Configuration Validation
 
 GoMeta uses a comprehensive two-phase validation system to ensure configuration correctness before the application starts. This prevents runtime errors and provides clear, actionable error messages.

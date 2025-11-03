@@ -586,3 +586,29 @@ func TestEventBusWithConstants(t *testing.T) {
 		t.Error("handler not invoked with event constant")
 	}
 }
+
+// TestEventBusMetricsFunction tests the Metrics function
+func TestEventBusMetricsFunction(t *testing.T) {
+	eb, _ := newTestEventBus(t)
+
+	// Call the Metrics function
+	metrics := eb.Metrics()
+
+	// Verify that a metrics struct is returned
+	// The function creates new atomic counters, so they should all be zero
+	if metrics.PublishCount.Load() != 0 {
+		t.Errorf("Expected PublishCount to be 0, got %d", metrics.PublishCount.Load())
+	}
+
+	if metrics.DeliverCount.Load() != 0 {
+		t.Errorf("Expected DeliverCount to be 0, got %d", metrics.DeliverCount.Load())
+	}
+
+	if metrics.ErrorCount.Load() != 0 {
+		t.Errorf("Expected ErrorCount to be 0, got %d", metrics.ErrorCount.Load())
+	}
+
+	if metrics.TimeoutCount.Load() != 0 {
+		t.Errorf("Expected TimeoutCount to be 0, got %d", metrics.TimeoutCount.Load())
+	}
+}

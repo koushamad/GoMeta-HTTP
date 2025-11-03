@@ -1,3 +1,31 @@
+---
+title: "GoMeta Error Handling Package"
+type: "Guide"
+description: "Comprehensive structured error handling system with type-safe error types, context preservation, wrapping, categorization, and recovery patterns"
+status: "published"
+phase: "1"
+priority: "P1"
+created: "2025-10-28"
+updated: "2025-10-28"
+tags:
+  - "error-handling"
+  - "errors"
+  - "recovery"
+  - "core-system"
+  - "best-practices"
+  - "phase-1"
+audience:
+  - "developers"
+  - "module-authors"
+complexity: "intermediate"
+dependencies:
+  - "core/module.go"
+related_documents:
+  - "docs/ERROR_RECOVERY_GUIDE.md"
+  - "VALIDATION.md"
+  - "LOGGING.md"
+---
+
 # GoMeta Error Handling Package
 
 A comprehensive and structured error handling system for the GoMeta framework providing type-safe error types, error wrapping with context preservation, and graceful error recovery patterns.

@@ -1,3 +1,29 @@
+---
+title: "Module Priority System - User Guide"
+type: "Guide"
+description: "User-friendly guide to controlling module execution order with priority levels, practical examples, and best practices for optimizing initialization"
+status: "published"
+phase: "1"
+priority: "P2"
+created: "2025-10-28"
+updated: "2025-10-28"
+tags:
+  - "priorities"
+  - "modules"
+  - "user-guide"
+  - "best-practices"
+  - "phase-1"
+audience:
+  - "developers"
+  - "module-authors"
+complexity: "beginner"
+dependencies:
+  - "core/module.go"
+related_documents:
+  - "docs/MODULE_PRIORITY_SYSTEM.md"
+  - "docs/CIRCULAR_DEPENDENCY_DETECTION.md"
+---
+
 # Module Priority System - User Guide
 
 ## What Is the Priority System?

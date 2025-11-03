@@ -1,3 +1,32 @@
+---
+title: "Validator Plugin Example"
+type: "Guide"
+description: "Demonstration plugin implementing comprehensive data validation with customizable rules, custom error messages, and stateful tracking for GoMeta"
+status: "published"
+phase: "3"
+priority: "P3"
+created: "2025-10-30"
+updated: "2025-10-30"
+tags:
+  - "plugin-system"
+  - "example"
+  - "validator"
+  - "validation"
+  - "tutorial"
+  - "phase-3"
+audience:
+  - "plugin-authors"
+  - "developers"
+complexity: "beginner"
+dependencies:
+  - "plugins/INTERFACE_SPEC.md"
+  - "sdk/README.md"
+related_documents:
+  - "examples/plugins/logger/README.md"
+  - "examples/plugins/generator/README.md"
+  - "VALIDATION.md"
+---
+
 # Validator Plugin Example
 
 A demonstration plugin showing how to implement data validation functionality for GoMeta.

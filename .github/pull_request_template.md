@@ -1,3 +1,20 @@
+---
+title: "Pull Request Template"
+type: "Template"
+description: "Standard PR template for GoMeta-HTTP ensuring consistent PR descriptions, testing verification, and checklist completion"
+status: "published"
+created: "2025-10-28"
+updated: "2025-10-28"
+tags:
+  - "github"
+  - "pr-template"
+  - "workflow"
+  - "ci-cd"
+audience:
+  - "developers"
+  - "contributors"
+---
+
 ## Description
 
 <!-- Provide a clear and concise description of the changes -->

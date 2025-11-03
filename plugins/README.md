@@ -1,3 +1,36 @@
+---
+title: "GoMeta Plugin System Overview"
+type: "Guide"
+description: "Comprehensive overview of GoMeta's plugin architecture using HashiCorp go-plugin for process isolation, lifecycle management, hot-reload, and extensibility"
+status: "published"
+phase: "3"
+priority: "P1"
+created: "2025-10-30"
+updated: "2025-11-02"
+tags:
+  - "plugin-system"
+  - "architecture"
+  - "rpc"
+  - "process-isolation"
+  - "extensibility"
+  - "phase-3"
+audience:
+  - "developers"
+  - "plugin-authors"
+  - "architects"
+complexity: "advanced"
+dependencies:
+  - "modules/plugin/README.md"
+related_documents:
+  - "plugins/INTERFACE_SPEC.md"
+  - "plugins/RPC_IMPLEMENTATION.md"
+  - "plugins/DISCOVERY.md"
+  - "plugins/events/README.md"
+  - "plugins/reload/README.md"
+  - "plugins/testing/README.md"
+  - "plugins/manager/LIFECYCLE_MANAGEMENT.md"
+---
+
 # GoMeta Plugin System
 
 ## Overview

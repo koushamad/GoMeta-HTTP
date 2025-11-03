@@ -1,3 +1,32 @@
+---
+title: "Logger Plugin Example"
+type: "Guide"
+description: "Demonstration plugin implementing structured logging with file output, JSON handling, state management, and resource cleanup for GoMeta"
+status: "published"
+phase: "3"
+priority: "P3"
+created: "2025-10-30"
+updated: "2025-10-30"
+tags:
+  - "plugin-system"
+  - "example"
+  - "logger"
+  - "structured-logging"
+  - "tutorial"
+  - "phase-3"
+audience:
+  - "plugin-authors"
+  - "developers"
+complexity: "beginner"
+dependencies:
+  - "plugins/INTERFACE_SPEC.md"
+  - "sdk/README.md"
+related_documents:
+  - "examples/plugins/validator/README.md"
+  - "examples/plugins/generator/README.md"
+  - "plugins/testing/README.md"
+---
+
 # Logger Plugin Example
 
 A demonstration plugin showing how to implement a structured logging plugin for GoMeta.
