@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestDefaultMiddlewareConfig(t *testing.T) {
@@ -346,7 +345,7 @@ func TestGenerateMiddleware_HTTP_Basic(t *testing.T) {
 	}
 
 	// Verify middleware function
-	// Safe name for "Test Policy" is "Test_Policy" (replaces space with underscore)
+	// Safe name for "Test Policy" is "Test_Policy" (converts to safe name with underscore)
 	if !strings.Contains(codeStr, "func Test_PolicyMiddleware(engine *policy.PolicyEngine)") {
 		t.Errorf("Expected middleware function declaration, got:\n%s", codeStr)
 	}
@@ -594,23 +593,56 @@ func TestGenerateAllMiddleware(t *testing.T) {
 	policy1 := createTestMiddlewarePolicy()
 	policy2 := &Policy{
 		Name:        "Admin Policy",
-		Resource:    "admin",
+		Resource:    "Admin",
 		Description: "Admin access policy",
-		CreatedAt:   time.Now(),
+		Scope:       ScopeGlobal,
+		Roles: []Role{
+			{
+				Name:        "admin",
+				Description: "Administrator role",
+				Permissions: []string{"admin:read", "admin:write"},
+				Priority:    100,
+			},
+		},
+		Permissions: []Permission{
+			{
+				ID:          "admin:read",
+				Action:      ActionRead,
+				Resource:    "admin",
+				Description: "Read admin resources",
+			},
+			{
+				ID:          "admin:write",
+				Action:      ActionUpdate,
+				Resource:    "admin",
+				Description: "Write admin resources",
+			},
+		},
 		Rules: []Rule{
 			{
 				ID:          "admin-all",
-				Name:        "Admin Full Access",
-				Description: "Allow all admin operations",
+				Name:        "Admin All Access",
+				Description: "Admins can access all",
 				Roles:       []string{"admin"},
-				Permissions: []string{"create", "read", "update", "delete"},
+				Permissions: []string{"admin:read", "admin:write"},
 				Effect:      EffectAllow,
+				Conditions: []Condition{
+					{
+						Field:    "role",
+						Operator: OperatorEqual,
+						Value:    "admin",
+					},
+				},
 			},
 		},
 	}
 
-	registry.AddPolicy(policy1)
-	registry.AddPolicy(policy2)
+	if err := registry.AddPolicy(policy1); err != nil {
+		t.Fatalf("Failed to add policy1: %v", err)
+	}
+	if err := registry.AddPolicy(policy2); err != nil {
+		t.Fatalf("Failed to add policy2: %v", err)
+	}
 
 	config := DefaultMiddlewareConfig()
 
@@ -624,7 +656,7 @@ func TestGenerateAllMiddleware(t *testing.T) {
 		t.Errorf("Expected 2 middleware, got %d", len(allMiddleware))
 	}
 
-	// Verify both policies have generated code
+	// Verify both policies have generated code (use policy names as keys)
 	if _, ok := allMiddleware["Test Policy"]; !ok {
 		t.Error("Expected middleware for Test Policy")
 	}
@@ -634,9 +666,9 @@ func TestGenerateAllMiddleware(t *testing.T) {
 	}
 
 	// Verify generated code is non-empty
-	for policyID, code := range allMiddleware {
+	for policyName, code := range allMiddleware {
 		if len(code) == 0 {
-			t.Errorf("Expected non-empty code for policy %s", policyID)
+			t.Errorf("Expected non-empty code for policy %s", policyName)
 		}
 	}
 }
@@ -786,16 +818,32 @@ func TestToSafeMiddlewareName(t *testing.T) {
 func createTestMiddlewarePolicy() *Policy {
 	return &Policy{
 		Name:        "Test Policy",
-		Resource:    "user",
+		Resource:    "User",
 		Description: "Test policy for middleware generation",
-		CreatedAt:   time.Now(),
+		Scope:       ScopeGlobal,
+		Roles: []Role{
+			{
+				Name:        "admin",
+				Description: "Administrator role",
+				Permissions: []string{"user:read"},
+				Priority:    100,
+			},
+		},
+		Permissions: []Permission{
+			{
+				ID:          "user:read",
+				Action:      ActionRead,
+				Resource:    "user",
+				Description: "Read user resources",
+			},
+		},
 		Rules: []Rule{
 			{
 				ID:          "test-rule",
-				Name:        "Test Read Rule",
-				Description: "Allow admin to read users",
+				Name:        "Test Rule",
+				Description: "Test rule for admins",
 				Roles:       []string{"admin"},
-				Permissions: []string{"read"},
+				Permissions: []string{"user:read"},
 				Effect:      EffectAllow,
 				Conditions: []Condition{
 					{
