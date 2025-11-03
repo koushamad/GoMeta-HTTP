@@ -12,8 +12,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Test helper: create a test policy with rules
-func createTestPolicy(id, name string) *Policy {
+// Test helper: create a test RBAC policy with rules
+func createTestRBACPolicy(id, name string) *Policy {
 	return &Policy{
 		Name:        name,
 		Resource:    name,
@@ -157,7 +157,7 @@ func TestExportPolicy(t *testing.T) {
 	logger := createTestLogger()
 	exporter := NewRBACExporter(registry, logger)
 
-	policy := createTestPolicy("test-1", "User")
+	policy := createTestRBACPolicy("test-1", "User")
 
 	tests := []struct {
 		name            string
@@ -280,8 +280,8 @@ func TestExportAllPolicies(t *testing.T) {
 	logger := createTestLogger()
 
 	// Register test policies
-	policy1 := createTestPolicy("pol-1", "User")
-	policy2 := createTestPolicy("pol-2", "Article")
+	policy1 := createTestRBACPolicy("pol-1", "User")
+	policy2 := createTestRBACPolicy("pol-2", "Article")
 	registry.AddPolicy(policy1)
 	registry.AddPolicy(policy2)
 
@@ -432,7 +432,7 @@ func TestExportToFile(t *testing.T) {
 	logger := createTestLogger()
 	exporter := NewRBACExporter(registry, logger)
 
-	policy := createTestPolicy("test-1", "User")
+	policy := createTestRBACPolicy("test-1", "User")
 
 	tests := []struct {
 		name            string
@@ -511,7 +511,7 @@ func TestConvertToRBACPolicy(t *testing.T) {
 	logger := createTestLogger()
 	exporter := NewRBACExporter(registry, logger)
 
-	policy := createTestPolicy("test-1", "User")
+	policy := createTestRBACPolicy("test-1", "User")
 
 	tests := []struct {
 		name            string
