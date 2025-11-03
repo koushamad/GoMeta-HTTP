@@ -132,9 +132,7 @@ func isRelationshipField(field *parser.EnrichedField) bool {
 	// Check if field type is a slice of structs
 	if strings.HasPrefix(field.Type, "[]") {
 		elemType := strings.TrimPrefix(field.Type, "[]")
-		if strings.HasPrefix(elemType, "*") {
-			elemType = strings.TrimPrefix(elemType, "*")
-		}
+		elemType = strings.TrimPrefix(elemType, "*")
 		if isStructType(elemType) && elemType != "time.Time" {
 			return true
 		}
@@ -187,39 +185,6 @@ func isSliceType(goType string) bool {
 	return strings.HasPrefix(goType, "[]")
 }
 
-// parseTags parses struct field tags into a map
-func parseTags(tag string) map[string]string {
-	tags := make(map[string]string)
-	if tag == "" {
-		return tags
-	}
-
-	// Parse tag string (format: `key:"value" key2:"value2"`)
-	parts := strings.Split(tag, " ")
-	for _, part := range parts {
-		if part == "" {
-			continue
-		}
-
-		// Find the colon
-		colonIdx := strings.Index(part, ":")
-		if colonIdx == -1 {
-			continue
-		}
-
-		key := part[:colonIdx]
-		value := part[colonIdx+1:]
-
-		// Remove quotes
-		value = strings.Trim(value, `"`)
-		value = strings.Trim(value, "`")
-
-		tags[key] = value
-	}
-
-	return tags
-}
-
 // ExtractFieldOptions extracts options for select/radio fields
 func ExtractFieldOptions(field *parser.EnrichedField) []FieldOption {
 	tags := field.Tags
@@ -244,8 +209,9 @@ func extractOneOfOptions(validators string) []FieldOption {
 	parts := strings.Split(validators, ",")
 	for _, part := range parts {
 		part = strings.TrimSpace(part)
-		if strings.HasPrefix(part, "oneof=") {
-			values := strings.TrimPrefix(part, "oneof=")
+		values := strings.TrimPrefix(part, "oneof=")
+		if values != part {
+			// Prefix was found and removed
 			valueList := strings.Split(values, " ")
 
 			options := make([]FieldOption, 0, len(valueList))
