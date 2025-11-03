@@ -9,41 +9,81 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kousha/gometa/core"
 	"gopkg.in/yaml.v3"
 )
 
 // Test helper: create a test policy with rules
 func createTestPolicy(id, name string) *Policy {
 	return &Policy{
-		ID:          id,
 		Name:        name,
+		Resource:    name,
 		Description: "Test policy for " + name,
 		CreatedAt:   time.Date(2025, 11, 3, 12, 0, 0, 0, time.UTC),
-		UpdatedAt:   time.Date(2025, 11, 3, 13, 0, 0, 0, time.UTC),
-		Enabled:     true,
+		Scope:       ScopeGlobal,
+		Roles: []Role{
+			{
+				Name:        "admin",
+				Description: "Administrator role",
+				Permissions: []string{name + ":read", name + ":write"},
+				Priority:    100,
+			},
+			{
+				Name:        "user",
+				Description: "User role",
+				Permissions: []string{name + ":read"},
+				Priority:    50,
+			},
+		},
+		Permissions: []Permission{
+			{
+				ID:          name + ":read",
+				Action:      ActionRead,
+				Resource:    name,
+				Description: "Read " + name,
+				Fields:      []string{},
+			},
+			{
+				ID:          name + ":write",
+				Action:      ActionUpdate,
+				Resource:    name,
+				Description: "Write " + name,
+				Fields:      []string{},
+			},
+		},
 		Rules: []Rule{
 			{
-				ID:       id + "-rule-1",
-				Resource: name,
-				Action:   ActionRead,
-				Effect:   EffectAllow,
-				Priority: 100,
-				Condition: &RoleCondition{
-					Role: "admin",
+				ID:          id + "-rule-1",
+				Name:        "Admin read access",
+				Description: "Admins can read",
+				Roles:       []string{"admin"},
+				Permissions: []string{name + ":read"},
+				Effect:      EffectAllow,
+				Conditions: []Condition{
+					{
+						Field:    "role",
+						Operator: OperatorEqual,
+						Value:    "admin",
+					},
 				},
 			},
 			{
-				ID:       id + "-rule-2",
-				Resource: name,
-				Action:   ActionWrite,
-				Effect:   EffectDeny,
-				Priority: 50,
-				Condition: &OwnerCondition{
-					SubjectKey:  "user_id",
-					ResourceKey: "owner_id",
+				ID:          id + "-rule-2",
+				Name:        "User write denied",
+				Description: "Users cannot write",
+				Roles:       []string{"user"},
+				Permissions: []string{name + ":write"},
+				Effect:      EffectDeny,
+				Conditions: []Condition{
+					{
+						Field:    "role",
+						Operator: OperatorEqual,
+						Value:    "user",
+					},
 				},
 			},
+		},
+		Annotations: map[string]string{
+			"test": "true",
 		},
 	}
 }
@@ -52,14 +92,14 @@ func createTestPolicy(id, name string) *Policy {
 func TestNewRBACExporter(t *testing.T) {
 	tests := []struct {
 		name         string
-		registry     *PolicyRegistry
+		registry     *PolicyStore
 		logger       *slog.Logger
 		shouldPanic  bool
 		panicMessage string
 	}{
 		{
 			name:        "valid constructor",
-			registry:    NewPolicyRegistry(),
+			registry:    NewPolicyStore(),
 			logger:      createTestLogger(),
 			shouldPanic: false,
 		},
@@ -68,11 +108,11 @@ func TestNewRBACExporter(t *testing.T) {
 			registry:     nil,
 			logger:       createTestLogger(),
 			shouldPanic:  true,
-			panicMessage: "non-nil PolicyRegistry",
+			panicMessage: "non-nil PolicyStore",
 		},
 		{
 			name:         "nil logger panics",
-			registry:     NewPolicyRegistry(),
+			registry:     NewPolicyStore(),
 			logger:       nil,
 			shouldPanic:  true,
 			panicMessage: "non-nil logger",
@@ -113,7 +153,7 @@ func TestNewRBACExporter(t *testing.T) {
 
 // TestExportPolicy tests single policy export
 func TestExportPolicy(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := createTestLogger()
 	exporter := NewRBACExporter(registry, logger)
 
@@ -213,8 +253,8 @@ func TestExportPolicy(t *testing.T) {
 			if len(doc.Policies) != 1 {
 				t.Fatalf("expected 1 policy, got %d", len(doc.Policies))
 			}
-			if doc.Policies[0].ID != policy.ID {
-				t.Fatalf("expected policy ID %s, got %s", policy.ID, doc.Policies[0].ID)
+			if doc.Policies[0].Name != policy.Name {
+				t.Fatalf("expected policy Name %s, got %s", policy.Name, doc.Policies[0].Name)
 			}
 
 			// Verify metadata inclusion
@@ -236,14 +276,14 @@ func TestExportAllPolicies(t *testing.T) {
 	// Create temporary directory for test output
 	tempDir := t.TempDir()
 
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := createTestLogger()
 
 	// Register test policies
 	policy1 := createTestPolicy("pol-1", "User")
 	policy2 := createTestPolicy("pol-2", "Article")
-	registry.Register(policy1)
-	registry.Register(policy2)
+	registry.AddPolicy(policy1)
+	registry.AddPolicy(policy2)
 
 	exporter := NewRBACExporter(registry, logger)
 
@@ -388,7 +428,7 @@ func TestExportAllPolicies(t *testing.T) {
 func TestExportToFile(t *testing.T) {
 	tempDir := t.TempDir()
 
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := createTestLogger()
 	exporter := NewRBACExporter(registry, logger)
 
@@ -467,7 +507,7 @@ func TestExportToFile(t *testing.T) {
 
 // TestConvertToRBACPolicy tests policy conversion
 func TestConvertToRBACPolicy(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := createTestLogger()
 	exporter := NewRBACExporter(registry, logger)
 
@@ -491,8 +531,8 @@ func TestConvertToRBACPolicy(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			rbacPolicy := exporter.convertToRBACPolicy(policy, tt.includeMetadata)
 
-			if rbacPolicy.ID != policy.ID {
-				t.Fatalf("expected ID %s, got %s", policy.ID, rbacPolicy.ID)
+			if rbacPolicy.ID != policy.Name {
+				t.Fatalf("expected ID %s, got %s", policy.Name, rbacPolicy.ID)
 			}
 			if rbacPolicy.Name != policy.Name {
 				t.Fatalf("expected name %s, got %s", policy.Name, rbacPolicy.Name)
@@ -500,8 +540,8 @@ func TestConvertToRBACPolicy(t *testing.T) {
 			if rbacPolicy.Description != policy.Description {
 				t.Fatalf("expected description %s, got %s", policy.Description, rbacPolicy.Description)
 			}
-			if rbacPolicy.Enabled != policy.Enabled {
-				t.Fatalf("expected enabled %v, got %v", policy.Enabled, rbacPolicy.Enabled)
+			if rbacPolicy.Resource != policy.Resource {
+				t.Fatalf("expected resource %s, got %s", policy.Resource, rbacPolicy.Resource)
 			}
 
 			// Check metadata
@@ -509,15 +549,9 @@ func TestConvertToRBACPolicy(t *testing.T) {
 				if rbacPolicy.CreatedAt.IsZero() {
 					t.Fatal("expected CreatedAt to be set")
 				}
-				if rbacPolicy.UpdatedAt.IsZero() {
-					t.Fatal("expected UpdatedAt to be set")
-				}
 			} else {
 				if !rbacPolicy.CreatedAt.IsZero() {
 					t.Fatal("expected CreatedAt to be zero")
-				}
-				if !rbacPolicy.UpdatedAt.IsZero() {
-					t.Fatal("expected UpdatedAt to be zero")
 				}
 			}
 
@@ -531,122 +565,86 @@ func TestConvertToRBACPolicy(t *testing.T) {
 
 // TestConvertToRBACRule tests rule conversion
 func TestConvertToRBACRule(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := createTestLogger()
 	exporter := NewRBACExporter(registry, logger)
 
 	tests := []struct {
 		name              string
 		rule              Rule
-		expectedCondType  string
-		validateCondition func(t *testing.T, details map[string]interface{})
+		validateCondition func(t *testing.T, conditions []map[string]interface{})
 	}{
 		{
-			name: "role condition",
+			name: "single condition",
 			rule: Rule{
-				ID:       "rule-1",
-				Resource: "User",
-				Action:   ActionRead,
-				Effect:   EffectAllow,
-				Priority: 100,
-				Condition: &RoleCondition{
-					Role: "admin",
-				},
-			},
-			expectedCondType: "role",
-			validateCondition: func(t *testing.T, details map[string]interface{}) {
-				if role, ok := details["role"]; !ok || role != "admin" {
-					t.Fatalf("expected role 'admin', got %v", details)
-				}
-			},
-		},
-		{
-			name: "owner condition",
-			rule: Rule{
-				ID:       "rule-2",
-				Resource: "Article",
-				Action:   ActionWrite,
-				Effect:   EffectAllow,
-				Priority: 90,
-				Condition: &OwnerCondition{
-					SubjectKey:  "user_id",
-					ResourceKey: "owner_id",
-				},
-			},
-			expectedCondType: "owner",
-			validateCondition: func(t *testing.T, details map[string]interface{}) {
-				if subKey, ok := details["subject_key"]; !ok || subKey != "user_id" {
-					t.Fatalf("expected subject_key 'user_id', got %v", details)
-				}
-				if resKey, ok := details["resource_key"]; !ok || resKey != "owner_id" {
-					t.Fatalf("expected resource_key 'owner_id', got %v", details)
-				}
-			},
-		},
-		{
-			name: "time condition",
-			rule: Rule{
-				ID:       "rule-3",
-				Resource: "Document",
-				Action:   ActionRead,
-				Effect:   EffectAllow,
-				Priority: 80,
-				Condition: &TimeCondition{
-					After:  time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
-					Before: time.Date(2025, 12, 31, 23, 59, 59, 0, time.UTC),
-				},
-			},
-			expectedCondType: "time",
-			validateCondition: func(t *testing.T, details map[string]interface{}) {
-				if _, ok := details["after"]; !ok {
-					t.Fatal("expected 'after' in details")
-				}
-				if _, ok := details["before"]; !ok {
-					t.Fatal("expected 'before' in details")
-				}
-			},
-		},
-		{
-			name: "and condition",
-			rule: Rule{
-				ID:       "rule-4",
-				Resource: "File",
-				Action:   ActionDelete,
-				Effect:   EffectDeny,
-				Priority: 70,
-				Condition: &AndCondition{
-					Conditions: []Condition{
-						&RoleCondition{Role: "user"},
-						&OwnerCondition{SubjectKey: "id", ResourceKey: "creator_id"},
+				ID:          "rule-1",
+				Name:        "Admin access",
+				Description: "Admin can read",
+				Roles:       []string{"admin"},
+				Permissions: []string{"user:read"},
+				Effect:      EffectAllow,
+				Conditions: []Condition{
+					{
+						Field:    "role",
+						Operator: OperatorEqual,
+						Value:    "admin",
 					},
 				},
 			},
-			expectedCondType: "and",
-			validateCondition: func(t *testing.T, details map[string]interface{}) {
-				conditions, ok := details["conditions"]
-				if !ok {
-					t.Fatal("expected 'conditions' in details")
+			validateCondition: func(t *testing.T, conditions []map[string]interface{}) {
+				if len(conditions) != 1 {
+					t.Fatalf("expected 1 condition, got %d", len(conditions))
 				}
-				condList, ok := conditions.([]map[string]interface{})
-				if !ok || len(condList) != 2 {
-					t.Fatalf("expected 2 sub-conditions, got %v", conditions)
+				if conditions[0]["field"] != "role" {
+					t.Fatalf("expected field 'role', got %v", conditions[0]["field"])
+				}
+				if conditions[0]["operator"] != string(OperatorEqual) {
+					t.Fatalf("expected operator 'eq', got %v", conditions[0]["operator"])
 				}
 			},
 		},
 		{
-			name: "nil condition",
+			name: "multiple conditions",
 			rule: Rule{
-				ID:        "rule-5",
-				Resource:  "Public",
-				Action:    ActionRead,
-				Effect:    EffectAllow,
-				Priority:  60,
-				Condition: nil,
+				ID:          "rule-2",
+				Name:        "Complex rule",
+				Description: "Multiple conditions",
+				Roles:       []string{"user"},
+				Permissions: []string{"article:write"},
+				Effect:      EffectDeny,
+				Conditions: []Condition{
+					{
+						Field:    "role",
+						Operator: OperatorEqual,
+						Value:    "user",
+					},
+					{
+						Field:    "status",
+						Operator: OperatorIn,
+						Value:    []string{"draft", "pending"},
+					},
+				},
 			},
-			expectedCondType: "",
-			validateCondition: func(t *testing.T, details map[string]interface{}) {
-				if details != nil {
-					t.Fatalf("expected nil details for nil condition, got %v", details)
+			validateCondition: func(t *testing.T, conditions []map[string]interface{}) {
+				if len(conditions) != 2 {
+					t.Fatalf("expected 2 conditions, got %d", len(conditions))
+				}
+			},
+		},
+		{
+			name: "no conditions",
+			rule: Rule{
+				ID:          "rule-3",
+				Name:        "Unconditional",
+				Description: "No conditions",
+				Roles:       []string{"public"},
+				Permissions: []string{"content:read"},
+				Effect:      EffectAllow,
+				Conditions:  []Condition{},
+			},
+			validateCondition: func(t *testing.T, conditions []map[string]interface{}) {
+				if len(conditions) != 0 {
+					t.Fatalf("expected 0 conditions, got %d", len(conditions))
 				}
 			},
 		},
@@ -659,27 +657,29 @@ func TestConvertToRBACRule(t *testing.T) {
 			if rbacRule.ID != tt.rule.ID {
 				t.Fatalf("expected ID %s, got %s", tt.rule.ID, rbacRule.ID)
 			}
-			if rbacRule.Resource != tt.rule.Resource {
-				t.Fatalf("expected resource %s, got %s", tt.rule.Resource, rbacRule.Resource)
+			if rbacRule.Name != tt.rule.Name {
+				t.Fatalf("expected name %s, got %s", tt.rule.Name, rbacRule.Name)
 			}
-			if rbacRule.Action != string(tt.rule.Action) {
-				t.Fatalf("expected action %s, got %s", tt.rule.Action, rbacRule.Action)
+			if rbacRule.Description != tt.rule.Description {
+				t.Fatalf("expected description %s, got %s", tt.rule.Description, rbacRule.Description)
 			}
 			if rbacRule.Effect != string(tt.rule.Effect) {
 				t.Fatalf("expected effect %s, got %s", tt.rule.Effect, rbacRule.Effect)
 			}
-			if rbacRule.Priority != tt.rule.Priority {
-				t.Fatalf("expected priority %d, got %d", tt.rule.Priority, rbacRule.Priority)
+
+			// Validate roles
+			if len(rbacRule.Roles) != len(tt.rule.Roles) {
+				t.Fatalf("expected %d roles, got %d", len(tt.rule.Roles), len(rbacRule.Roles))
 			}
 
-			// Check condition type
-			if rbacRule.ConditionType != tt.expectedCondType {
-				t.Fatalf("expected condition type %s, got %s", tt.expectedCondType, rbacRule.ConditionType)
+			// Validate permissions
+			if len(rbacRule.Permissions) != len(tt.rule.Permissions) {
+				t.Fatalf("expected %d permissions, got %d", len(tt.rule.Permissions), len(rbacRule.Permissions))
 			}
 
 			// Validate condition details
 			if tt.validateCondition != nil {
-				tt.validateCondition(t, rbacRule.ConditionDetails)
+				tt.validateCondition(t, rbacRule.Conditions)
 			}
 		})
 	}
@@ -687,7 +687,7 @@ func TestConvertToRBACRule(t *testing.T) {
 
 // TestGenerateFilename tests filename generation
 func TestGenerateFilename(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := createTestLogger()
 	exporter := NewRBACExporter(registry, logger)
 
@@ -735,7 +735,7 @@ func TestGenerateFilename(t *testing.T) {
 
 // TestGenerateConsolidatedFilename tests consolidated filename generation
 func TestGenerateConsolidatedFilename(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := createTestLogger()
 	exporter := NewRBACExporter(registry, logger)
 
@@ -770,7 +770,7 @@ func TestGenerateConsolidatedFilename(t *testing.T) {
 func TestEmptyRegistry(t *testing.T) {
 	tempDir := t.TempDir()
 
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := createTestLogger()
 	exporter := NewRBACExporter(registry, logger)
 
@@ -801,54 +801,11 @@ func TestEmptyRegistry(t *testing.T) {
 	}
 }
 
-// Custom test condition for reflection test
-type testCustomCondition struct {
-	Field1 string
-	Field2 int
-}
-
-func (c *testCustomCondition) Evaluate(ctx *EvaluationContext) (bool, error) {
-	return true, nil
-}
-
-// TestExtractConditionInfo tests condition extraction and reflection fallback
-func TestExtractConditionInfo(t *testing.T) {
-	registry := NewPolicyRegistry()
-	logger := createTestLogger()
-	exporter := NewRBACExporter(registry, logger)
-
-	// Test OR condition
-	orCondition := &OrCondition{
-		Conditions: []Condition{
-			&RoleCondition{Role: "editor"},
-			&RoleCondition{Role: "reviewer"},
-		},
-	}
-	condType, details := exporter.extractConditionInfo(orCondition)
-	if condType != "or" {
-		t.Fatalf("expected 'or' condition type, got %s", condType)
-	}
-	if details == nil || details["conditions"] == nil {
-		t.Fatal("expected conditions in details")
-	}
-
-	// Test custom condition (fallback to reflection)
-	customCond := &testCustomCondition{Field1: "test", Field2: 42}
-	condType2, details2 := exporter.extractConditionInfo(customCond)
-	if condType2 != "custom" {
-		t.Fatalf("expected 'custom' condition type, got %s", condType2)
-	}
-	if details2["field1"] != "test" {
-		t.Fatalf("expected field1='test', got %v", details2["field1"])
-	}
-	if details2["field2"] != 42 {
-		t.Fatalf("expected field2=42, got %v", details2["field2"])
-	}
-}
+// TestExtractConditionInfo tests condition extraction (removed - conditions are now structs not interfaces)
 
 // TestGenerateFilenameEdgeCases tests filename generation edge cases
 func TestGenerateFilenameEdgeCases(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := createTestLogger()
 	exporter := NewRBACExporter(registry, logger)
 
@@ -863,10 +820,4 @@ func TestGenerateFilenameEdgeCases(t *testing.T) {
 	if consolidatedName != "policies.txt" {
 		t.Fatalf("expected policies.txt for unknown format, got %s", consolidatedName)
 	}
-}
-
-// Helper: create test logger
-func createTestLogger() *slog.Logger {
-	config := core.DefaultConfig()
-	return core.NewLogger(config.Logging)
 }

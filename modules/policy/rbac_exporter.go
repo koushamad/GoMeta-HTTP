@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"time"
 
@@ -61,7 +60,7 @@ func (e *RBACExporter) ExportAllPolicies(options *ExportOptions) error {
 	}
 
 	// Get all policies from registry
-	policies := e.registry.GetAll()
+	policies := e.registry.ListPolicies()
 	if len(policies) == 0 {
 		e.logger.Warn("no policies to export")
 		return nil
@@ -193,14 +192,30 @@ func (e *RBACExporter) convertToRBACPolicy(policy *Policy, includeMetadata bool)
 		ID:          policy.Name,
 		Name:        policy.Name,
 		Description: policy.Description,
-		Enabled:     policy.Enabled,
+		Resource:    policy.Resource,
+		Scope:       string(policy.Scope),
 		Rules:       make([]RBACRule, len(policy.Rules)),
+	}
+
+	// Extract role names
+	if len(policy.Roles) > 0 {
+		rbacPolicy.Roles = make([]string, len(policy.Roles))
+		for i, role := range policy.Roles {
+			rbacPolicy.Roles[i] = role.Name
+		}
+	}
+
+	// Extract permission IDs
+	if len(policy.Permissions) > 0 {
+		rbacPolicy.Permissions = make([]string, len(policy.Permissions))
+		for i, perm := range policy.Permissions {
+			rbacPolicy.Permissions[i] = perm.ID
+		}
 	}
 
 	// Include metadata if requested
 	if includeMetadata {
 		rbacPolicy.CreatedAt = policy.CreatedAt
-		rbacPolicy.UpdatedAt = policy.UpdatedAt
 	}
 
 	// Convert rules
@@ -214,92 +229,27 @@ func (e *RBACExporter) convertToRBACPolicy(policy *Policy, includeMetadata bool)
 // convertToRBACRule converts an internal Rule to export-friendly RBACRule
 func (e *RBACExporter) convertToRBACRule(rule Rule) RBACRule {
 	rbacRule := RBACRule{
-		ID:       rule.ID,
-		Resource: rule.Resource,
-		Action:   string(rule.Action),
-		Effect:   string(rule.Effect),
-		Priority: rule.Priority,
+		ID:          rule.ID,
+		Name:        rule.Name,
+		Description: rule.Description,
+		Roles:       rule.Roles,
+		Permissions: rule.Permissions,
+		Effect:      string(rule.Effect),
 	}
 
-	// Extract condition type and details
-	if rule.Condition != nil {
-		condType, details := e.extractConditionInfo(rule.Condition)
-		rbacRule.ConditionType = condType
-		rbacRule.ConditionDetails = details
+	// Convert conditions to map format
+	if len(rule.Conditions) > 0 {
+		rbacRule.Conditions = make([]map[string]interface{}, len(rule.Conditions))
+		for i, cond := range rule.Conditions {
+			rbacRule.Conditions[i] = map[string]interface{}{
+				"field":    cond.Field,
+				"operator": string(cond.Operator),
+				"value":    cond.Value,
+			}
+		}
 	}
 
 	return rbacRule
-}
-
-// extractConditionInfo extracts condition type and details from a Condition interface
-func (e *RBACExporter) extractConditionInfo(cond Condition) (string, map[string]interface{}) {
-	if cond == nil {
-		return "", nil
-	}
-
-	details := make(map[string]interface{})
-
-	switch c := cond.(type) {
-	case *RoleCondition:
-		details["role"] = c.Role
-		return "role", details
-
-	case *OwnerCondition:
-		details["subject_key"] = c.SubjectKey
-		details["resource_key"] = c.ResourceKey
-		return "owner", details
-
-	case *TimeCondition:
-		if !c.After.IsZero() {
-			details["after"] = c.After.Format(time.RFC3339)
-		}
-		if !c.Before.IsZero() {
-			details["before"] = c.Before.Format(time.RFC3339)
-		}
-		return "time", details
-
-	case *AndCondition:
-		subConditions := make([]map[string]interface{}, len(c.Conditions))
-		for i, subCond := range c.Conditions {
-			condType, condDetails := e.extractConditionInfo(subCond)
-			subConditions[i] = map[string]interface{}{
-				"type":    condType,
-				"details": condDetails,
-			}
-		}
-		details["conditions"] = subConditions
-		return "and", details
-
-	case *OrCondition:
-		subConditions := make([]map[string]interface{}, len(c.Conditions))
-		for i, subCond := range c.Conditions {
-			condType, condDetails := e.extractConditionInfo(subCond)
-			subConditions[i] = map[string]interface{}{
-				"type":    condType,
-				"details": condDetails,
-			}
-		}
-		details["conditions"] = subConditions
-		return "or", details
-
-	default:
-		// For unknown condition types, try to extract field values using reflection
-		val := reflect.ValueOf(cond)
-		if val.Kind() == reflect.Ptr {
-			val = val.Elem()
-		}
-		if val.Kind() == reflect.Struct {
-			typ := val.Type()
-			for i := 0; i < val.NumField(); i++ {
-				field := typ.Field(i)
-				fieldVal := val.Field(i)
-				if fieldVal.CanInterface() {
-					details[strings.ToLower(field.Name)] = fieldVal.Interface()
-				}
-			}
-		}
-		return "custom", details
-	}
 }
 
 // generateFilename generates a filename for a policy based on format

@@ -38,18 +38,22 @@ type RBACDocument struct {
 
 // RBACPolicy is the export-friendly policy structure
 type RBACPolicy struct {
-	// ID of the policy
+	// ID of the policy (uses Name as identifier)
 	ID string `json:"id" yaml:"id"`
 	// Name of the policy
 	Name string `json:"name" yaml:"name"`
 	// Description of the policy
 	Description string `json:"description,omitempty" yaml:"description,omitempty"`
-	// Enabled indicates if policy is active
-	Enabled bool `json:"enabled" yaml:"enabled"`
+	// Resource type this policy applies to
+	Resource string `json:"resource,omitempty" yaml:"resource,omitempty"`
+	// Scope of the policy (global, tenant, user)
+	Scope string `json:"scope,omitempty" yaml:"scope,omitempty"`
 	// CreatedAt timestamp (optional, controlled by IncludeMetadata)
 	CreatedAt time.Time `json:"created_at,omitempty" yaml:"created_at,omitempty"`
-	// UpdatedAt timestamp (optional, controlled by IncludeMetadata)
-	UpdatedAt time.Time `json:"updated_at,omitempty" yaml:"updated_at,omitempty"`
+	// Roles defined in this policy
+	Roles []string `json:"roles,omitempty" yaml:"roles,omitempty"`
+	// Permissions defined in this policy
+	Permissions []string `json:"permissions,omitempty" yaml:"permissions,omitempty"`
 	// Rules defined in this policy
 	Rules []RBACRule `json:"rules" yaml:"rules"`
 }
@@ -58,16 +62,16 @@ type RBACPolicy struct {
 type RBACRule struct {
 	// ID is the unique rule identifier
 	ID string `json:"id" yaml:"id"`
-	// Resource that this rule applies to
-	Resource string `json:"resource" yaml:"resource"`
-	// Action is the operation type (create, read, update, delete, list, etc.)
-	Action string `json:"action" yaml:"action"`
+	// Name of the rule
+	Name string `json:"name,omitempty" yaml:"name,omitempty"`
+	// Description of the rule
+	Description string `json:"description,omitempty" yaml:"description,omitempty"`
+	// Roles that this rule applies to
+	Roles []string `json:"roles,omitempty" yaml:"roles,omitempty"`
+	// Permissions required for this rule
+	Permissions []string `json:"permissions,omitempty" yaml:"permissions,omitempty"`
 	// Effect of the rule (allow or deny)
 	Effect string `json:"effect" yaml:"effect"`
-	// Priority for rule evaluation (higher priority rules are evaluated first)
-	Priority int `json:"priority" yaml:"priority"`
-	// ConditionType describes the type of condition (role, owner, time, and, or)
-	ConditionType string `json:"condition_type,omitempty" yaml:"condition_type,omitempty"`
-	// ConditionDetails contains condition-specific configuration as JSON
-	ConditionDetails map[string]interface{} `json:"condition_details,omitempty" yaml:"condition_details,omitempty"`
+	// Conditions for this rule
+	Conditions []map[string]interface{} `json:"conditions,omitempty" yaml:"conditions,omitempty"`
 }
