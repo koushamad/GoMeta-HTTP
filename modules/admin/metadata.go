@@ -234,8 +234,13 @@ func extractValidationConstraints(field *FieldMetadata, tags map[string]string) 
 					field.MaxValue = val
 				}
 			}
-		} else if strings.HasPrefix(part, "regexp=") {
-			field.Pattern = strings.TrimPrefix(part, "regexp=")
+		} else {
+			// Check for regexp pattern
+			pattern := strings.TrimPrefix(part, "regexp=")
+			if pattern != part {
+				// Prefix was found and removed
+				field.Pattern = pattern
+			}
 		}
 	}
 }
