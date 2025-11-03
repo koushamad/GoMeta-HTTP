@@ -15,14 +15,14 @@ import (
 
 // RBACExporter exports policies to RBAC rule files in various formats
 type RBACExporter struct {
-	registry *PolicyRegistry
+	registry *PolicyStore
 	logger   *slog.Logger
 }
 
 // NewRBACExporter creates a new RBAC exporter
-func NewRBACExporter(registry *PolicyRegistry, logger *slog.Logger) *RBACExporter {
+func NewRBACExporter(registry *PolicyStore, logger *slog.Logger) *RBACExporter {
 	if registry == nil {
-		panic("RBACExporter requires non-nil PolicyRegistry")
+		panic("RBACExporter requires non-nil PolicyStore")
 	}
 	if logger == nil {
 		panic("RBACExporter requires non-nil logger")
@@ -190,7 +190,7 @@ func (e *RBACExporter) marshalDocument(doc *RBACDocument, format ExportFormat, c
 // convertToRBACPolicy converts an internal Policy to export-friendly RBACPolicy
 func (e *RBACExporter) convertToRBACPolicy(policy *Policy, includeMetadata bool) *RBACPolicy {
 	rbacPolicy := &RBACPolicy{
-		ID:          policy.ID,
+		ID:          policy.Name,
 		Name:        policy.Name,
 		Description: policy.Description,
 		Enabled:     policy.Enabled,
