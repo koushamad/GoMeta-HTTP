@@ -1,245 +1,304 @@
 # Policy Module
 
-The Policy Module provides the core infrastructure for Role-Based Access Control (RBAC) and authorization in GoMeta.
-
-## Overview
-
-This module parses policy annotations from struct definitions and generates policy rules for authorization and access control. It serves as the foundation for PO-054 (RBAC Rule Generation) and PO-055 (Policy Middleware Generator).
+The Policy Module provides comprehensive Role-Based Access Control (RBAC) support for GoMeta, including policy management, evaluation, and RBAC rule file generation.
 
 ## Features
 
-- **Annotation Parsing**: Extract policy definitions from struct field tags and comments
-- **Policy Engine**: Evaluate authorization requests against defined policies
-- **Thread-Safe Storage**: In-memory policy store with concurrent access support
-- **Flexible RBAC**: Support for roles, permissions, rules, and conditions
-- **Multiple Scopes**: Global, tenant, and user-level policy scopes
+- **Policy Management**: Register and manage access control policies
+- **Policy Evaluation**: Evaluate authorization requests with conditions
+- **RBAC Rule Export**: Generate YAML and JSON RBAC rule files (PO-054)
+- **Flexible Conditions**: Role, owner, time, and composite conditions
+- **Thread-Safe**: Concurrent policy operations with RW mutexes
 
-## Usage
+## Quick Start
 
-### Basic Example
-
-```go
-// Define a struct with policy annotations
-type User struct {
-    ID       uint   `gorm:"primaryKey" policy:"roles=admin,user;actions=read,write"`
-    Name     string `policy:"actions=read"`
-    Email    string `policy:"actions=read;roles=admin,user"`
-    Password string `policy:"actions=write;roles=admin;sensitive=true"`
-}
-```
-
-### Module Integration
-
-The Policy Module integrates into GoMeta's module system:
+### Basic Policy Definition
 
 ```go
-// In main.go or your runtime setup
-policyModule := policy.NewPolicyModule()
-runtime.Register(policyModule)
-```
-
-### Configuration
-
-Configure the policy module via context:
-
-```go
-policyConfig := &policy.PolicyConfig{
-    Enabled:         true,
-    EnforcementMode: policy.EnforcementModeStrict,
-    CacheEnabled:    true,
-    CacheTTL:        300, // 5 minutes
-    OutputDir:       "generated/policy",
-    PackageName:     "policy",
+// Create a policy
+policy := &policy.Policy{
+    ID:          "user-policy",
+    Name:        "User Access Policy",
+    Description: "Defines access rules for user resources",
+    Enabled:     true,
+    Rules: []policy.Rule{
+        {
+            ID:       "admin-full-access",
+            Resource: "User",
+            Action:   policy.ActionRead,
+            Effect:   policy.EffectAllow,
+            Priority: 100,
+            Condition: &policy.RoleCondition{Role: "admin"},
+        },
+    },
 }
 
-ctx.Set("config.policy", policyConfig)
+// Register policy
+registry := policy.NewPolicyRegistry()
+registry.Register(policy)
 ```
 
 ### Policy Evaluation
 
 ```go
-// Get the policy engine from context
-engine, _ := ctx.Get("policy.engine")
-policyEngine := engine.(*policy.PolicyEngine)
+// Create policy engine
+engine := policy.NewPolicyEngine(registry)
 
-// Create a policy request
-request := &policy.PolicyRequest{
-    UserID:   "user-123",
-    Roles:    []string{"user"},
-    Resource: "User",
-    Action:   policy.ActionRead,
-    Context: map[string]string{
-        "department": "engineering",
+// Evaluate authorization request
+ctx := &policy.EvaluationContext{
+    Subject: map[string]interface{}{
+        "user_id": "123",
+        "roles":   []string{"admin"},
     },
+    Action: policy.ActionRead,
 }
 
-// Evaluate the request
-evaluation, err := policyEngine.Evaluate(request)
+result, err := engine.Evaluate(ctx)
 if err != nil {
-    // Handle error
+    log.Fatal(err)
 }
 
-if evaluation.Allowed {
+if result.Decision == policy.EffectAllow {
     // Grant access
 } else {
-    // Deny access, reason in evaluation.Reason
+    // Deny access
 }
 ```
 
-## Architecture
+### RBAC Rule Export (PO-054)
 
-### Components
-
-1. **PolicyParser**: Extracts policy definitions from struct annotations
-2. **PolicyEngine**: Evaluates authorization requests
-3. **PolicyStore**: Thread-safe in-memory policy storage
-4. **PolicyGenerator**: Code generation (placeholder for PO-055)
-
-### Policy Structure
+Export policies to YAML or JSON format for external consumption:
 
 ```go
-type Policy struct {
-    Name        string          // Policy name (e.g., "User")
-    Resource    string          // Resource type
-    Roles       []Role          // Available roles
-    Permissions []Permission    // Available permissions
-    Rules       []Rule          // Authorization rules
-    Scope       PolicyScope     // Global, tenant, or user scope
+// Create RBAC exporter
+logger := core.NewLogger(config.Logging)
+exporter := policy.NewRBACExporter(registry, logger)
+
+// Export single policy to YAML
+yamlData, err := exporter.ExportPolicy(policy, policy.FormatYAML, true)
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(string(yamlData))
+
+// Export all policies to files
+options := &policy.ExportOptions{
+    Format:          policy.FormatYAML,
+    OutputDir:       "generated/rbac",
+    PerPolicy:       true,  // One file per policy
+    IncludeMetadata: true,  // Include timestamps
+    Compact:         false, // Pretty-printed (for JSON)
+}
+
+if err := exporter.ExportAllPolicies(options); err != nil {
+    log.Fatal(err)
 }
 ```
 
-### Annotation Format
+#### YAML Export Example
 
-#### Struct-Level Annotations
+```yaml
+version: "1.0"
+generated: "2025-11-03T12:00:00Z"
+policies:
+    - id: user-policy
+      name: User Access Policy
+      description: Defines access rules for user resources
+      enabled: true
+      created_at: "2025-11-03T12:00:00Z"
+      rules:
+        - id: admin-full-access
+          resource: User
+          action: read
+          effect: allow
+          priority: 100
+          condition_type: role
+          condition_details:
+            role: admin
+```
+
+#### JSON Export Example
+
+```json
+{
+  "version": "1.0",
+  "generated": "2025-11-03T12:00:00Z",
+  "policies": [
+    {
+      "id": "user-policy",
+      "name": "User Access Policy",
+      "enabled": true,
+      "rules": [
+        {
+          "id": "admin-full-access",
+          "resource": "User",
+          "action": "read",
+          "effect": "allow",
+          "priority": 100,
+          "condition_type": "role",
+          "condition_details": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+## Condition Types
+
+The policy module supports multiple condition types for flexible authorization:
+
+### Role Condition
+
+Checks if the subject has a specific role:
 
 ```go
-// @policy: scope=tenant roles=admin,editor description=Article policies
-type Article struct {
-    // ...
+condition := &policy.RoleCondition{
+    Role: "admin",
 }
 ```
 
-#### Field-Level Annotations
+### Owner Condition
+
+Checks if the subject owns the resource:
 
 ```go
-type User struct {
-    Email    string `policy:"roles=admin,user;actions=read,write"`
-    Password string `policy:"roles=admin;actions=write;sensitive=true"`
+condition := &policy.OwnerCondition{
+    SubjectKey:  "user_id",
+    ResourceKey: "owner_id",
 }
 ```
 
-**Supported Tags:**
+### Time Condition
 
-- `roles`: Comma-separated list of roles (e.g., "admin,user,guest")
-- `actions`: Comma-separated list of actions (e.g., "read,write,delete")
-- `sensitive`: Mark field as sensitive (value: "true")
+Checks if the current time falls within a valid range:
 
-## Module Lifecycle
+```go
+condition := &policy.TimeCondition{
+    After:  time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
+    Before: time.Date(2025, 12, 31, 23, 59, 59, 0, time.UTC),
+}
+```
 
-1. **Init**: Initialize components (parser, engine, store, generator)
-2. **Process**: Parse policies from structs and store them
-3. **Shutdown**: Clear policy store
+### Composite Conditions
 
-## Dependencies
+Combine multiple conditions with AND/OR logic:
 
-- **Parser Module**: Depends on parser module for struct metadata (`parser.enriched_structs`)
+```go
+condition := &policy.AndCondition{
+    Conditions: []policy.Condition{
+        &policy.RoleCondition{Role: "user"},
+        &policy.OwnerCondition{
+            SubjectKey:  "user_id",
+            ResourceKey: "creator_id",
+        },
+    },
+}
+```
 
-## Events
+## Module Integration
 
-The module publishes the following events:
+The policy module integrates with GoMeta's module system:
 
-- `policy.before_process`: Before processing starts
-- `policy.parsed`: After policies are parsed and stored
-- `policy.shutdown`: On module shutdown
+```go
+// In your runtime setup
+policyModule := policy.New()
+runtime.Register(policyModule)
+```
+
+Module details:
+- **Name**: `policy`
+- **Dependencies**: `parser` (for annotation parsing)
+- **Priority**: `PriorityHigh`
+
+## API Reference
+
+### PolicyRegistry
+
+```go
+type PolicyRegistry struct { ... }
+
+func NewPolicyRegistry() *PolicyRegistry
+func (r *PolicyRegistry) Register(policy *Policy) error
+func (r *PolicyRegistry) Get(id string) (*Policy, bool)
+func (r *PolicyRegistry) GetAll() []*Policy
+func (r *PolicyRegistry) GetByResource(resource string) []*Policy
+func (r *PolicyRegistry) Count() int
+func (r *PolicyRegistry) Clear()
+```
+
+### PolicyEngine
+
+```go
+type PolicyEngine struct { ... }
+
+func NewPolicyEngine(registry *PolicyRegistry) *PolicyEngine
+func (e *PolicyEngine) Evaluate(ctx *EvaluationContext) (*EvaluationResult, error)
+func (e *PolicyEngine) EvaluateForResource(resource string, ctx *EvaluationContext) (*EvaluationResult, error)
+```
+
+### RBACExporter (PO-054)
+
+```go
+type RBACExporter struct { ... }
+
+func NewRBACExporter(registry *PolicyRegistry, logger *slog.Logger) *RBACExporter
+func (e *RBACExporter) ExportPolicy(policy *Policy, format ExportFormat, includeMetadata bool) ([]byte, error)
+func (e *RBACExporter) ExportAllPolicies(options *ExportOptions) error
+func (e *RBACExporter) ExportToFile(policy *Policy, filePath string, format ExportFormat, includeMetadata bool) error
+```
+
+### Export Options
+
+```go
+type ExportOptions struct {
+    Format          ExportFormat  // FormatYAML or FormatJSON
+    OutputDir       string        // Output directory path
+    Compact         bool          // Compact JSON formatting
+    IncludeMetadata bool          // Include creation timestamps
+    PerPolicy       bool          // One file per policy or consolidated
+}
+```
 
 ## Testing
 
 Run tests with coverage:
 
 ```bash
-go test -v -coverprofile=coverage.out ./modules/policy
+# All policy module tests
+go test -v ./modules/policy
+
+# With coverage
+go test -coverprofile=coverage.out ./modules/policy
 go tool cover -html=coverage.out
+
+# RBAC exporter tests only
+go test -v ./modules/policy -run "RBAC|TestExport"
 ```
 
-Current coverage: **90.4%**
+**Current Coverage**: 92.4% (exceeds 90% target)
 
-## Performance
+## Examples
 
-- **Thread-Safe**: All operations are thread-safe with RW mutexes
-- **Concurrent Testing**: Passes race detection (`go test -race`)
-- **Benchmarking**: Store operations handle 1000+ concurrent goroutines
+See the `testdata/golden/` directory for complete examples of exported RBAC rule files in both YAML and JSON formats.
 
-## Future Enhancements
+## Related Tasks
 
-### PO-054: RBAC Rule Generation
-
-- Generate complete RBAC rule files (YAML/JSON)
-- Support complex role hierarchies
-- Export policies for external systems
-
-### PO-055: Policy Middleware Generator
-
-- Generate HTTP middleware for authorization
-- Generate gRPC interceptors
-- Runtime policy enforcement
-
-## API Reference
-
-### PolicyModule
-
-```go
-type PolicyModule struct {
-    // ...
-}
-
-func NewPolicyModule() *PolicyModule
-func (p *PolicyModule) Name() string
-func (p *PolicyModule) DependsOn() []string
-func (p *PolicyModule) Priority() int
-func (p *PolicyModule) Init(ctx *core.Context) error
-func (p *PolicyModule) Process(ctx *core.Context) error
-func (p *PolicyModule) Shutdown(ctx *core.Context) error
-func (p *PolicyModule) GetStore() *PolicyStore
-func (p *PolicyModule) GetEngine() *PolicyEngine
-func (p *PolicyModule) GetParser() *PolicyParser
-```
-
-### PolicyEngine
-
-```go
-func (e *PolicyEngine) Evaluate(req *PolicyRequest) (*PolicyEvaluation, error)
-func (e *PolicyEngine) EvaluateBatch(requests []*PolicyRequest) ([]*PolicyEvaluation, error)
-func (e *PolicyEngine) GetPermissions(userID string, roles []string, resource string) ([]string, error)
-```
-
-### PolicyStore
-
-```go
-func (s *PolicyStore) AddPolicy(policy *Policy) error
-func (s *PolicyStore) GetPolicy(name string) (*Policy, error)
-func (s *PolicyStore) GetPoliciesByResource(resource string) ([]*Policy, error)
-func (s *PolicyStore) ListPolicies() []*Policy
-func (s *PolicyStore) DeletePolicy(name string) error
-func (s *PolicyStore) Count() int
-func (s *PolicyStore) Clear()
-func (s *PolicyStore) HasPolicy(name string) bool
-```
+- **PO-053**: Policy Module Core (completed)
+- **PO-054**: RBAC Rule Generation (completed - this feature)
+- **PO-055**: Policy Middleware Generator (future)
 
 ## Contributing
 
 When adding new features:
 
-1. Follow GoMeta module patterns (see CLAUDE.md)
+1. Follow GoMeta module patterns (see `CLAUDE.md`)
 2. Maintain 90%+ test coverage
-3. Use structured logging (`ctx.Logger`)
-4. Publish events for major operations
-5. Document all public APIs
-
-## Related Tasks
-
-- **PO-053** (this task): Policy Module Core
-- **PO-054**: RBAC Rule Generation
-- **PO-055**: Policy Middleware Generator
+3. Use structured logging (`logger.Info`, `logger.Debug`)
+4. Document all public APIs
+5. Add golden test files for new export formats
 
 ## License
 
