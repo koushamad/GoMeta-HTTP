@@ -132,9 +132,7 @@ func isRelationshipField(field *parser.EnrichedField) bool {
 	// Check if field type is a slice of structs
 	if strings.HasPrefix(field.Type, "[]") {
 		elemType := strings.TrimPrefix(field.Type, "[]")
-		if strings.HasPrefix(elemType, "*") {
-			elemType = strings.TrimPrefix(elemType, "*")
-		}
+		elemType = strings.TrimPrefix(elemType, "*")
 		if isStructType(elemType) && elemType != "time.Time" {
 			return true
 		}
