@@ -224,12 +224,12 @@ func validateJWTConfig(config *JWTConfig) error {
 
 // MiddlewareGenerator generates HTTP middleware code from policies
 type MiddlewareGenerator struct {
-	registry *PolicyRegistry
+	registry *PolicyStore
 	logger   *slog.Logger
 }
 
 // NewMiddlewareGenerator creates a new middleware generator
-func NewMiddlewareGenerator(registry *PolicyRegistry, logger *slog.Logger) *MiddlewareGenerator {
+func NewMiddlewareGenerator(registry *PolicyStore, logger *slog.Logger) *MiddlewareGenerator {
 	if registry == nil {
 		panic("registry cannot be nil")
 	}
@@ -284,7 +284,7 @@ func (g *MiddlewareGenerator) GenerateMiddleware(
 	}
 
 	g.logger.Debug("Generating middleware",
-		"policy_id", policy.ID,
+		"policy_id", policy.Name,
 		"framework", framework,
 		"package", config.PackageName)
 
@@ -292,7 +292,7 @@ func (g *MiddlewareGenerator) GenerateMiddleware(
 	data := &middlewareTemplateData{
 		PackageName:       config.PackageName,
 		IncludeComments:   config.IncludeComments,
-		PolicyID:          policy.ID,
+		PolicyID:          policy.Name,
 		PolicyName:        policy.Name,
 		PolicyDescription: policy.Description,
 		SafeName:          toSafeName(policy.Name),
@@ -329,7 +329,7 @@ func (g *MiddlewareGenerator) GenerateMiddleware(
 	}
 
 	g.logger.Info("Middleware generated successfully",
-		"policy_id", policy.ID,
+		"policy_id", policy.Name,
 		"framework", framework,
 		"code_size", buf.Len())
 
@@ -341,7 +341,7 @@ func (g *MiddlewareGenerator) GenerateAllMiddleware(
 	framework MiddlewareFramework,
 	config *MiddlewareConfig,
 ) (map[string][]byte, error) {
-	policies := g.registry.GetAll()
+	policies := g.registry.ListPolicies()
 
 	if len(policies) == 0 {
 		g.logger.Warn("No policies found in registry")
@@ -357,9 +357,9 @@ func (g *MiddlewareGenerator) GenerateAllMiddleware(
 	for _, policy := range policies {
 		code, err := g.GenerateMiddleware(policy, framework, config)
 		if err != nil {
-			return nil, fmt.Errorf("failed to generate middleware for policy %s: %w", policy.ID, err)
+			return nil, fmt.Errorf("failed to generate middleware for policy %s: %w", policy.Name, err)
 		}
-		result[policy.ID] = code
+		result[policy.Name] = code
 	}
 
 	g.logger.Info("All middleware generated successfully",
@@ -396,7 +396,7 @@ func (g *MiddlewareGenerator) GenerateToFile(
 	}
 
 	g.logger.Info("Middleware written to file",
-		"policy_id", policy.ID,
+		"policy_id", policy.Name,
 		"file_path", filePath,
 		"size", len(code))
 
@@ -427,4 +427,39 @@ func toSafeMiddlewareName(name string) string {
 	safe = strings.ReplaceAll(safe, "-", "")
 	safe = strings.ReplaceAll(safe, "_", "")
 	return safe
+}
+
+// toSafeName converts a string to a safe Go identifier
+func toSafeName(s string) string {
+	if s == "" {
+		return "GeneratedPolicy"
+	}
+
+	// Replace spaces, hyphens, and other non-alphanumeric chars with underscores
+	var result strings.Builder
+	for i, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			result.WriteRune(r)
+		} else if i > 0 && result.Len() > 0 {
+			// Add underscore if not at start and we have content
+			lastChar := result.String()[result.Len()-1]
+			if lastChar != '_' {
+				result.WriteRune('_')
+			}
+		}
+	}
+
+	name := result.String()
+
+	// Ensure it starts with a letter
+	if len(name) > 0 && (name[0] < 'A' || (name[0] > 'Z' && name[0] < 'a') || name[0] > 'z') {
+		name = "Policy_" + name
+	}
+
+	// Handle empty result
+	if name == "" {
+		return "GeneratedPolicy"
+	}
+
+	return name
 }
