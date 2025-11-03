@@ -527,7 +527,7 @@ func TestTimeoutScenarios(t *testing.T) {
 		}
 
 		// Check resources - may or may not be allocated depending on timing
-		_, err = elm.resourceTracker.GetUsage("slow")
+		_, _ = elm.resourceTracker.GetUsage("slow")
 		// Don't assert on resource state since timing varies
 	})
 
