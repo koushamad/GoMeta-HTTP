@@ -625,12 +625,12 @@ func TestGenerateAllMiddleware(t *testing.T) {
 	}
 
 	// Verify both policies have generated code
-	if _, ok := allMiddleware["test-policy"]; !ok {
-		t.Error("Expected middleware for test-policy")
+	if _, ok := allMiddleware["Test Policy"]; !ok {
+		t.Error("Expected middleware for Test Policy")
 	}
 
-	if _, ok := allMiddleware["admin-policy"]; !ok {
-		t.Error("Expected middleware for admin-policy")
+	if _, ok := allMiddleware["Admin Policy"]; !ok {
+		t.Error("Expected middleware for Admin Policy")
 	}
 
 	// Verify generated code is non-empty
