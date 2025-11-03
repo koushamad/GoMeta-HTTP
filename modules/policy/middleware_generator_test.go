@@ -345,7 +345,7 @@ func TestGenerateMiddleware_HTTP_Basic(t *testing.T) {
 	}
 
 	// Verify middleware function
-	// Safe name for "Test Policy" is "Test_PolicyMiddleware"
+	// Safe name for "Test Policy" is "Test_Policy" (converts to safe name with underscore)
 	if !strings.Contains(codeStr, "func Test_PolicyMiddleware(engine *policy.PolicyEngine)") {
 		t.Errorf("Expected middleware function declaration, got:\n%s", codeStr)
 	}
@@ -609,20 +609,20 @@ func TestGenerateAllMiddleware(t *testing.T) {
 				ID:          "admin:read",
 				Action:      ActionRead,
 				Resource:    "admin",
-				Description: "Read admin data",
+				Description: "Read admin resources",
 			},
 			{
 				ID:          "admin:write",
 				Action:      ActionUpdate,
 				Resource:    "admin",
-				Description: "Write admin data",
+				Description: "Write admin resources",
 			},
 		},
 		Rules: []Rule{
 			{
 				ID:          "admin-all",
 				Name:        "Admin All Access",
-				Description: "Admin has all access",
+				Description: "Admins can access all",
 				Roles:       []string{"admin"},
 				Permissions: []string{"admin:read", "admin:write"},
 				Effect:      EffectAllow,
@@ -637,8 +637,12 @@ func TestGenerateAllMiddleware(t *testing.T) {
 		},
 	}
 
-	registry.AddPolicy(policy1)
-	registry.AddPolicy(policy2)
+	if err := registry.AddPolicy(policy1); err != nil {
+		t.Fatalf("Failed to add policy1: %v", err)
+	}
+	if err := registry.AddPolicy(policy2); err != nil {
+		t.Fatalf("Failed to add policy2: %v", err)
+	}
 
 	config := DefaultMiddlewareConfig()
 
@@ -652,7 +656,7 @@ func TestGenerateAllMiddleware(t *testing.T) {
 		t.Errorf("Expected 2 middleware, got %d", len(allMiddleware))
 	}
 
-	// Verify both policies have generated code (keyed by policy name)
+	// Verify both policies have generated code (use policy names as keys)
 	if _, ok := allMiddleware["Test Policy"]; !ok {
 		t.Error("Expected middleware for Test Policy")
 	}
@@ -830,14 +834,14 @@ func createTestMiddlewarePolicy() *Policy {
 				ID:          "user:read",
 				Action:      ActionRead,
 				Resource:    "user",
-				Description: "Read user data",
+				Description: "Read user resources",
 			},
 		},
 		Rules: []Rule{
 			{
 				ID:          "test-rule",
 				Name:        "Test Rule",
-				Description: "Test rule for admin access",
+				Description: "Test rule for admins",
 				Roles:       []string{"admin"},
 				Permissions: []string{"user:read"},
 				Effect:      EffectAllow,
