@@ -520,3 +520,287 @@ func TestRollbackPlanValidate(t *testing.T) {
 		})
 	}
 }
+
+func TestRollbackAllNoMigrations(t *testing.T) {
+	registry := NewMigrationRegistry()
+	vm := NewVersionManager()
+	rm := NewRollbackManager(registry, vm)
+
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+
+	err := rm.RollbackAll(ctx)
+	if err == nil {
+		t.Fatal("Expected error when no migrations to rollback")
+	}
+
+	if err.Error() != "no migrations to rollback" {
+		t.Errorf("Unexpected error message: %s", err.Error())
+	}
+}
+
+func TestRollbackAllWithMigrationNotInRegistry(t *testing.T) {
+	registry := NewMigrationRegistry()
+	vm := NewVersionManager()
+	rm := NewRollbackManager(registry, vm)
+
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+
+	// Mark migration as applied but don't register it
+	vm.MarkAsApplied("001", "test")
+
+	err := rm.RollbackAll(ctx)
+	if err == nil {
+		t.Fatal("Expected error when migration not in registry")
+	}
+
+	if err.Error() != "migration 001 not found in registry" {
+		t.Errorf("Unexpected error message: %s", err.Error())
+	}
+}
+
+func TestRollbackAllWithFailedRollback(t *testing.T) {
+	registry := NewMigrationRegistry()
+	vm := NewVersionManager()
+	rm := NewRollbackManager(registry, vm)
+
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+
+	// Create migration that fails during rollback
+	migration := &Migration{
+		Version: "001",
+		Name:    "test",
+		Up:      func(ctx *core.Context) error { return nil },
+		Down:    func(ctx *core.Context) error { return fmt.Errorf("down failed") },
+	}
+	registry.Register(migration)
+	vm.MarkAsApplied("001", "test")
+
+	err := rm.RollbackAll(ctx)
+	if err == nil {
+		t.Fatal("Expected error from failed rollback")
+	}
+
+	// Verify migration marked as failed
+	record, _ := vm.GetRecord("001")
+	if record.Status != StatusFailed {
+		t.Errorf("Expected status failed, got %s", record.Status)
+	}
+}
+
+func TestRollbackToVersionWithMigrationNotInRegistry(t *testing.T) {
+	registry := NewMigrationRegistry()
+	vm := NewVersionManager()
+	rm := NewRollbackManager(registry, vm)
+
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+
+	// Mark migrations as applied but don't register them
+	vm.MarkAsApplied("001", "test1")
+	vm.MarkAsApplied("002", "test2")
+
+	err := rm.RollbackToVersion(ctx, "001")
+	if err == nil {
+		t.Fatal("Expected error when migration not in registry")
+	}
+
+	if err.Error() != "migration 002 not found in registry" {
+		t.Errorf("Unexpected error message: %s", err.Error())
+	}
+}
+
+func TestRollbackLastWithMigrationNotInRegistry(t *testing.T) {
+	registry := NewMigrationRegistry()
+	vm := NewVersionManager()
+	rm := NewRollbackManager(registry, vm)
+
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+
+	// Mark migration as applied but don't register it
+	vm.MarkAsApplied("001", "test")
+
+	err := rm.RollbackLast(ctx)
+	if err == nil {
+		t.Fatal("Expected error when migration not in registry")
+	}
+
+	if err.Error() != "migration 001 not found in registry" {
+		t.Errorf("Unexpected error message: %s", err.Error())
+	}
+}
+
+func TestGetRollbackPlanWithMigrationNotInRegistry(t *testing.T) {
+	registry := NewMigrationRegistry()
+	vm := NewVersionManager()
+	rm := NewRollbackManager(registry, vm)
+
+	// Mark migrations as applied but don't register them
+	vm.MarkAsApplied("001", "test1")
+	vm.MarkAsApplied("002", "test2")
+
+	_, err := rm.GetRollbackPlan("001")
+	if err == nil {
+		t.Fatal("Expected error when migration not in registry")
+	}
+
+	if err.Error() != "migration 002 not found in registry" {
+		t.Errorf("Unexpected error message: %s", err.Error())
+	}
+}
+
+func TestGetRollbackPlanNoMigrations(t *testing.T) {
+	registry := NewMigrationRegistry()
+	vm := NewVersionManager()
+	rm := NewRollbackManager(registry, vm)
+
+	_, err := rm.GetRollbackPlan("001")
+	if err == nil {
+		t.Fatal("Expected error when no migrations")
+	}
+
+	if err.Error() != "no migrations to rollback" {
+		t.Errorf("Unexpected error message: %s", err.Error())
+	}
+}
+
+func TestGetRollbackPlanForRollbackAll(t *testing.T) {
+	registry := NewMigrationRegistry()
+	vm := NewVersionManager()
+	rm := NewRollbackManager(registry, vm)
+
+	// Create and register migrations
+	for i := 1; i <= 3; i++ {
+		version := fmt.Sprintf("00%d", i)
+		migration := &Migration{
+			Version: version,
+			Name:    fmt.Sprintf("test%d", i),
+			Up:      func(ctx *core.Context) error { return nil },
+			Down:    func(ctx *core.Context) error { return nil },
+		}
+		registry.Register(migration)
+		vm.MarkAsApplied(version, migration.Name)
+	}
+
+	// Get rollback plan for rollback all (empty target)
+	plan, err := rm.GetRollbackPlan("")
+	if err != nil {
+		t.Fatalf("GetRollbackPlan failed: %v", err)
+	}
+
+	if len(plan) != 3 {
+		t.Errorf("Expected 3 migrations in plan, got %d", len(plan))
+	}
+
+	// Verify order (should be reverse: 003, 002, 001)
+	if plan[0].Version != "003" {
+		t.Errorf("Expected first migration to be 003, got %s", plan[0].Version)
+	}
+	if plan[1].Version != "002" {
+		t.Errorf("Expected second migration to be 002, got %s", plan[1].Version)
+	}
+	if plan[2].Version != "001" {
+		t.Errorf("Expected third migration to be 001, got %s", plan[2].Version)
+	}
+}
+
+func TestCanRollbackEmptyTarget(t *testing.T) {
+	registry := NewMigrationRegistry()
+	vm := NewVersionManager()
+	rm := NewRollbackManager(registry, vm)
+
+	// Mark some migrations as applied
+	vm.MarkAsApplied("001", "test1")
+	vm.MarkAsApplied("002", "test2")
+
+	can, reason := rm.CanRollback("")
+	if !can {
+		t.Errorf("Expected to be able to rollback all, got reason: %s", reason)
+	}
+
+	if reason != "" {
+		t.Errorf("Expected empty reason for valid rollback, got: %s", reason)
+	}
+}
+
+func TestCanRollbackNotAppliedTarget(t *testing.T) {
+	registry := NewMigrationRegistry()
+	vm := NewVersionManager()
+	rm := NewRollbackManager(registry, vm)
+
+	// Mark migration as applied
+	vm.MarkAsApplied("002", "test2")
+
+	// Try to rollback to version that was never applied
+	can, reason := rm.CanRollback("001")
+	if can {
+		t.Error("Expected rollback to fail for unapplied target version")
+	}
+
+	if reason != "target version 001 was never applied" {
+		t.Errorf("Unexpected reason: %s", reason)
+	}
+}
+
+func TestRollbackPlanExecuteWithError(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+	vm := NewVersionManager()
+
+	migration := &Migration{
+		Version: "001",
+		Name:    "test",
+		Up:      func(ctx *core.Context) error { return nil },
+		Down:    func(ctx *core.Context) error { return fmt.Errorf("execution failed") },
+	}
+
+	plan := NewRollbackPlan([]*Migration{migration}, "", "001")
+
+	err := plan.Execute(ctx, vm)
+	if err == nil {
+		t.Fatal("Expected error from failed execution")
+	}
+
+	if err.Error() != "rollback failed for migration 001: execution failed" {
+		t.Errorf("Unexpected error message: %s", err.Error())
+	}
+
+	// Verify migration marked as failed
+	record, _ := vm.GetRecord("001")
+	if record.Status != StatusFailed {
+		t.Errorf("Expected status failed, got %s", record.Status)
+	}
+}
+
+func TestRollbackToVersionWithNoMigrationsToRollback(t *testing.T) {
+	registry := NewMigrationRegistry()
+	vm := NewVersionManager()
+	rm := NewRollbackManager(registry, vm)
+
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+
+	// Mark migration as applied
+	vm.MarkAsApplied("001", "test")
+
+	// Try to rollback to version 001 (already at 001, so nothing to rollback)
+	err := rm.RollbackToVersion(ctx, "001")
+	if err == nil {
+		t.Fatal("Expected error when already at target version")
+	}
+
+	if err.Error() != "already at version 001" {
+		t.Errorf("Unexpected error message: %s", err.Error())
+	}
+}
+
