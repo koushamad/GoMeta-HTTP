@@ -247,7 +247,7 @@ func TestPluginDiscovery_DirectoryManagement(t *testing.T) {
 
 	// Try adding duplicate
 	err = pd.AddDirectory(tmpDir2)
-	assert.NoError(t, err) // Should not error, just ignore
+	assert.Error(t, err) // Should return error for duplicate directory
 
 	// Remove directory
 	err = pd.RemoveDirectory(tmpDir2)

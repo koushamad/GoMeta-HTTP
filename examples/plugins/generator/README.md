@@ -1,3 +1,33 @@
+---
+title: "Generator Plugin Example"
+type: "Guide"
+description: "Demonstration plugin implementing template-based code generation with built-in and custom templates, file output, and multiple format support for GoMeta"
+status: "published"
+phase: "3"
+priority: "P3"
+created: "2025-10-30"
+updated: "2025-10-30"
+tags:
+  - "plugin-system"
+  - "example"
+  - "generator"
+  - "code-generation"
+  - "templates"
+  - "tutorial"
+  - "phase-3"
+audience:
+  - "plugin-authors"
+  - "developers"
+complexity: "intermediate"
+dependencies:
+  - "plugins/INTERFACE_SPEC.md"
+  - "sdk/README.md"
+related_documents:
+  - "examples/plugins/logger/README.md"
+  - "examples/plugins/validator/README.md"
+  - "modules/generator/README.md"
+---
+
 # Generator Plugin Example
 
 A demonstration plugin showing how to implement code generation functionality using Go templates.

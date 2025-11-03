@@ -270,7 +270,7 @@ func TestValidateJWTConfig_NoKeyVars(t *testing.T) {
 }
 
 func TestNewMiddlewareGenerator(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
 	generator := NewMiddlewareGenerator(registry, logger)
@@ -306,12 +306,12 @@ func TestNewMiddlewareGenerator_NilLogger_Panics(t *testing.T) {
 		}
 	}()
 
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	NewMiddlewareGenerator(registry, nil)
 }
 
 func TestGenerateMiddleware_HTTP_Basic(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -371,7 +371,7 @@ func TestGenerateMiddleware_HTTP_Basic(t *testing.T) {
 }
 
 func TestGenerateMiddleware_Gin_Basic(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -417,7 +417,7 @@ func TestGenerateMiddleware_Gin_Basic(t *testing.T) {
 }
 
 func TestGenerateMiddleware_Echo_Basic(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -463,7 +463,7 @@ func TestGenerateMiddleware_Echo_Basic(t *testing.T) {
 }
 
 func TestGenerateMiddleware_JWT(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -527,7 +527,7 @@ func TestGenerateMiddleware_JWT(t *testing.T) {
 }
 
 func TestGenerateMiddleware_NilPolicy(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -545,7 +545,7 @@ func TestGenerateMiddleware_NilPolicy(t *testing.T) {
 }
 
 func TestGenerateMiddleware_InvalidConfig(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -566,7 +566,7 @@ func TestGenerateMiddleware_InvalidConfig(t *testing.T) {
 }
 
 func TestGenerateMiddleware_UnsupportedFramework(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -585,7 +585,7 @@ func TestGenerateMiddleware_UnsupportedFramework(t *testing.T) {
 }
 
 func TestGenerateAllMiddleware(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -640,7 +640,7 @@ func TestGenerateAllMiddleware(t *testing.T) {
 }
 
 func TestGenerateAllMiddleware_EmptyRegistry(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -658,7 +658,7 @@ func TestGenerateAllMiddleware_EmptyRegistry(t *testing.T) {
 }
 
 func TestGenerateToFile(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -696,7 +696,7 @@ func TestGenerateToFile(t *testing.T) {
 }
 
 func TestGenerateToFile_EmptyFilePath(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 
@@ -715,7 +715,7 @@ func TestGenerateToFile_EmptyFilePath(t *testing.T) {
 }
 
 func TestGenerateToFile_InvalidDirectory(t *testing.T) {
-	registry := NewPolicyRegistry()
+	registry := NewPolicyStore()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	generator := NewMiddlewareGenerator(registry, logger)
 

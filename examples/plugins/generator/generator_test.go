@@ -345,3 +345,29 @@ func TestGeneratorPlugin_Metrics(t *testing.T) {
 		t.Errorf("Expected 3 lines generated, got %d", output.Metrics.LinesProcessed)
 	}
 }
+
+func TestGeneratorPlugin_ProtocolVersion(t *testing.T) {
+	plugin := &GeneratorPlugin{}
+	version := plugin.ProtocolVersion()
+
+	if version != 1 {
+		t.Errorf("Expected protocol version 1, got %d", version)
+	}
+}
+
+func TestGeneratorPlugin_Shutdown(t *testing.T) {
+	tmpDir := t.TempDir()
+	plugin := &GeneratorPlugin{}
+	plugin.Init(&pluginpkg.PluginConfig{
+		Name:     "generator",
+		Version:  "1.0.0",
+		WorkDir:  tmpDir,
+		LogLevel: "info",
+	})
+
+	err := plugin.Shutdown()
+
+	if err != nil {
+		t.Errorf("Shutdown failed: %v", err)
+	}
+}

@@ -1,3 +1,21 @@
+---
+title: "Self-Assignment and Self-Approval Configuration"
+type: "Guide"
+description: "Configuration guide for enabling self-assignment and self-approval of pull requests in GoMeta-HTTP repository"
+status: "published"
+created: "2025-10-30"
+updated: "2025-10-30"
+tags:
+  - "github"
+  - "workflow"
+  - "permissions"
+  - "configuration"
+audience:
+  - "maintainers"
+  - "repository-admins"
+complexity: "intermediate"
+---
+
 # Self-Assignment and Self-Approval Configuration Guide
 
 **Repository:** GoMeta-HTTP
