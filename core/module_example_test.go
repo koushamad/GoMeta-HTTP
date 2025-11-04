@@ -2,8 +2,6 @@ package core
 
 import (
 	"fmt"
-	"log/slog"
-	"os"
 )
 
 // ExampleModule implementation demonstrates how to create a custom module
@@ -45,12 +43,11 @@ func ExampleModule() {
 
 // ExampleRuntime_Register demonstrates registering modules
 func ExampleRuntime_Register() {
-	// Create configuration and logger
+	// Create configuration
 	cfg := DefaultConfig()
-	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
 	// Create runtime
-	runtime := NewRuntime(cfg, logger)
+	runtime := NewRuntime(cfg)
 
 	// Create simple module
 	type SimpleModule struct{}
@@ -74,13 +71,11 @@ func ExampleRuntime_Run() {
 	cfg := DefaultConfig()
 	cfg.Project.Name = "ExampleApp"
 
-	// Create logger
-	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-
 	// Create runtime
-	runtime := NewRuntime(cfg, logger)
+	_ = NewRuntime(cfg)
 
 	// In practice, you would register modules here:
+	// runtime := NewRuntime(cfg)
 	// runtime.Register(parser.New())
 	// runtime.Register(generator.New())
 

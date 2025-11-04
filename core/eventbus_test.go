@@ -3,6 +3,7 @@ package core
 import (
 	"bytes"
 	"log/slog"
+	"os"
 	"sync"
 	"sync/atomic"
 	"testing"

@@ -161,15 +161,15 @@ func ExampleContext_transaction() {
 	ctx := NewContext(cfg, logger)
 
 	// Begin transaction
-	tx := ctx.BeginTransaction()
+	tx, _ := ctx.BeginTransaction()
 
 	// Make multiple updates
-	tx.Set("key1", "value1")
-	tx.Set("key2", "value2")
-	tx.Set("key3", "value3")
+	_ = tx.Set("key1", "value1")
+	_ = tx.Set("key2", "value2")
+	_ = tx.Set("key3", "value3")
 
 	// All updates applied atomically
-	tx.Commit()
+	_ = tx.Commit()
 
 	// Verify
 	val1, _ := ctx.Get("key1")
