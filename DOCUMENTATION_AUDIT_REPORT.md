@@ -1,3 +1,30 @@
+---
+title: "GoMeta Documentation Compliance Audit Report"
+type: "audit-report"
+description: "Comprehensive documentation compliance audit report assessing frontmatter coverage, standards adherence, and quality metrics across GoMeta repositories"
+status: "published"
+created: "2025-11-02"
+updated: "2025-11-04"
+tags:
+  - "documentation"
+  - "audit"
+  - "compliance"
+  - "standards"
+  - "quality"
+audience:
+  - "project-managers"
+  - "developers"
+  - "technical-writers"
+structure:
+  has_toc: true
+  has_tables: true
+  has_metrics: true
+coverage: "Complete documentation audit with compliance metrics, gap analysis, and recommendations"
+complexity: "beginner"
+version: "1.0"
+last_updated: "2025-11-04"
+---
+
 # GoMeta Documentation Compliance Audit Report
 
 **Date**: November 2, 2025

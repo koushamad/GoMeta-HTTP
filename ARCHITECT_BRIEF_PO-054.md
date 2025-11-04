@@ -1,3 +1,33 @@
+---
+title: "Architecture Brief: PO-054 RBAC Rule Generation"
+type: "architecture-brief"
+description: "Architecture brief for RBAC Rule Generation extending the Policy Module with rule file export capabilities supporting YAML and JSON formats"
+status: "completed"
+created: "2025-11-03"
+updated: "2025-11-04"
+tags:
+  - "architecture-brief"
+  - "rbac"
+  - "policy"
+  - "export"
+  - "PO-054"
+audience:
+  - "architects"
+structure:
+  has_toc: true
+  has_code_examples: true
+coverage: "Current state analysis and requirements for RBAC rule generation"
+language: "go"
+complexity: "intermediate"
+phase: "4"
+priority: "P1"
+related_documents:
+  - "ARCHITECTURE_DESIGN_PO-054.md"
+  - "modules/policy/README.md"
+version: "1.0"
+last_updated: "2025-11-04"
+---
+
 # Architecture Brief: PO-054 RBAC Rule Generation
 
 ## Task Overview

@@ -114,6 +114,65 @@ For detailed validation documentation, see [VALIDATION.md](VALIDATION.md).
 
 ---
 
+## API Documentation
+
+Complete API reference for GoMeta-HTTP framework covering all public packages, modules, and interfaces.
+
+### API Reference Guides
+
+- **[API Reference](../docs/API_REFERENCE.md)** - Master API index with quick start and navigation
+- **[Core API](../docs/CORE_API.md)** - Detailed core component reference
+  - Module interface and lifecycle
+  - Context and state management
+  - EventBus pub/sub system
+  - Registry and dependency resolution
+  - Runtime pipeline execution
+  - Configuration, logging, and error handling
+- **[Module API](../docs/MODULE_API.md)** - Complete module APIs
+  - Parser: Go source parsing and metadata extraction
+  - Generator: Template-based code generation
+  - Migration: Database migration with versioning and rollback (PO-051, PO-052)
+  - Policy: RBAC with YAML/JSON export and middleware generation (PO-053, PO-054, PO-055)
+
+### Package Documentation
+
+All packages include comprehensive godoc-compliant documentation:
+
+- [core/doc.go](core/doc.go) - Core package overview
+- [errors/doc.go](errors/doc.go) - Error handling system
+- [modules/parser/doc.go](modules/parser/doc.go) - Parser module
+- [modules/generator/doc.go](modules/generator/doc.go) - Generator module
+- [modules/migration/doc.go](modules/migration/doc.go) - Migration module
+- [modules/policy/doc.go](modules/policy/doc.go) - Policy module
+
+### Browsing API Documentation
+
+**Local godoc server**:
+```bash
+# Start godoc server
+godoc -http=:6060
+
+# Browse to:
+# http://localhost:6060/pkg/github.com/kousha/gometa/
+```
+
+**Online**: Available on pkg.go.dev after v1.0.0 release
+
+### Example Functions
+
+The codebase includes executable Example functions demonstrating API usage:
+- Context operations (Set, Get, transactions)
+- EventBus pub/sub patterns
+- Module implementation
+- Runtime execution
+
+Run examples:
+```bash
+go test -v -run Example ./core/...
+```
+
+---
+
 ## Related Documentation
 
 ### Architecture & Design

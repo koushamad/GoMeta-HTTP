@@ -1,3 +1,36 @@
+---
+title: "Architecture Design: PO-054 RBAC Rule Generation"
+type: "architecture"
+description: "Architecture design for RBAC rule file generation extending the Policy Module with RBACExporter component supporting YAML and JSON export formats with custom GoMeta RBAC schema"
+status: "approved"
+created: "2025-11-03"
+updated: "2025-11-04"
+tags:
+  - "architecture"
+  - "design"
+  - "rbac"
+  - "policy"
+  - "export"
+  - "PO-054"
+audience:
+  - "developers"
+  - "architects"
+structure:
+  has_toc: true
+  has_code_examples: true
+  has_diagrams: false
+coverage: "Complete RBAC exporter design with format marshalers, testing strategy, and implementation plan"
+language: "go"
+complexity: "intermediate"
+phase: "4"
+priority: "P1"
+related_documents:
+  - "modules/policy/README.md"
+  - "PO-053"
+version: "1.0"
+last_updated: "2025-11-04"
+---
+
 # Architecture Design: PO-054 RBAC Rule Generation
 
 **Task**: PO-054 RBAC Rule Generation

@@ -1,3 +1,37 @@
+---
+title: "Architecture Design: PO-055 Policy Middleware Generator"
+type: "architecture"
+description: "Architecture design for Policy Middleware Generator that generates HTTP middleware code to enforce RBAC policies at runtime with template-based generation and framework abstraction"
+status: "design"
+created: "2025-11-03"
+updated: "2025-11-04"
+tags:
+  - "architecture"
+  - "design"
+  - "policy"
+  - "middleware"
+  - "rbac"
+  - "PO-055"
+audience:
+  - "developers"
+  - "architects"
+structure:
+  has_toc: true
+  has_code_examples: true
+  has_diagrams: true
+coverage: "Complete middleware generator design with template system, framework support, and testing strategy"
+language: "go"
+complexity: "advanced"
+phase: "4"
+priority: "P1"
+related_documents:
+  - "modules/policy/README.md"
+  - "PO-053"
+  - "PO-054"
+version: "1.0"
+last_updated: "2025-11-04"
+---
+
 # Architecture Design Document: PO-055 Policy Middleware Generator
 
 **Task ID**: PO-055

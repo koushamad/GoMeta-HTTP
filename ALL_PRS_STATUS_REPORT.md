@@ -1,3 +1,27 @@
+---
+title: "All PRs Status Report - GoMeta-HTTP Repository"
+type: "status-report"
+description: "Comprehensive status report of all open pull requests in GoMeta-HTTP repository showing test status, coverage, conflicts, and merge readiness"
+status: "published"
+created: "2025-11-03"
+updated: "2025-11-04"
+tags:
+  - "pr-status"
+  - "report"
+  - "ci-cd"
+  - "merge-readiness"
+audience:
+  - "developers"
+  - "project-managers"
+structure:
+  has_toc: true
+  has_tables: true
+coverage: "Complete PR status with test results, coverage metrics, and merge readiness assessment"
+complexity: "beginner"
+version: "1.0"
+last_updated: "2025-11-04"
+---
+
 # All PRs Status Report - GoMeta-HTTP Repository
 
 **Generated**: 2025-11-03 22:30 CET

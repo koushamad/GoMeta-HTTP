@@ -1,3 +1,60 @@
+---
+title: "GoMeta Compiler Module"
+type: "module-readme"
+description: "Critical build orchestration module for GoMeta that transforms validated source code into production-ready executables with multi-platform compilation, version stamping, cross-compilation, and artifact packaging"
+status: "published"
+created: "2025-10-01"
+updated: "2025-11-04"
+tags:
+  - "compiler"
+  - "build"
+  - "cross-compilation"
+  - "version-stamping"
+  - "multi-platform"
+  - "module"
+  - "gometa"
+  - "critical"
+audience:
+  - "developers"
+  - "module-authors"
+  - "devops"
+structure:
+  has_toc: true
+  has_code_examples: true
+  has_tables: true
+  sections:
+    - "Overview"
+    - "Architecture"
+    - "Usage"
+    - "Configuration"
+    - "Supported Platforms"
+    - "Version Stamping"
+    - "Build Process"
+    - "Output Structure"
+    - "Events"
+    - "Result Data"
+    - "Error Handling"
+    - "Testing"
+    - "Examples"
+    - "Performance Considerations"
+    - "Troubleshooting"
+    - "Future Enhancements"
+coverage: "Complete build orchestration with multi-platform compilation, version stamping, parallel builds, and checksum generation"
+language: "go"
+complexity: "advanced"
+dependencies:
+  - "builder"
+related_documents: []
+module_info:
+  name: "compiler"
+  priority: "P0"
+  depends_on:
+    - "builder"
+  test_coverage: "TBD"
+version: "1.0"
+last_updated: "2025-11-04"
+---
+
 # Compiler Module
 
 The Compiler module orchestrates the complete build process for GoMeta-generated applications, transforming validated source code into production-ready executables for multiple platforms.

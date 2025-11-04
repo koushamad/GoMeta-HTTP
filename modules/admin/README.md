@@ -1,3 +1,53 @@
+---
+title: "GoMeta Admin Module"
+type: "module-readme"
+description: "Admin panel metadata generator for GoMeta that transforms Go structs into structured JSON/YAML metadata for automatic CRUD interface creation with field configurations, validation rules, and relationship detection"
+status: "published"
+created: "2025-10-01"
+updated: "2025-11-04"
+tags:
+  - "admin"
+  - "crud"
+  - "metadata"
+  - "ui-generation"
+  - "module"
+  - "gometa"
+audience:
+  - "developers"
+  - "module-authors"
+structure:
+  has_toc: true
+  has_code_examples: true
+  has_tables: true
+  sections:
+    - "Overview"
+    - "Features"
+    - "Usage"
+    - "Configuration"
+    - "Field Widget Mapping"
+    - "Validation Rules"
+    - "Relationships"
+    - "Output Structure"
+    - "Context Data"
+    - "Events"
+    - "Dependencies"
+coverage: "Complete admin metadata generation with widget inference, validation extraction, and relationship detection"
+language: "go"
+complexity: "intermediate"
+dependencies:
+  - "parser"
+related_documents:
+  - "ARCHITECTURE_DESIGN_PO-056.md"
+module_info:
+  name: "admin"
+  priority: "P2"
+  depends_on:
+    - "parser"
+  test_coverage: "71.2%"
+version: "1.0"
+last_updated: "2025-11-04"
+---
+
 # Admin Module
 
 The Admin Module generates comprehensive admin panel metadata from parsed Go structs, enabling automatic creation of CRUD interfaces, field configurations, validation rules, and action definitions.

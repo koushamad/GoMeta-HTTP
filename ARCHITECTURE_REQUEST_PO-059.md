@@ -1,3 +1,33 @@
+---
+title: "Architecture Request: PO-059 CLI Module Core"
+type: "architecture-request"
+description: "Architecture design request for CLI Module Core to enable automatic generation of CLI commands from parsed struct metadata with annotation support"
+status: "completed"
+created: "2025-11-03"
+updated: "2025-11-04"
+tags:
+  - "architecture-request"
+  - "cli"
+  - "module"
+  - "PO-059"
+audience:
+  - "architects"
+  - "developers"
+structure:
+  has_toc: true
+  has_code_examples: true
+coverage: "Requirements and context for CLI module architecture design"
+language: "go"
+complexity: "intermediate"
+phase: "4"
+priority: "P1"
+related_documents:
+  - "ARCHITECTURE_DESIGN_PO-059.md"
+  - "modules/cli/README.md"
+version: "1.0"
+last_updated: "2025-11-04"
+---
+
 # Architecture Design Request: PO-059 CLI Module Core
 
 ## Task Overview

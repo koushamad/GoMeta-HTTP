@@ -1,3 +1,27 @@
+---
+title: "PR Manager Status Report - GoMeta-HTTP Repository"
+type: "status-report"
+description: "Automated PR management report showing open pull requests, test status, coverage metrics, conflicts, and merge recommendations"
+status: "published"
+created: "2025-11-03"
+updated: "2025-11-04"
+tags:
+  - "pr-management"
+  - "status-report"
+  - "automation"
+  - "ci-cd"
+audience:
+  - "developers"
+  - "project-managers"
+structure:
+  has_toc: true
+  has_tables: true
+coverage: "Complete PR management report with status tracking and recommendations"
+complexity: "beginner"
+version: "1.0"
+last_updated: "2025-11-04"
+---
+
 # PR Manager Status Report - GoMeta-HTTP Repository
 
 **Generated**: 2025-11-03 22:45 UTC

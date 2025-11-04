@@ -129,3 +129,75 @@ func TestContextConcurrentAccess(t *testing.T) {
 	<-done
 	<-done
 }
+
+// ExampleContext_Set demonstrates storing data in Context
+func ExampleContext_Set() {
+	cfg := DefaultConfig()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	ctx := NewContext(cfg, logger)
+
+	// Store data with module.key naming convention
+	ctx.Set("parser.structs", []string{"User", "Post"})
+	ctx.Set("parser.count", 2)
+
+	// Retrieve data
+	structs, ok := ctx.Get("parser.structs")
+	if ok {
+		println("Found structs:", len(structs.([]string)))
+	}
+
+	count, _ := ctx.Get("parser.count")
+	println("Count:", count.(int))
+
+	// Output:
+	// Found structs: 2
+	// Count: 2
+}
+
+// ExampleContext_transaction demonstrates atomic updates
+func ExampleContext_transaction() {
+	cfg := DefaultConfig()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	ctx := NewContext(cfg, logger)
+
+	// Begin transaction
+	tx := ctx.BeginTransaction()
+
+	// Make multiple updates
+	tx.Set("key1", "value1")
+	tx.Set("key2", "value2")
+	tx.Set("key3", "value3")
+
+	// All updates applied atomically
+	tx.Commit()
+
+	// Verify
+	val1, _ := ctx.Get("key1")
+	val2, _ := ctx.Get("key2")
+	println(val1.(string), val2.(string))
+
+	// Output:
+	// value1 value2
+}
+
+// ExampleNewContext demonstrates creating a Context
+func ExampleNewContext() {
+	// Create configuration
+	cfg := DefaultConfig()
+	cfg.Project.Name = "MyProject"
+
+	// Create logger
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+
+	// Create context
+	ctx := NewContext(cfg, logger)
+
+	// Context is ready to use
+	ctx.Set("app.name", cfg.Project.Name)
+
+	name, _ := ctx.Get("app.name")
+	println("App:", name.(string))
+
+	// Output:
+	// App: MyProject
+}

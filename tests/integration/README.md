@@ -1,3 +1,28 @@
+---
+title: "Integration Tests"
+type: "test-readme"
+description: "Integration test suite for GoMeta-HTTP framework with end-to-end testing, module interaction validation, and coverage strategy documentation"
+status: "published"
+created: "2025-10-01"
+updated: "2025-11-04"
+tags:
+  - "testing"
+  - "integration-tests"
+  - "coverage"
+  - "quality"
+audience:
+  - "developers"
+  - "qa-engineers"
+structure:
+  has_toc: true
+  has_code_examples: true
+coverage: "Complete integration test documentation with running instructions, coverage strategy, and test organization"
+language: "go"
+complexity: "intermediate"
+version: "1.0"
+last_updated: "2025-11-04"
+---
+
 # Integration Tests
 
 This directory contains integration tests for the GoMeta-HTTP framework.

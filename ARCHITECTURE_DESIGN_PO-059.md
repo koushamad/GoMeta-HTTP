@@ -1,3 +1,37 @@
+---
+title: "Architecture Design: PO-059 CLI Module Core"
+type: "architecture"
+description: "Architecture design for CLI Module Core that extracts CLI command metadata from Go struct annotations with support for command hierarchy, flag definitions, and multiple CLI frameworks"
+status: "approved"
+created: "2025-11-03"
+updated: "2025-11-04"
+tags:
+  - "architecture"
+  - "design"
+  - "cli"
+  - "annotations"
+  - "metadata"
+  - "PO-059"
+audience:
+  - "developers"
+  - "architects"
+structure:
+  has_toc: true
+  has_code_examples: true
+  has_diagrams: true
+coverage: "Complete CLI module design with annotation parser, metadata extractor, and framework support"
+language: "go"
+complexity: "intermediate"
+phase: "4"
+priority: "P1"
+architecture_score: 9.5
+related_documents:
+  - "modules/cli/README.md"
+  - "ARCHITECTURE_REQUEST_PO-059.md"
+version: "1.0"
+last_updated: "2025-11-04"
+---
+
 # Architecture Design: PO-059 CLI Module Core
 
 **Version**: 1.0

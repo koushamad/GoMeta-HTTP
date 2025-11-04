@@ -1,3 +1,33 @@
+---
+title: "Architecture Request: PO-060 Command Registration System"
+type: "architecture-request"
+description: "Architecture design request for Command Registration System to generate command registration code from CLI metadata with framework support for Cobra, urfave/cli, and Kingpin"
+status: "completed"
+created: "2025-11-03"
+updated: "2025-11-04"
+tags:
+  - "architecture-request"
+  - "cli"
+  - "code-generation"
+  - "PO-060"
+audience:
+  - "architects"
+  - "developers"
+structure:
+  has_toc: true
+  has_code_examples: true
+coverage: "Requirements and context for CLI command registration design"
+language: "go"
+complexity: "intermediate"
+phase: "4"
+priority: "P1"
+related_documents:
+  - "ARCHITECTURE_DESIGN_PO-060.md"
+  - "PO-059"
+version: "1.0"
+last_updated: "2025-11-04"
+---
+
 # Architecture Request: PO-060 - Command Registration System
 
 **Task ID**: PO-060
