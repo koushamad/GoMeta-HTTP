@@ -299,7 +299,7 @@ func TestPolicyModule(t *testing.T) {
 	}
 
 	// Verify output
-	if _, ok := ctx.Get("policy.generated"); !ok {
+	if _, ok := ctx.Get("policy.parsed"); !ok {
 		t.Fatal("Policy did not produce result")
 	}
 
@@ -337,7 +337,7 @@ func TestAdminModule(t *testing.T) {
 	}
 
 	// Verify output
-	if _, ok := ctx.Get("admin.generated"); !ok {
+	if _, ok := ctx.Get("admin.metadata"); !ok {
 		t.Fatal("Admin did not produce result")
 	}
 
@@ -375,7 +375,7 @@ func TestCLIModule(t *testing.T) {
 	}
 
 	// Verify output
-	if _, ok := ctx.Get("cli.generated"); !ok {
+	if _, ok := ctx.Get("cli.commands"); !ok {
 		t.Fatal("CLI did not produce result")
 	}
 
