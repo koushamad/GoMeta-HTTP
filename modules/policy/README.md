@@ -1,3 +1,18 @@
+---
+title: "Policy Module"
+type: "Guide"
+description: "The Policy Module provides comprehensive Role-Based Access Control (RBAC) support for GoMeta, including policy management, evaluation, and RBAC rule f"
+status: "published"
+created: "2025-10-01"
+updated: "2025-11-04"
+tags:
+  - "modules"
+audience:
+  - "developers"
+  - "contributors"
+complexity: "intermediate"
+---
+
 # Policy Module
 
 The Policy Module provides comprehensive Role-Based Access Control (RBAC) support for GoMeta, including policy management, evaluation, and RBAC rule file generation.

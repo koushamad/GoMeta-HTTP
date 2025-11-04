@@ -1,3 +1,18 @@
+---
+title: "Write Test Fixtures"
+type: "Guide"
+description: "This directory contains test fixtures for the file writer tests."
+status: "published"
+created: "2025-10-01"
+updated: "2025-11-04"
+tags:
+  - "modules"
+audience:
+  - "developers"
+  - "contributors"
+complexity: "intermediate"
+---
+
 # Write Test Fixtures
 
 This directory contains test fixtures for the file writer tests.

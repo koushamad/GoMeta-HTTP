@@ -114,6 +114,22 @@ For detailed validation documentation, see [VALIDATION.md](VALIDATION.md).
 
 ---
 
+## API Documentation
+
+Complete API reference and examples:
+
+- **[API.md](API.md)** - Comprehensive API reference for all packages
+- **[Examples](examples/api/)** - Working code examples with tests
+  - [Hello World](examples/api/basic/hello_world/) - Minimal module example
+  - More examples coming soon
+
+### API Tools
+
+- **[Godoc Coverage](tools/godoc_coverage.go)** - Check documentation coverage
+- **[Example Validator](scripts/validate-examples.sh)** - Validate API examples
+
+---
+
 ## Related Documentation
 
 ### Architecture & Design
@@ -123,7 +139,8 @@ For detailed validation documentation, see [VALIDATION.md](VALIDATION.md).
 - [PIPELINE_STAGES.md](docs/PIPELINE_STAGES.md) - Pipeline stage management
 - [CIRCULAR_DEPENDENCY_DETECTION.md](docs/CIRCULAR_DEPENDENCY_DETECTION.md) - Dependency resolution
 
-### Implementation
+### API & Implementation
+- **[API.md](API.md)** - Complete API reference (NEW)
 - [core/](core/) - Core runtime, registry, context, event bus
 - [errors/](errors/) - Error handling and recovery strategies
 - [modules/](modules/) - Pipeline modules (parser, generator, etc.)

@@ -1,3 +1,18 @@
+---
+title: "testgen - Automated Integration Test Generator"
+type: "Guide"
+description: "`testgen` is a command-line tool that analyzes Pull Requests, identifies modules missing integration test coverage, and automatically generates compre"
+status: "published"
+created: "2025-10-01"
+updated: "2025-11-04"
+tags:
+  - "documentation"
+audience:
+  - "developers"
+  - "contributors"
+complexity: "intermediate"
+---
+
 # testgen - Automated Integration Test Generator
 
 `testgen` is a command-line tool that analyzes Pull Requests, identifies modules missing integration test coverage, and automatically generates comprehensive integration tests.

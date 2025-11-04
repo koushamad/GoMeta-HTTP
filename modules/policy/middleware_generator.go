@@ -8,7 +8,38 @@ import (
 	"path/filepath"
 	"strings"
 	"text/template"
+	"unicode"
 )
+
+// toSafeName converts a string to a safe Go identifier
+func toSafeName(s string) string {
+	// Replace spaces, hyphens, and other non-alphanumeric chars with underscores
+	var result strings.Builder
+	for i, r := range s {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			result.WriteRune(r)
+		} else if i > 0 && result.Len() > 0 {
+			// Add underscore if not at start and we have content
+			if result.String()[result.Len()-1] != '_' {
+				result.WriteRune('_')
+			}
+		}
+	}
+
+	name := result.String()
+
+	// Ensure it starts with a letter
+	if len(name) > 0 && !unicode.IsLetter(rune(name[0])) {
+		name = "Policy_" + name
+	}
+
+	// Handle empty result
+	if name == "" {
+		return "GeneratedPolicy"
+	}
+
+	return name
+}
 
 // MiddlewareFramework represents supported HTTP frameworks
 type MiddlewareFramework string
@@ -284,7 +315,7 @@ func (g *MiddlewareGenerator) GenerateMiddleware(
 	}
 
 	g.logger.Debug("Generating middleware",
-		"policy_id", policy.Name,
+		"policy_name", policy.Name,
 		"framework", framework,
 		"package", config.PackageName)
 
@@ -292,7 +323,7 @@ func (g *MiddlewareGenerator) GenerateMiddleware(
 	data := &middlewareTemplateData{
 		PackageName:       config.PackageName,
 		IncludeComments:   config.IncludeComments,
-		PolicyID:          policy.Name,
+		PolicyID:          policy.Name, // Use Name as ID
 		PolicyName:        policy.Name,
 		PolicyDescription: policy.Description,
 		SafeName:          toSafeName(policy.Name),
@@ -329,7 +360,7 @@ func (g *MiddlewareGenerator) GenerateMiddleware(
 	}
 
 	g.logger.Info("Middleware generated successfully",
-		"policy_id", policy.Name,
+		"policy_name", policy.Name,
 		"framework", framework,
 		"code_size", buf.Len())
 
@@ -396,7 +427,7 @@ func (g *MiddlewareGenerator) GenerateToFile(
 	}
 
 	g.logger.Info("Middleware written to file",
-		"policy_id", policy.Name,
+		"policy_name", policy.Name,
 		"file_path", filePath,
 		"size", len(code))
 
@@ -416,37 +447,6 @@ func (g *MiddlewareGenerator) getGinTemplate() (*template.Template, error) {
 // getEchoTemplate returns the template for Echo middleware
 func (g *MiddlewareGenerator) getEchoTemplate() (*template.Template, error) {
 	return template.New("echo").Parse(echoMiddlewareTemplate)
-}
-
-// toSafeName converts a string to a safe Go identifier
-func toSafeName(s string) string {
-	if s == "" {
-		return "GeneratedPolicy"
-	}
-
-	var result strings.Builder
-	for i, r := range s {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
-			result.WriteRune(r)
-		} else if i > 0 && result.Len() > 0 {
-			lastChar := result.String()[result.Len()-1]
-			if lastChar != '_' {
-				result.WriteRune('_')
-			}
-		}
-	}
-
-	name := result.String()
-
-	if len(name) > 0 && (name[0] < 'A' || (name[0] > 'Z' && name[0] < 'a') || name[0] > 'z') {
-		name = "Policy_" + name
-	}
-
-	if name == "" {
-		return "GeneratedPolicy"
-	}
-
-	return name
 }
 
 // Helper function to convert policy name to safe Go identifier
