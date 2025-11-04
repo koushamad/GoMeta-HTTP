@@ -388,3 +388,243 @@ func TestRecursiveScanner_IsIncluded(t *testing.T) {
 func endsWith(s, suffix string) bool {
 	return len(s) >= len(suffix) && s[len(s)-len(suffix):] == suffix
 }
+
+// TestDiscoverPackages tests discovering all packages in a directory tree
+func TestDiscoverPackages(t *testing.T) {
+	pd := NewPackageDiscovery()
+
+	// Create temp directory structure with multiple packages
+	tmpDir, err := ioutil.TempDir("", "test")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	// Create package 1
+	pkg1Dir := filepath.Join(tmpDir, "pkg1")
+	if err := os.Mkdir(pkg1Dir, 0755); err != nil {
+		t.Fatalf("failed to create pkg1: %v", err)
+	}
+	if err := ioutil.WriteFile(filepath.Join(pkg1Dir, "main.go"), []byte("package pkg1"), 0644); err != nil {
+		t.Fatalf("failed to write main.go: %v", err)
+	}
+
+	// Create package 2 in subdirectory
+	pkg2Dir := filepath.Join(tmpDir, "subdir", "pkg2")
+	if err := os.MkdirAll(pkg2Dir, 0755); err != nil {
+		t.Fatalf("failed to create pkg2: %v", err)
+	}
+	if err := ioutil.WriteFile(filepath.Join(pkg2Dir, "lib.go"), []byte("package pkg2"), 0644); err != nil {
+		t.Fatalf("failed to write lib.go: %v", err)
+	}
+
+	// Create vendor directory (should be ignored)
+	vendorDir := filepath.Join(tmpDir, "vendor", "ignored")
+	if err := os.MkdirAll(vendorDir, 0755); err != nil {
+		t.Fatalf("failed to create vendor: %v", err)
+	}
+	if err := ioutil.WriteFile(filepath.Join(vendorDir, "vendor.go"), []byte("package vendor"), 0644); err != nil {
+		t.Fatalf("failed to write vendor.go: %v", err)
+	}
+
+	// Discover all packages
+	packages, err := pd.DiscoverPackages(tmpDir)
+	if err != nil {
+		t.Fatalf("DiscoverPackages failed: %v", err)
+	}
+
+	if len(packages) < 2 {
+		t.Errorf("expected at least 2 packages, got %d", len(packages))
+	}
+
+	// Verify vendor directory was not included
+	for _, pkg := range packages {
+		if pkg.Name == "vendor" || pkg.Name == "ignored" {
+			t.Error("vendor directory should have been ignored")
+		}
+	}
+}
+
+// TestDiscoverPackages_EmptyPath tests error handling for empty path
+func TestDiscoverPackages_EmptyPath(t *testing.T) {
+	pd := NewPackageDiscovery()
+
+	_, err := pd.DiscoverPackages("")
+	if err == nil {
+		t.Error("expected error for empty path")
+	}
+}
+
+// TestScanDirectory tests recursive directory scanning with callback
+func TestScanDirectory(t *testing.T) {
+	pd := NewPackageDiscovery()
+
+	// Create temp directory structure
+	tmpDir, err := ioutil.TempDir("", "test")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	// Create packages in nested structure
+	pkg1Dir := filepath.Join(tmpDir, "pkg1")
+	if err := os.Mkdir(pkg1Dir, 0755); err != nil {
+		t.Fatalf("failed to create pkg1: %v", err)
+	}
+	if err := ioutil.WriteFile(filepath.Join(pkg1Dir, "file1.go"), []byte("package pkg1"), 0644); err != nil {
+		t.Fatalf("failed to write file1.go: %v", err)
+	}
+
+	pkg2Dir := filepath.Join(tmpDir, "nested", "pkg2")
+	if err := os.MkdirAll(pkg2Dir, 0755); err != nil {
+		t.Fatalf("failed to create pkg2: %v", err)
+	}
+	if err := ioutil.WriteFile(filepath.Join(pkg2Dir, "file2.go"), []byte("package pkg2"), 0644); err != nil {
+		t.Fatalf("failed to write file2.go: %v", err)
+	}
+
+	// Scan with callback
+	discoveredPackages := make([]*PackageInfo, 0)
+	err = pd.ScanDirectory(tmpDir, func(pkgInfo *PackageInfo) error {
+		discoveredPackages = append(discoveredPackages, pkgInfo)
+		return nil
+	})
+
+	if err != nil {
+		t.Fatalf("ScanDirectory failed: %v", err)
+	}
+
+	if len(discoveredPackages) < 2 {
+		t.Errorf("expected at least 2 packages, got %d", len(discoveredPackages))
+	}
+
+	// Verify callback was called for each package
+	hasPackage := func(name string) bool {
+		for _, pkg := range discoveredPackages {
+			if pkg.Name == name {
+				return true
+			}
+		}
+		return false
+	}
+
+	if !hasPackage("pkg1") {
+		t.Error("expected to find pkg1")
+	}
+	if !hasPackage("pkg2") {
+		t.Error("expected to find pkg2")
+	}
+}
+
+// TestScanDirectory_IgnoreDirs tests that configured ignore directories are skipped
+func TestScanDirectory_IgnoreDirs(t *testing.T) {
+	pd := NewPackageDiscovery()
+
+	// Create temp directory structure
+	tmpDir, err := ioutil.TempDir("", "test")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	// Create .git directory (should be ignored)
+	gitDir := filepath.Join(tmpDir, ".git", "objects")
+	if err := os.MkdirAll(gitDir, 0755); err != nil {
+		t.Fatalf("failed to create .git: %v", err)
+	}
+	if err := ioutil.WriteFile(filepath.Join(gitDir, "file.go"), []byte("package git"), 0644); err != nil {
+		t.Fatalf("failed to write file.go: %v", err)
+	}
+
+	// Create regular package
+	pkgDir := filepath.Join(tmpDir, "regular")
+	if err := os.Mkdir(pkgDir, 0755); err != nil {
+		t.Fatalf("failed to create regular: %v", err)
+	}
+	if err := ioutil.WriteFile(filepath.Join(pkgDir, "main.go"), []byte("package regular"), 0644); err != nil {
+		t.Fatalf("failed to write main.go: %v", err)
+	}
+
+	// Scan
+	discoveredPackages := make([]*PackageInfo, 0)
+	err = pd.ScanDirectory(tmpDir, func(pkgInfo *PackageInfo) error {
+		discoveredPackages = append(discoveredPackages, pkgInfo)
+		return nil
+	})
+
+	if err != nil {
+		t.Fatalf("ScanDirectory failed: %v", err)
+	}
+
+	// Verify .git was not scanned
+	for _, pkg := range discoveredPackages {
+		if pkg.Name == "git" || pkg.Name == "objects" {
+			t.Error(".git directory should have been ignored")
+		}
+	}
+
+	// Verify regular package was found
+	found := false
+	for _, pkg := range discoveredPackages {
+		if pkg.Name == "regular" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Error("expected to find regular package")
+	}
+}
+
+// TestGetPackageName tests extracting package name from directory
+func TestGetPackageName(t *testing.T) {
+	pd := NewPackageDiscovery()
+
+	// Test getting package name for current directory
+	pkgName, err := pd.GetPackageName(".")
+	if err != nil {
+		t.Fatalf("GetPackageName failed: %v", err)
+	}
+
+	if pkgName != "parser" {
+		t.Errorf("got package name %s, want parser", pkgName)
+	}
+}
+
+// TestGetPackageName_NonExistent tests error handling for non-existent directory
+func TestGetPackageName_NonExistent(t *testing.T) {
+	pd := NewPackageDiscovery()
+
+	_, err := pd.GetPackageName("/nonexistent/path")
+	if err == nil {
+		t.Error("expected error for non-existent path")
+	}
+}
+
+// TestGetPackageName_WithTempPackage tests extracting package name from temp package
+func TestGetPackageName_WithTempPackage(t *testing.T) {
+	pd := NewPackageDiscovery()
+
+	// Create temp directory with Go file
+	tmpDir, err := ioutil.TempDir("", "test")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	// Create Go file
+	goFile := filepath.Join(tmpDir, "test.go")
+	if err := ioutil.WriteFile(goFile, []byte("package testpkg\n\nfunc Test() {}\n"), 0644); err != nil {
+		t.Fatalf("failed to write Go file: %v", err)
+	}
+
+	// Get package name
+	pkgName, err := pd.GetPackageName(tmpDir)
+	if err != nil {
+		t.Fatalf("GetPackageName failed: %v", err)
+	}
+
+	if pkgName != "testpkg" {
+		t.Errorf("got package name %s, want testpkg", pkgName)
+	}
+}
