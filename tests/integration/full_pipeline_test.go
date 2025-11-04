@@ -5,7 +5,9 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/kousha/gometa/core"
 	"github.com/kousha/gometa/modules/admin"
@@ -236,12 +238,12 @@ func TestMigrationModule(t *testing.T) {
 	ctx := core.NewContext(cfg, logger)
 
 	// Set up mock parser output
-	mockStructs := []interface{}{
-		map[string]interface{}{
-			"name": "User",
-			"fields": []map[string]interface{}{
-				{"name": "ID", "type": "uint"},
-				{"name": "Email", "type": "string"},
+	mockStructs := []*parser.EnrichedStruct{
+		{
+			StructDef: &parser.StructDefinition{Name: "User"},
+			Fields: []*parser.EnrichedField{
+				{Name: "ID", Type: "uint"},
+				{Name: "Email", Type: "string"},
 			},
 		},
 	}
@@ -275,12 +277,12 @@ func TestPolicyModule(t *testing.T) {
 	ctx := core.NewContext(cfg, logger)
 
 	// Set up mock data
-	mockStructs := []interface{}{
-		map[string]interface{}{
-			"name": "User",
-			"fields": []map[string]interface{}{
-				{"name": "ID", "type": "uint"},
-				{"name": "Role", "type": "string"},
+	mockStructs := []*parser.EnrichedStruct{
+		{
+			StructDef: &parser.StructDefinition{Name: "User"},
+			Fields: []*parser.EnrichedField{
+				{Name: "ID", Type: "uint"},
+				{Name: "Role", Type: "string"},
 			},
 		},
 	}
@@ -313,12 +315,12 @@ func TestAdminModule(t *testing.T) {
 	ctx := core.NewContext(cfg, logger)
 
 	// Set up mock data
-	mockStructs := []interface{}{
-		map[string]interface{}{
-			"name": "User",
-			"fields": []map[string]interface{}{
-				{"name": "ID", "type": "uint"},
-				{"name": "Name", "type": "string"},
+	mockStructs := []*parser.EnrichedStruct{
+		{
+			StructDef: &parser.StructDefinition{Name: "User"},
+			Fields: []*parser.EnrichedField{
+				{Name: "ID", Type: "uint"},
+				{Name: "Name", Type: "string"},
 			},
 		},
 	}
@@ -351,12 +353,12 @@ func TestCLIModule(t *testing.T) {
 	ctx := core.NewContext(cfg, logger)
 
 	// Set up mock data
-	mockStructs := []interface{}{
-		map[string]interface{}{
-			"name": "User",
-			"fields": []map[string]interface{}{
-				{"name": "ID", "type": "uint"},
-				{"name": "Name", "type": "string"},
+	mockStructs := []*parser.EnrichedStruct{
+		{
+			StructDef: &parser.StructDefinition{Name: "User"},
+			Fields: []*parser.EnrichedField{
+				{Name: "ID", Type: "uint"},
+				{Name: "Name", Type: "string"},
 			},
 		},
 	}
@@ -674,20 +676,22 @@ func TestEventBusIntegration(t *testing.T) {
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
-	// Track event reception
-	eventReceived := false
+	// Track event reception (use atomic for thread safety)
+	var eventReceived atomic.Bool
 
 	// Subscribe to event
 	ctx.EventBus.Subscribe("test.event", func(event core.Event) {
-		eventReceived = true
+		eventReceived.Store(true)
 	})
 
 	// Publish event
 	ctx.EventBus.Publish("test.event", "test_module", "test_data")
 
-	// Give event time to propagate (EventBus is async)
-	// In real implementation, EventBus.Publish might be synchronous
-	if !eventReceived {
+	// Wait for event to be processed
+	time.Sleep(50 * time.Millisecond)
+
+	// Check if event was received
+	if !eventReceived.Load() {
 		t.Log("Note: Event may not have been received (async EventBus)")
 	}
 

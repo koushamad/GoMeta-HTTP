@@ -87,7 +87,8 @@ type Post struct {
 	if !ok {
 		t.Fatal("parser.structs not found in context")
 	}
-	t.Logf("Parsed %d structs", len(structs.([]interface{})))
+	parsedStructs := structs.([]*parser.StructDefinition)
+	t.Logf("Parsed %d structs", len(parsedStructs))
 
 	// Step 2: Generate migrations
 	migrationModule := migration.NewMigrationModule()
@@ -100,11 +101,12 @@ type Post struct {
 	}
 
 	// Verify migrations were generated
-	migrations, ok := ctx.Get("migration.generated")
+	migrations, ok := ctx.Get("migration.all")
 	if !ok {
-		t.Fatal("migration.generated not found in context")
+		t.Fatal("migration.all not found in context")
 	}
-	t.Logf("Generated %d migrations", len(migrations.([]interface{})))
+	migrationList := migrations.([]*migration.Migration)
+	t.Logf("Generated %d migrations", len(migrationList))
 
 	// Verify migration files exist
 	migrationFiles, err := filepath.Glob(filepath.Join(migrationDir, "*.sql"))
