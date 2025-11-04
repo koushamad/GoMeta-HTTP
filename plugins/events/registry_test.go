@@ -171,9 +171,9 @@ func TestHookRegistryMatching(t *testing.T) {
 		assert.Len(t, matches, 3) // plugin.*, plugin.started, *
 
 		// Check priority ordering
-		assert.Equal(t, EventPriority(0), matches[0].Priority)   // System
-		assert.Equal(t, EventPriority(20), matches[1].Priority)  // Core
-		assert.Equal(t, EventPriority(80), matches[2].Priority)  // Low
+		assert.Equal(t, EventPriority(0), matches[0].Priority)  // System
+		assert.Equal(t, EventPriority(20), matches[1].Priority) // Core
+		assert.Equal(t, EventPriority(80), matches[2].Priority) // Low
 	})
 
 	t.Run("match plugin.error", func(t *testing.T) {
@@ -181,17 +181,17 @@ func TestHookRegistryMatching(t *testing.T) {
 		assert.Len(t, matches, 3) // plugin.*, *.error, *
 
 		// Check priority ordering
-		assert.Equal(t, EventPriority(20), matches[0].Priority)  // Core
-		assert.Equal(t, EventPriority(60), matches[1].Priority)  // User
-		assert.Equal(t, EventPriority(80), matches[2].Priority)  // Low
+		assert.Equal(t, EventPriority(20), matches[0].Priority) // Core
+		assert.Equal(t, EventPriority(60), matches[1].Priority) // User
+		assert.Equal(t, EventPriority(80), matches[2].Priority) // Low
 	})
 
 	t.Run("match system.info", func(t *testing.T) {
 		matches := registry.GetHooksForEvent("system.info")
 		assert.Len(t, matches, 2) // system.*, *
 
-		assert.Equal(t, EventPriority(50), matches[0].Priority)  // Default
-		assert.Equal(t, EventPriority(80), matches[1].Priority)  // Low
+		assert.Equal(t, EventPriority(50), matches[0].Priority) // Default
+		assert.Equal(t, EventPriority(80), matches[1].Priority) // Low
 	})
 
 	t.Run("no match", func(t *testing.T) {

@@ -201,8 +201,8 @@ func (e *DarwinResourceEnforcer) GetResourceUsage(pid int) (*ResourceUsage, erro
 	// For now, use runtime stats as approximation
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
-	usage.DiskReadBytes = m.TotalAlloc / 10   // Approximation
-	usage.DiskWriteBytes = m.TotalAlloc / 10  // Approximation
+	usage.DiskReadBytes = m.TotalAlloc / 10  // Approximation
+	usage.DiskWriteBytes = m.TotalAlloc / 10 // Approximation
 
 	return usage, nil
 }

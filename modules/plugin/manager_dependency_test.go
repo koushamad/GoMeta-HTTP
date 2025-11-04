@@ -300,12 +300,12 @@ func TestCreateAndLoadPluginManifest(t *testing.T) {
 	// Create a manifest
 	manifest := &PluginDependencyInfo{
 		PluginMetadata: &PluginMetadata{
-			Name:        "test-manifest-plugin",
-			Version:     "2.1.0",
-			Author:      "Test Author",
-			Description: "A test plugin",
+			Name:         "test-manifest-plugin",
+			Version:      "2.1.0",
+			Author:       "Test Author",
+			Description:  "A test plugin",
 			Capabilities: []string{"generator", "validator"},
-			EntryPoint:  "./plugin",
+			EntryPoint:   "./plugin",
 		},
 		Dependencies: []PluginDependency{
 			{

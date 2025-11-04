@@ -177,27 +177,27 @@ type ManagerConfig struct {
 // DefaultManagerConfig returns sensible defaults for PluginManager
 func DefaultManagerConfig() *ManagerConfig {
 	return &ManagerConfig{
-		PluginDirs:     []string{"./plugins"},
-		Enabled:        true,
-		MaxPlugins:     100,
-		LoadTimeout:    30 * time.Second,
-		PluginTimeout:  10 * time.Second,
-		AllowedPlugins: []string{},
-		BlockedPlugins: []string{},
-		SecurityEnabled: true,  // Security enabled by default for safety
+		PluginDirs:            []string{"./plugins"},
+		Enabled:               true,
+		MaxPlugins:            100,
+		LoadTimeout:           30 * time.Second,
+		PluginTimeout:         10 * time.Second,
+		AllowedPlugins:        []string{},
+		BlockedPlugins:        []string{},
+		SecurityEnabled:       true, // Security enabled by default for safety
 		DefaultSecurityPolicy: DefaultSecurityPolicy(),
 	}
 }
 
 // PluginInfo provides summary information about a plugin
 type PluginInfo struct {
-	Name         string            `json:"name"`
-	Version      string            `json:"version"`
-	State        string            `json:"state"`
-	Capabilities []string          `json:"capabilities"`
-	LoadedAt     time.Time         `json:"loaded_at"`
-	StoppedAt    *time.Time        `json:"stopped_at,omitempty"`
-	Error        string            `json:"error,omitempty"`
+	Name         string                 `json:"name"`
+	Version      string                 `json:"version"`
+	State        string                 `json:"state"`
+	Capabilities []string               `json:"capabilities"`
+	LoadedAt     time.Time              `json:"loaded_at"`
+	StoppedAt    *time.Time             `json:"stopped_at,omitempty"`
+	Error        string                 `json:"error,omitempty"`
 	Config       map[string]interface{} `json:"config,omitempty"`
 }
 

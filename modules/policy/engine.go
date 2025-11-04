@@ -112,7 +112,7 @@ func (e *PolicyEngine) Evaluate(req *PolicyRequest) (*PolicyEvaluation, error) {
 		Permissions: permissions,
 		Reason:      reason,
 		Metadata: map[string]string{
-			"policy_count": fmt.Sprintf("%d", len(policies)),
+			"policy_count":  fmt.Sprintf("%d", len(policies)),
 			"rules_matched": fmt.Sprintf("%d", len(matched)),
 		},
 	}

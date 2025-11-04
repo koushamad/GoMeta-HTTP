@@ -3,7 +3,7 @@
 package e2e
 
 // Performance Benchmarking Suite
-// 
+//
 // This file contains performance benchmark placeholders for Phase 4 implementation.
 // Benchmarks will be activated when actual runtime integration is complete.
 //

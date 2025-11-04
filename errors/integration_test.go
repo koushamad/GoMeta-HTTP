@@ -369,4 +369,3 @@ func TestIntegrationWithLogging(t *testing.T) {
 		t.Errorf("expected plugin_dir in context")
 	}
 }
-

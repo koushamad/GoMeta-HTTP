@@ -10,23 +10,23 @@ import (
 
 // Dispatcher manages event routing and hook execution
 type Dispatcher struct {
-	registry  *HookRegistry
-	executor  *HookExecutor
-	queue     chan dispatchTask
-	workers   int
-	wg        sync.WaitGroup
-	ctx       context.Context
-	cancel    context.CancelFunc
-	stats     *DispatcherStats
-	filters   []EventFilter
-	mu        sync.RWMutex
+	registry *HookRegistry
+	executor *HookExecutor
+	queue    chan dispatchTask
+	workers  int
+	wg       sync.WaitGroup
+	ctx      context.Context
+	cancel   context.CancelFunc
+	stats    *DispatcherStats
+	filters  []EventFilter
+	mu       sync.RWMutex
 }
 
 // dispatchTask represents a task to dispatch
 type dispatchTask struct {
-	event   Event
-	async   bool
-	result  chan error
+	event  Event
+	async  bool
+	result chan error
 }
 
 // DispatcherStats tracks dispatcher statistics
@@ -42,10 +42,10 @@ type DispatcherStats struct {
 
 // DispatcherConfig configures the dispatcher
 type DispatcherConfig struct {
-	QueueSize   int
-	Workers     int
-	MaxRetries  int
-	RetryDelay  time.Duration
+	QueueSize  int
+	Workers    int
+	MaxRetries int
+	RetryDelay time.Duration
 }
 
 // DefaultDispatcherConfig returns default configuration
@@ -373,18 +373,18 @@ func (d *Dispatcher) GetStats() map[string]interface{} {
 
 // DeadLetterQueue stores failed events for later processing
 type DeadLetterQueue struct {
-	mu       sync.RWMutex
-	events   []DeadLetterEvent
-	maxSize  int
+	mu      sync.RWMutex
+	events  []DeadLetterEvent
+	maxSize int
 }
 
 // DeadLetterEvent represents a failed event
 type DeadLetterEvent struct {
-	Event       Event
-	Error       error
-	Timestamp   time.Time
-	RetryCount  int
-	LastRetry   time.Time
+	Event      Event
+	Error      error
+	Timestamp  time.Time
+	RetryCount int
+	LastRetry  time.Time
 }
 
 // NewDeadLetterQueue creates a new dead letter queue

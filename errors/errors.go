@@ -6,12 +6,12 @@ import (
 
 // Error represents a structured GoMeta error with context and error chaining support
 type Error struct {
-	code       ErrorCode
-	message    string
-	cause      error
-	context    map[string]interface{}
-	category   ErrorCategory
-	recovery   RecoverySuggestion
+	code        ErrorCode
+	message     string
+	cause       error
+	context     map[string]interface{}
+	category    ErrorCategory
+	recovery    RecoverySuggestion
 	recoverable bool
 }
 

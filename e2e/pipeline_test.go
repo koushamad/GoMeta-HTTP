@@ -150,10 +150,10 @@ func (s *PipelineTestSuite) TestAdditionalFilesCreation() {
 	s.T().Log("Testing additional files creation")
 
 	additionalFiles := map[string]string{
-		"README.md":               "# Test Project\n\nGenerated for E2E testing",
-		"scripts/build.sh":        "#!/bin/bash\ngo build ./...",
-		"docs/ARCHITECTURE.md":    "# Architecture\n\nTest architecture",
-		"configs/database.yaml":   "db:\n  host: localhost",
+		"README.md":             "# Test Project\n\nGenerated for E2E testing",
+		"scripts/build.sh":      "#!/bin/bash\ngo build ./...",
+		"docs/ARCHITECTURE.md":  "# Architecture\n\nTest architecture",
+		"configs/database.yaml": "db:\n  host: localhost",
 	}
 
 	project := SetupTestProject(s.T(), ProjectOptions{

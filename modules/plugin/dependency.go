@@ -24,43 +24,43 @@ type DependencyResolver struct {
 type PluginDependencyInfo struct {
 	*PluginMetadata
 	Dependencies    []PluginDependency `json:"dependencies,omitempty"`
-	LoadPriority    int                `json:"load_priority,omitempty"`    // Lower values load first
-	ConflictsWith   []string           `json:"conflicts_with,omitempty"`   // Incompatible plugins
-	RequiredVersion *semver.Version    `json:"-"`                          // Parsed semantic version
+	LoadPriority    int                `json:"load_priority,omitempty"`  // Lower values load first
+	ConflictsWith   []string           `json:"conflicts_with,omitempty"` // Incompatible plugins
+	RequiredVersion *semver.Version    `json:"-"`                        // Parsed semantic version
 }
 
 // PluginDependency represents a dependency requirement
 type PluginDependency struct {
-	Name            string `json:"name" validate:"required"`            // Plugin name
-	Version         string `json:"version" validate:"required"`         // Version constraint (e.g., ">=1.0.0", "^2.0.0")
-	Optional        bool   `json:"optional,omitempty"`                  // If true, missing dependency is not fatal
-	LoadBefore      bool   `json:"load_before,omitempty"`               // If true, this plugin must load before the dependency
-	constraint      *semver.Constraints `json:"-"`                    // Parsed version constraint
+	Name       string              `json:"name" validate:"required"`    // Plugin name
+	Version    string              `json:"version" validate:"required"` // Version constraint (e.g., ">=1.0.0", "^2.0.0")
+	Optional   bool                `json:"optional,omitempty"`          // If true, missing dependency is not fatal
+	LoadBefore bool                `json:"load_before,omitempty"`       // If true, this plugin must load before the dependency
+	constraint *semver.Constraints `json:"-"`                           // Parsed version constraint
 }
 
 // DependencyResolutionResult contains the results of dependency resolution
 type DependencyResolutionResult struct {
-	LoadOrder      []string                      `json:"load_order"`       // Ordered list of plugin names to load
-	Dependencies   map[string][]string           `json:"dependencies"`     // Map of plugin -> its dependencies
-	Conflicts      []DependencyConflict          `json:"conflicts"`        // Detected conflicts
-	MissingPlugins []MissingDependency           `json:"missing_plugins"`  // Required but not found
-	OptionalMissing []MissingDependency          `json:"optional_missing"` // Optional dependencies not found
-	CyclicDependencies [][]string                `json:"cyclic_dependencies,omitempty"` // Detected cycles
+	LoadOrder          []string             `json:"load_order"`                    // Ordered list of plugin names to load
+	Dependencies       map[string][]string  `json:"dependencies"`                  // Map of plugin -> its dependencies
+	Conflicts          []DependencyConflict `json:"conflicts"`                     // Detected conflicts
+	MissingPlugins     []MissingDependency  `json:"missing_plugins"`               // Required but not found
+	OptionalMissing    []MissingDependency  `json:"optional_missing"`              // Optional dependencies not found
+	CyclicDependencies [][]string           `json:"cyclic_dependencies,omitempty"` // Detected cycles
 }
 
 // DependencyConflict represents a conflict between plugins
 type DependencyConflict struct {
-	Plugin1     string `json:"plugin1"`
-	Plugin2     string `json:"plugin2"`
-	Reason      string `json:"reason"`
-	Resolution  string `json:"resolution,omitempty"`
+	Plugin1    string `json:"plugin1"`
+	Plugin2    string `json:"plugin2"`
+	Reason     string `json:"reason"`
+	Resolution string `json:"resolution,omitempty"`
 }
 
 // MissingDependency represents a dependency that couldn't be satisfied
 type MissingDependency struct {
-	Plugin          string `json:"plugin"`           // Plugin that has the dependency
-	DependencyName  string `json:"dependency_name"`  // Name of missing dependency
-	RequiredVersion string `json:"required_version"` // Version constraint that couldn't be met
+	Plugin           string `json:"plugin"`                      // Plugin that has the dependency
+	DependencyName   string `json:"dependency_name"`             // Name of missing dependency
+	RequiredVersion  string `json:"required_version"`            // Version constraint that couldn't be met
 	AvailableVersion string `json:"available_version,omitempty"` // Version available (if any)
 }
 
@@ -116,11 +116,11 @@ func (dr *DependencyResolver) Resolve() (*DependencyResolutionResult, error) {
 	defer dr.mu.Unlock()
 
 	result := &DependencyResolutionResult{
-		LoadOrder:      []string{},
-		Dependencies:   make(map[string][]string),
-		Conflicts:      []DependencyConflict{},
-		MissingPlugins: []MissingDependency{},
-		OptionalMissing: []MissingDependency{},
+		LoadOrder:          []string{},
+		Dependencies:       make(map[string][]string),
+		Conflicts:          []DependencyConflict{},
+		MissingPlugins:     []MissingDependency{},
+		OptionalMissing:    []MissingDependency{},
 		CyclicDependencies: [][]string{},
 	}
 
@@ -172,9 +172,9 @@ func (dr *DependencyResolver) checkCompatibility(result *DependencyResolutionRes
 		for _, conflictName := range info.ConflictsWith {
 			if _, exists := dr.plugins[conflictName]; exists {
 				conflict := DependencyConflict{
-					Plugin1: name,
-					Plugin2: conflictName,
-					Reason:  "plugins are marked as conflicting",
+					Plugin1:    name,
+					Plugin2:    conflictName,
+					Reason:     "plugins are marked as conflicting",
 					Resolution: fmt.Sprintf("Remove either %s or %s", name, conflictName),
 				}
 				result.Conflicts = append(result.Conflicts, conflict)

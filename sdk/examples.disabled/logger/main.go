@@ -39,14 +39,14 @@ type LoggerConfig struct {
 	// Buffer configuration for performance
 	BufferEnabled bool   `json:"buffer_enabled"`
 	BufferSize    int    `json:"buffer_size"`
-	FlushInterval string `json:"flush_interval"`  // Duration as string (e.g., "5s")
+	FlushInterval string `json:"flush_interval"` // Duration as string (e.g., "5s")
 
 	// Rotation configuration
-	RotationEnabled   bool   `json:"rotation_enabled"`
-	MaxFileSize       int64  `json:"max_file_size"`       // bytes
-	MaxAge            int    `json:"max_age"`            // days
-	MaxBackups        int    `json:"max_backups"`
-	CompressRotated   bool   `json:"compress_rotated"`
+	RotationEnabled bool  `json:"rotation_enabled"`
+	MaxFileSize     int64 `json:"max_file_size"` // bytes
+	MaxAge          int   `json:"max_age"`       // days
+	MaxBackups      int   `json:"max_backups"`
+	CompressRotated bool  `json:"compress_rotated"`
 
 	// Filtering
 	MinLevel      string   `json:"min_level"`      // debug, info, warn, error
@@ -60,13 +60,13 @@ type LoggerConfig struct {
 
 // OutputConfig defines configuration for a single output destination
 type OutputConfig struct {
-	Type        string            `json:"type"`        // file, stdout, stderr, syslog
-	Format      string            `json:"format"`      // json, text, structured
-	Path        string            `json:"path"`        // for file type
-	TimeFormat  string            `json:"time_format"` // time format string
-	Template    string            `json:"template"`    // for text format
+	Type        string            `json:"type"`         // file, stdout, stderr, syslog
+	Format      string            `json:"format"`       // json, text, structured
+	Path        string            `json:"path"`         // for file type
+	TimeFormat  string            `json:"time_format"`  // time format string
+	Template    string            `json:"template"`     // for text format
 	PrettyPrint bool              `json:"pretty_print"` // for json format
-	Fields      map[string]string `json:"fields"`      // additional fields
+	Fields      map[string]string `json:"fields"`       // additional fields
 }
 
 // LogOutput interface for different output destinations
@@ -79,13 +79,13 @@ type LogOutput interface {
 
 // LogEntry represents a single log entry
 type LogEntry struct {
-	Timestamp   time.Time              `json:"timestamp"`
-	Level       string                 `json:"level"`
-	Message     string                 `json:"message"`
-	Fields      map[string]interface{} `json:"fields,omitempty"`
-	Source      string                 `json:"source,omitempty"`
-	Function    string                 `json:"function,omitempty"`
-	Line        int                    `json:"line,omitempty"`
+	Timestamp time.Time              `json:"timestamp"`
+	Level     string                 `json:"level"`
+	Message   string                 `json:"message"`
+	Fields    map[string]interface{} `json:"fields,omitempty"`
+	Source    string                 `json:"source,omitempty"`
+	Function  string                 `json:"function,omitempty"`
+	Line      int                    `json:"line,omitempty"`
 }
 
 // LogBuffer provides buffering for performance
@@ -98,13 +98,13 @@ type LogBuffer struct {
 
 // LogRotator handles log file rotation
 type LogRotator struct {
-	maxSize       int64
-	maxAge        time.Duration
-	maxBackups    int
-	compress      bool
-	currentSize   int64
-	currentFile   *os.File
-	mu            sync.Mutex
+	maxSize     int64
+	maxAge      time.Duration
+	maxBackups  int
+	compress    bool
+	currentSize int64
+	currentFile *os.File
+	mu          sync.Mutex
 }
 
 // LogStats tracks logging statistics
@@ -159,15 +159,15 @@ func (p *LoggerPlugin) ProtocolVersion() int {
 // Capabilities returns plugin capabilities
 func (p *LoggerPlugin) Capabilities() *plugin.PluginCapabilities {
 	return &plugin.PluginCapabilities{
-		CanTransform: true,  // Can transform log data
-		IsAsync:      true,  // Supports async operations
+		CanTransform: true, // Can transform log data
+		IsAsync:      true, // Supports async operations
 		CustomCapabilities: map[string]bool{
-			"buffering":     true,
-			"rotation":      true,
-			"multi-output":  true,
-			"statistics":    true,
-			"filtering":     true,
-			"compression":   true,
+			"buffering":    true,
+			"rotation":     true,
+			"multi-output": true,
+			"statistics":   true,
+			"filtering":    true,
+			"compression":  true,
 		},
 		SupportedFormats: []string{"json", "text", "structured"},
 	}
@@ -225,12 +225,12 @@ func (p *LoggerPlugin) Init(config *plugin.PluginConfig) error {
 func (p *LoggerPlugin) Process(input *plugin.PluginInput) error {
 	// Parse input data
 	var logData struct {
-		Level   string                 `json:"level"`
-		Message string                 `json:"message"`
-		Fields  map[string]interface{} `json:"fields"`
-		Source  string                 `json:"source"`
-		Function string                `json:"function"`
-		Line    int                    `json:"line"`
+		Level    string                 `json:"level"`
+		Message  string                 `json:"message"`
+		Fields   map[string]interface{} `json:"fields"`
+		Source   string                 `json:"source"`
+		Function string                 `json:"function"`
+		Line     int                    `json:"line"`
 	}
 
 	if err := json.Unmarshal(input.Data, &logData); err != nil {
@@ -300,9 +300,9 @@ func (p *LoggerPlugin) Execute(ctx context.Context, input *plugin.PluginInput) (
 		if err := p.Process(input); err != nil {
 			metrics.Complete()
 			return &plugin.PluginOutput{
-				Success:  false,
-				Errors:   []string{err.Error()},
-				Metrics:  metrics,
+				Success: false,
+				Errors:  []string{err.Error()},
+				Metrics: metrics,
 			}, nil
 		}
 
@@ -310,9 +310,9 @@ func (p *LoggerPlugin) Execute(ctx context.Context, input *plugin.PluginInput) (
 		if err := p.flush(); err != nil {
 			metrics.Complete()
 			return &plugin.PluginOutput{
-				Success:  false,
-				Errors:   []string{err.Error()},
-				Metrics:  metrics,
+				Success: false,
+				Errors:  []string{err.Error()},
+				Metrics: metrics,
 			}, nil
 		}
 
@@ -320,9 +320,9 @@ func (p *LoggerPlugin) Execute(ctx context.Context, input *plugin.PluginInput) (
 		if err := p.rotate(); err != nil {
 			metrics.Complete()
 			return &plugin.PluginOutput{
-				Success:  false,
-				Errors:   []string{err.Error()},
-				Metrics:  metrics,
+				Success: false,
+				Errors:  []string{err.Error()},
+				Metrics: metrics,
 			}, nil
 		}
 
@@ -339,9 +339,9 @@ func (p *LoggerPlugin) Execute(ctx context.Context, input *plugin.PluginInput) (
 	default:
 		metrics.Complete()
 		return &plugin.PluginOutput{
-			Success:  false,
-			Errors:   []string{fmt.Sprintf("unknown operation type: %s", input.Type)},
-			Metrics:  metrics,
+			Success: false,
+			Errors:  []string{fmt.Sprintf("unknown operation type: %s", input.Type)},
+			Metrics: metrics,
 		}, nil
 	}
 

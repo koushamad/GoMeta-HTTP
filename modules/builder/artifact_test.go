@@ -64,10 +64,10 @@ func TestNewFileArtifactManager(t *testing.T) {
 
 func TestFileArtifactManagerStore(t *testing.T) {
 	tests := []struct {
-		name         string
-		setupFunc    func(t *testing.T) (string, *ArtifactMetadata)
-		versioning   bool
-		expectErr    bool
+		name          string
+		setupFunc     func(t *testing.T) (string, *ArtifactMetadata)
+		versioning    bool
+		expectErr     bool
 		errorContains string
 	}{
 		{

@@ -133,11 +133,11 @@ func (r *Registry) Has(name string) bool {
 
 // Chain represents a validation chain
 type Chain struct {
-	registry     *Registry
-	validators   []string
-	stopOnFirst  bool
-	parallel     bool
-	results      []*ValidationResult
+	registry    *Registry
+	validators  []string
+	stopOnFirst bool
+	parallel    bool
+	results     []*ValidationResult
 }
 
 // NewChain creates a new validation chain
@@ -246,10 +246,10 @@ func (c *Chain) validateParallel(ctx context.Context, value interface{}) []*Vali
 
 // CustomValidator allows users to define custom validators
 type CustomValidator struct {
-	name        string
-	validateFn  func(ctx context.Context, value interface{}, params Parameters) *ValidationResult
-	priority    int
-	description string
+	name           string
+	validateFn     func(ctx context.Context, value interface{}, params Parameters) *ValidationResult
+	priority       int
+	description    string
 	supportedTypes []reflect.Type
 }
 

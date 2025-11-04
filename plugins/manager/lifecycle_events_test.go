@@ -501,7 +501,7 @@ func TestResourceTracker(t *testing.T) {
 
 		totalUsage := stats["total_usage"].(map[string]interface{})
 		assert.Equal(t, int64(75), totalUsage["memory_mb"]) // 30+25+20
-		assert.Equal(t, 37.0, totalUsage["cpu_percent"])     // 15+10+12
+		assert.Equal(t, 37.0, totalUsage["cpu_percent"])    // 15+10+12
 	})
 
 	t.Run("resource_isolation", func(t *testing.T) {

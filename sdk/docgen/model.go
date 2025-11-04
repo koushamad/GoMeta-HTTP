@@ -68,12 +68,12 @@ type TypeDoc struct {
 
 // FieldDoc represents documentation for a struct field
 type FieldDoc struct {
-	Name        string      `json:"name"`
-	Type        string      `json:"type"`
-	Description string      `json:"description"`
+	Name        string            `json:"name"`
+	Type        string            `json:"type"`
+	Description string            `json:"description"`
 	Tags        map[string]string `json:"tags,omitempty"`
-	Required    bool        `json:"required"`
-	Default     interface{} `json:"default,omitempty"`
+	Required    bool              `json:"required"`
+	Default     interface{}       `json:"default,omitempty"`
 }
 
 // Parameter represents a method parameter
@@ -92,11 +92,11 @@ type Return struct {
 
 // ConfigurationSchema represents the configuration schema for a plugin
 type ConfigurationSchema struct {
-	Description string        `json:"description,omitempty"`
-	Fields      []ConfigField `json:"fields"`
-	Required    []string      `json:"required,omitempty"`
+	Description string                 `json:"description,omitempty"`
+	Fields      []ConfigField          `json:"fields"`
+	Required    []string               `json:"required,omitempty"`
 	Defaults    map[string]interface{} `json:"defaults,omitempty"`
-	Examples    []interface{} `json:"examples,omitempty"`
+	Examples    []interface{}          `json:"examples,omitempty"`
 }
 
 // ConfigField represents a configuration field
@@ -111,7 +111,7 @@ type ConfigField struct {
 	Min         interface{}            `json:"min,omitempty"`
 	Max         interface{}            `json:"max,omitempty"`
 	Properties  map[string]ConfigField `json:"properties,omitempty"` // For nested objects
-	Items       *ConfigField           `json:"items,omitempty"`       // For arrays
+	Items       *ConfigField           `json:"items,omitempty"`      // For arrays
 }
 
 // Dependency represents a plugin dependency

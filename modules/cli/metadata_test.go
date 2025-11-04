@@ -119,11 +119,11 @@ func TestGenerateCommand(t *testing.T) {
 
 func TestGenerateFlag(t *testing.T) {
 	tests := []struct {
-		name          string
-		field         *parser.FieldDefinition
-		annotation    *FlagAnnotation
-		wantErr       bool
-		validateFlag  func(*testing.T, *Flag)
+		name         string
+		field        *parser.FieldDefinition
+		annotation   *FlagAnnotation
+		wantErr      bool
+		validateFlag func(*testing.T, *Flag)
 	}{
 		{
 			name: "string flag",
@@ -213,9 +213,9 @@ func TestGenerateFlag(t *testing.T) {
 
 func TestBuildCommandHierarchy(t *testing.T) {
 	tests := []struct {
-		name        string
-		commands    map[string]*Command
-		wantErr     bool
+		name         string
+		commands     map[string]*Command
+		wantErr      bool
 		validateTree func(*testing.T, map[string]*Command)
 	}{
 		{

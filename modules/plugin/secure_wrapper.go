@@ -10,10 +10,10 @@ import (
 
 // SecurePluginWrapper wraps plugin execution with comprehensive security controls
 type SecurePluginWrapper struct {
-	pluginID      string
-	pluginPath    string
-	plugin        *Plugin //nolint:unused // Reserved for direct plugin reference
-	config        *SecureWrapperConfig
+	pluginID   string
+	pluginPath string
+	plugin     *Plugin //nolint:unused // Reserved for direct plugin reference
+	config     *SecureWrapperConfig
 
 	// Security components
 	sandbox       *SecuritySandbox
@@ -22,14 +22,14 @@ type SecurePluginWrapper struct {
 	networkFilter *NetworkFilter
 
 	// Monitoring
-	monitor       *SecurityMonitor
-	metrics       *SecurityMetrics
-	violations    []SecurityViolation
+	monitor    *SecurityMonitor
+	metrics    *SecurityMetrics
+	violations []SecurityViolation
 
 	// State
-	running       bool
-	startTime     time.Time
-	mu            sync.RWMutex
+	running   bool
+	startTime time.Time
+	mu        sync.RWMutex
 }
 
 // SecureWrapperConfig configures the secure plugin wrapper
@@ -47,18 +47,18 @@ type SecureWrapperConfig struct {
 	NetworkConfig *NetworkConfig
 
 	// Execution Settings
-	Timeout          time.Duration
-	KillOnViolation  bool
-	MaxViolations    int
-	ViolationWindow  time.Duration
+	Timeout         time.Duration
+	KillOnViolation bool
+	MaxViolations   int
+	ViolationWindow time.Duration
 
 	// Monitoring
 	EnableMonitoring bool
 	MonitorInterval  time.Duration
 
 	// Audit
-	EnableAudit      bool
-	AuditLogPath     string
+	EnableAudit  bool
+	AuditLogPath string
 }
 
 // NetworkConfig configures network isolation
@@ -90,21 +90,21 @@ type NetworkFilter struct {
 
 // SecurityMonitor monitors plugin security
 type SecurityMonitor struct {
-	wrapper      *SecurePluginWrapper
-	ctx          context.Context
-	cancel       context.CancelFunc
-	interval     time.Duration
-	violationCh  chan SecurityViolation
-	metricsCh    chan SecurityMetrics
+	wrapper     *SecurePluginWrapper
+	ctx         context.Context
+	cancel      context.CancelFunc
+	interval    time.Duration
+	violationCh chan SecurityViolation
+	metricsCh   chan SecurityMetrics
 }
 
 // SecurityMetrics tracks security-related metrics
 type SecurityMetrics struct {
 	// Resource usage
-	CPUUsage         float64
-	MemoryUsage      int64
-	DiskIOBytes      int64
-	NetworkBytes     int64
+	CPUUsage     float64
+	MemoryUsage  int64
+	DiskIOBytes  int64
+	NetworkBytes int64
 
 	// Violations
 	TotalViolations  int
@@ -117,10 +117,10 @@ type SecurityMetrics struct {
 	FilesystemDenied int
 
 	// Performance
-	ExecutionTime    time.Duration
-	OverheadPercent  float64
+	ExecutionTime   time.Duration
+	OverheadPercent float64
 
-	Timestamp        time.Time
+	Timestamp time.Time
 }
 
 // NewSecurePluginWrapper creates a new secure plugin wrapper
@@ -175,9 +175,9 @@ func NewSecurePluginWrapper(pluginID, pluginPath string, config *SecureWrapperCo
 // DefaultSecureWrapperConfig returns default secure wrapper configuration
 func DefaultSecureWrapperConfig() *SecureWrapperConfig {
 	return &SecureWrapperConfig{
-		Policy:           DefaultSecurityPolicy(),
-		IsolationConfig:  DefaultIsolationConfig(),
-		ResourceConfig:   DefaultResourceLimiterConfig(),
+		Policy:          DefaultSecurityPolicy(),
+		IsolationConfig: DefaultIsolationConfig(),
+		ResourceConfig:  DefaultResourceLimiterConfig(),
 		NetworkConfig: &NetworkConfig{
 			Enabled:          false,
 			Mode:             NetworkModeNone,

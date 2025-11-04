@@ -12,16 +12,16 @@ type EventType string
 
 const (
 	// Lifecycle events
-	EventBeforeLoad     EventType = "before_load"      // Before plugin process starts
-	EventAfterLoad      EventType = "after_load"       // After plugin process loaded
-	EventBeforeInit     EventType = "before_init"      // Before plugin.Init() called
-	EventAfterInit      EventType = "after_init"       // After plugin.Init() completed
-	EventBeforeExecute  EventType = "before_execute"   // Before plugin.Execute() called
-	EventAfterExecute   EventType = "after_execute"    // After plugin.Execute() completed
-	EventBeforeShutdown EventType = "before_shutdown"  // Before plugin.Shutdown() called
-	EventAfterShutdown  EventType = "after_shutdown"   // After plugin.Shutdown() completed
-	EventBeforeUnload   EventType = "before_unload"    // Before plugin process terminates
-	EventAfterUnload    EventType = "after_unload"     // After plugin process terminated
+	EventBeforeLoad     EventType = "before_load"     // Before plugin process starts
+	EventAfterLoad      EventType = "after_load"      // After plugin process loaded
+	EventBeforeInit     EventType = "before_init"     // Before plugin.Init() called
+	EventAfterInit      EventType = "after_init"      // After plugin.Init() completed
+	EventBeforeExecute  EventType = "before_execute"  // Before plugin.Execute() called
+	EventAfterExecute   EventType = "after_execute"   // After plugin.Execute() completed
+	EventBeforeShutdown EventType = "before_shutdown" // Before plugin.Shutdown() called
+	EventAfterShutdown  EventType = "after_shutdown"  // After plugin.Shutdown() completed
+	EventBeforeUnload   EventType = "before_unload"   // Before plugin process terminates
+	EventAfterUnload    EventType = "after_unload"    // After plugin process terminated
 
 	// State change events
 	EventStateChanged EventType = "state_changed" // Plugin state transition

@@ -5,10 +5,10 @@ import "time"
 // AdminMetadata represents complete admin panel metadata for a struct
 type AdminMetadata struct {
 	// Entity information
-	EntityName  string `json:"entity_name"`  // e.g., "User"
-	TableName   string `json:"table_name"`   // e.g., "users"
-	PluralName  string `json:"plural_name"`  // e.g., "Users"
-	Description string `json:"description"`  // From struct doc comment
+	EntityName  string `json:"entity_name"` // e.g., "User"
+	TableName   string `json:"table_name"`  // e.g., "users"
+	PluralName  string `json:"plural_name"` // e.g., "Users"
+	Description string `json:"description"` // From struct doc comment
 
 	// UI Configuration
 	Icon      string `json:"icon,omitempty"`       // Icon name for menu
@@ -55,12 +55,12 @@ type FieldMetadata struct {
 	ShowInEdit   bool `json:"show_in_edit"`   // Show in edit form?
 
 	// Validation
-	Validators []string `json:"validators,omitempty"`    // Validation tags
-	MinLength  *int     `json:"min_length,omitempty"`    // Min string length
-	MaxLength  *int     `json:"max_length,omitempty"`    // Max string length
-	Pattern    string   `json:"pattern,omitempty"`       // Regex pattern
-	MinValue   *float64 `json:"min_value,omitempty"`     // Min numeric value
-	MaxValue   *float64 `json:"max_value,omitempty"`     // Max numeric value
+	Validators []string `json:"validators,omitempty"` // Validation tags
+	MinLength  *int     `json:"min_length,omitempty"` // Min string length
+	MaxLength  *int     `json:"max_length,omitempty"` // Max string length
+	Pattern    string   `json:"pattern,omitempty"`    // Regex pattern
+	MinValue   *float64 `json:"min_value,omitempty"`  // Min numeric value
+	MaxValue   *float64 `json:"max_value,omitempty"`  // Max numeric value
 
 	// Options (for select, radio, etc.)
 	Options []FieldOption `json:"options,omitempty"`
@@ -113,19 +113,19 @@ type RelationshipMetadata struct {
 	Type         RelationType `json:"type"`
 	TargetEntity string       `json:"target_entity"`
 	ForeignKey   string       `json:"foreign_key,omitempty"`
-	DisplayField string       `json:"display_field"`    // Field to show in UI
-	SearchFields []string     `json:"search_fields"`    // Fields to search
-	SortField    string       `json:"sort_field"`       // Field to sort by
-	Cardinality  string       `json:"cardinality"`      // "one", "many"
+	DisplayField string       `json:"display_field"` // Field to show in UI
+	SearchFields []string     `json:"search_fields"` // Fields to search
+	SortField    string       `json:"sort_field"`    // Field to sort by
+	Cardinality  string       `json:"cardinality"`   // "one", "many"
 }
 
 // RelationType defines the type of relationship
 type RelationType string
 
 const (
-	RelationBelongsTo  RelationType = "belongs_to"  // Foreign key in this entity
-	RelationHasOne     RelationType = "has_one"     // Foreign key in related entity
-	RelationHasMany    RelationType = "has_many"    // One-to-many
+	RelationBelongsTo  RelationType = "belongs_to"   // Foreign key in this entity
+	RelationHasOne     RelationType = "has_one"      // Foreign key in related entity
+	RelationHasMany    RelationType = "has_many"     // One-to-many
 	RelationManyToMany RelationType = "many_to_many" // Many-to-many
 )
 

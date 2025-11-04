@@ -121,9 +121,9 @@ func (f *TypeFilter) String() string {
 
 // SourceFilter matches events from specific sources
 type SourceFilter struct {
-	sources   map[string]bool
-	useRegex  bool
-	sourceRe  *regexp.Regexp
+	sources  map[string]bool
+	useRegex bool
+	sourceRe *regexp.Regexp
 }
 
 // NewSourceFilter creates a filter for specific sources

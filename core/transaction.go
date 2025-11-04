@@ -8,33 +8,33 @@
 //
 // # Basic Usage
 //
-// 	// Begin a transaction
-// 	tx, err := ctx.BeginTransaction()
-// 	if err != nil {
-// 		return err
-// 	}
-// 	defer tx.Rollback() // Automatic rollback if not committed
+//	// Begin a transaction
+//	tx, err := ctx.BeginTransaction()
+//	if err != nil {
+//		return err
+//	}
+//	defer tx.Rollback() // Automatic rollback if not committed
 //
-// 	// Make changes in the transaction
-// 	if err := tx.Set("models", parsedModels); err != nil {
-// 		return err
-// 	}
-// 	if err := tx.Set("metadata", metadata); err != nil {
-// 		return err
-// 	}
+//	// Make changes in the transaction
+//	if err := tx.Set("models", parsedModels); err != nil {
+//		return err
+//	}
+//	if err := tx.Set("metadata", metadata); err != nil {
+//		return err
+//	}
 //
-// 	// Commit atomically
-// 	return tx.Commit()
+//	// Commit atomically
+//	return tx.Commit()
 //
 // # Nested Transactions
 //
 // Transactions support nesting via savepoints:
 //
-// 	parent, _ := ctx.BeginTransaction()
-// 	nested, _ := parent.BeginNested()
-// 	nested.Set("key", "value")
-// 	nested.Commit()  // Commits to parent
-// 	parent.Commit()  // Commits to context
+//	parent, _ := ctx.BeginTransaction()
+//	nested, _ := parent.BeginNested()
+//	nested.Set("key", "value")
+//	nested.Commit()  // Commits to parent
+//	parent.Commit()  // Commits to context
 //
 // # Isolation
 //
@@ -59,15 +59,15 @@ import (
 // either all applied together (on Commit) or all discarded (on Rollback).
 // This ensures data consistency when multiple related updates are needed.
 type Transaction struct {
-	mu          sync.RWMutex
-	context     *Context
-	changes     map[string]interface{}   // Local changes in this transaction
-	parent      *Transaction              // Parent transaction for nesting
-	startTime   time.Time
-	timeout     time.Duration
-	committed   bool
-	rolledBack  bool
-	logEntries  []string                  // Transaction log for debugging
+	mu         sync.RWMutex
+	context    *Context
+	changes    map[string]interface{} // Local changes in this transaction
+	parent     *Transaction           // Parent transaction for nesting
+	startTime  time.Time
+	timeout    time.Duration
+	committed  bool
+	rolledBack bool
+	logEntries []string // Transaction log for debugging
 }
 
 // TransactionConfig holds configuration for a transaction.
@@ -84,6 +84,7 @@ type TransactionConfig struct {
 // The returned transaction should be either committed or rolled back to prevent resource leaks.
 //
 // Example:
+//
 //	tx, err := ctx.BeginTransaction()
 //	if err != nil {
 //		return err
@@ -121,6 +122,7 @@ func (c *Context) BeginTransactionWithConfig(config TransactionConfig) (*Transac
 // rollback at different levels.
 //
 // Example:
+//
 //	parent, _ := ctx.BeginTransaction()
 //	nested, _ := parent.BeginNested()
 //	nested.Set("key", "value")
@@ -157,6 +159,7 @@ func (t *Transaction) BeginNested() (*Transaction, error) {
 // - The transaction has exceeded its timeout
 //
 // Example:
+//
 //	if err := tx.Set("models", data); err != nil {
 //		return err
 //	}
@@ -223,6 +226,7 @@ func (t *Transaction) Get(key string) (interface{}, bool) {
 // - The transaction has exceeded its timeout
 //
 // Example:
+//
 //	if err := tx.Commit(); err != nil {
 //		return err
 //	}
@@ -273,6 +277,7 @@ func (t *Transaction) Commit() error {
 // defer statements.
 //
 // Example:
+//
 //	tx, _ := ctx.BeginTransaction()
 //	defer tx.Rollback()
 //

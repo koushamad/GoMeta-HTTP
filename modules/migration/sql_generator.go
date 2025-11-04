@@ -34,9 +34,9 @@ func NewSQLGenerator(dialect SQLDialect) *SQLGenerator {
 
 // TableDefinition represents a database table definition
 type TableDefinition struct {
-	Name    string
-	Columns []ColumnDefinition
-	Indexes []IndexDefinition
+	Name        string
+	Columns     []ColumnDefinition
+	Indexes     []IndexDefinition
 	Constraints []string
 }
 

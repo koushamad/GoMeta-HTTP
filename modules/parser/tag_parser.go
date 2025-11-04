@@ -89,9 +89,9 @@ func ParseSingleTag(key, value string) (*TagInfo, error) {
 	}
 
 	info := &TagInfo{
-		Key:    key,
-		Value:  value,
-		Flags:  make(map[string]bool),
+		Key:   key,
+		Value: value,
+		Flags: make(map[string]bool),
 	}
 
 	// Split value by comma to get options
@@ -268,12 +268,12 @@ func isValidValidationRule(rule string) bool {
 		"omitempty": true,
 
 		// String
-		"email":     true,
-		"url":       true,
-		"uuid":      true,
-		"alpha":     true,
-		"alphanum":  true,
-		"numeric":   true,
+		"email":    true,
+		"url":      true,
+		"uuid":     true,
+		"alpha":    true,
+		"alphanum": true,
+		"numeric":  true,
 
 		// Comparison
 		"eq":  true,

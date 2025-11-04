@@ -10,14 +10,14 @@ import (
 
 var (
 	// Command-level annotation patterns
-	cliCommandRegex       = regexp.MustCompile(`@cli:command\s+name="([^"]+)"\s+description="([^"]+)"`)
-	cliSubcommandRegex    = regexp.MustCompile(`@cli:subcommand\s+parent="([^"]+)"\s+name="([^"]+)"\s+description="([^"]+)"`)
-	cliUsageRegex         = regexp.MustCompile(`@cli:usage\s+"([^"]+)"`)
-	cliExampleRegex       = regexp.MustCompile(`@cli:example\s+"([^"]+)"`)
-	cliAliasRegex         = regexp.MustCompile(`@cli:alias\s+"([^"]+)"`)
-	cliCategoryRegex      = regexp.MustCompile(`@cli:category\s+"([^"]+)"`)
-	cliHiddenRegex        = regexp.MustCompile(`@cli:hidden`)
-	cliActionRegex        = regexp.MustCompile(`@cli:subcommand-action\s+"([^:]+):([^"]+)"`)
+	cliCommandRegex    = regexp.MustCompile(`@cli:command\s+name="([^"]+)"\s+description="([^"]+)"`)
+	cliSubcommandRegex = regexp.MustCompile(`@cli:subcommand\s+parent="([^"]+)"\s+name="([^"]+)"\s+description="([^"]+)"`)
+	cliUsageRegex      = regexp.MustCompile(`@cli:usage\s+"([^"]+)"`)
+	cliExampleRegex    = regexp.MustCompile(`@cli:example\s+"([^"]+)"`)
+	cliAliasRegex      = regexp.MustCompile(`@cli:alias\s+"([^"]+)"`)
+	cliCategoryRegex   = regexp.MustCompile(`@cli:category\s+"([^"]+)"`)
+	cliHiddenRegex     = regexp.MustCompile(`@cli:hidden`)
+	cliActionRegex     = regexp.MustCompile(`@cli:subcommand-action\s+"([^:]+):([^"]+)"`)
 
 	// Flag-level annotation patterns
 	cliFlagRegex           = regexp.MustCompile(`@cli:flag\s+name="([^"]+)"(?:\s+short="([^"]+)")?\s+description="([^"]+)"`)

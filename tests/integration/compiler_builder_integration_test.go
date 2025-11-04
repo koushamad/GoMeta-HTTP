@@ -1,3 +1,4 @@
+//go:build integration
 // +build integration
 
 package integration
@@ -46,12 +47,12 @@ func main() {
 	distDir := filepath.Join(tmpDir, "dist")
 
 	compilerConfig := &compiler.CompilerConfig{
-		Targets:      platforms,
-		MainPackages: []string{"."},
-		OutputDir:    distDir,
-		Version:      "1.0.0-test",
-		Parallel:     2, // Compile 2 platforms in parallel
-		Timeout:      120,
+		Targets:          platforms,
+		MainPackages:     []string{"."},
+		OutputDir:        distDir,
+		Version:          "1.0.0-test",
+		Parallel:         2, // Compile 2 platforms in parallel
+		Timeout:          120,
 		GenerateChecksum: true,
 	}
 

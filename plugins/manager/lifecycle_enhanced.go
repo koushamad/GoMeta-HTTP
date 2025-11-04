@@ -11,11 +11,11 @@ import (
 // LifecycleConfig configures lifecycle management behavior
 type LifecycleConfig struct {
 	// Timeout configurations
-	InitTimeout     time.Duration
-	StartTimeout    time.Duration
-	StopTimeout     time.Duration
-	DestroyTimeout  time.Duration
-	HealthTimeout   time.Duration
+	InitTimeout    time.Duration
+	StartTimeout   time.Duration
+	StopTimeout    time.Duration
+	DestroyTimeout time.Duration
+	HealthTimeout  time.Duration
 
 	// Health check configurations
 	HealthInterval    time.Duration
@@ -26,10 +26,10 @@ type LifecycleConfig struct {
 	ForceKillTimeout        time.Duration
 
 	// Resource limits
-	MaxMemoryMB     int64
-	MaxCPUPercent   float64
-	MaxFileHandles  int
-	MaxConnections  int
+	MaxMemoryMB    int64
+	MaxCPUPercent  float64
+	MaxFileHandles int
+	MaxConnections int
 
 	// Event configurations
 	EnableEvents    bool
@@ -41,11 +41,11 @@ type LifecycleConfig struct {
 // DefaultLifecycleConfig returns default lifecycle configuration
 func DefaultLifecycleConfig() *LifecycleConfig {
 	return &LifecycleConfig{
-		InitTimeout:     30 * time.Second,
-		StartTimeout:    60 * time.Second,
-		StopTimeout:     30 * time.Second,
-		DestroyTimeout:  10 * time.Second,
-		HealthTimeout:   5 * time.Second,
+		InitTimeout:    30 * time.Second,
+		StartTimeout:   60 * time.Second,
+		StopTimeout:    30 * time.Second,
+		DestroyTimeout: 10 * time.Second,
+		HealthTimeout:  5 * time.Second,
 
 		HealthInterval:    30 * time.Second,
 		HealthMaxFailures: 3,
@@ -53,10 +53,10 @@ func DefaultLifecycleConfig() *LifecycleConfig {
 		GracefulShutdownTimeout: 30 * time.Second,
 		ForceKillTimeout:        5 * time.Second,
 
-		MaxMemoryMB:     1024, // 1GB
-		MaxCPUPercent:   80.0,
-		MaxFileHandles:  1000,
-		MaxConnections:  100,
+		MaxMemoryMB:    1024, // 1GB
+		MaxCPUPercent:  80.0,
+		MaxFileHandles: 1000,
+		MaxConnections: 100,
 
 		EnableEvents:    true,
 		EventBufferSize: 1000,
@@ -74,13 +74,13 @@ type ResourceTracker struct {
 
 // ResourceUsage represents current resource usage
 type ResourceUsage struct {
-	MemoryBytes   int64
-	CPUPercent    float64
-	FileHandles   int
-	Connections   int
-	AllocatedAt   time.Time
-	LastUpdated   time.Time
-	Resources     map[string]interface{} // Custom resources
+	MemoryBytes int64
+	CPUPercent  float64
+	FileHandles int
+	Connections int
+	AllocatedAt time.Time
+	LastUpdated time.Time
+	Resources   map[string]interface{} // Custom resources
 }
 
 // ResourceLimits defines resource limits
@@ -114,9 +114,9 @@ func (rt *ResourceTracker) AllocateResources(plugin string) error {
 	}
 
 	rt.resources[plugin] = &ResourceUsage{
-		AllocatedAt:  time.Now(),
-		LastUpdated:  time.Now(),
-		Resources:    make(map[string]interface{}),
+		AllocatedAt: time.Now(),
+		LastUpdated: time.Now(),
+		Resources:   make(map[string]interface{}),
 	}
 
 	return nil
@@ -181,13 +181,13 @@ func (rt *ResourceTracker) GetUsage(plugin string) (*ResourceUsage, error) {
 
 	// Return a copy to prevent external modification
 	copy := &ResourceUsage{
-		MemoryBytes:   usage.MemoryBytes,
-		CPUPercent:    usage.CPUPercent,
-		FileHandles:   usage.FileHandles,
-		Connections:   usage.Connections,
-		AllocatedAt:   usage.AllocatedAt,
-		LastUpdated:   usage.LastUpdated,
-		Resources:     make(map[string]interface{}),
+		MemoryBytes: usage.MemoryBytes,
+		CPUPercent:  usage.CPUPercent,
+		FileHandles: usage.FileHandles,
+		Connections: usage.Connections,
+		AllocatedAt: usage.AllocatedAt,
+		LastUpdated: usage.LastUpdated,
+		Resources:   make(map[string]interface{}),
 	}
 
 	for k, v := range usage.Resources {
@@ -231,10 +231,10 @@ func (rt *ResourceTracker) GetStats() map[string]interface{} {
 	stats := map[string]interface{}{
 		"tracked_plugins": len(rt.resources),
 		"limits": map[string]interface{}{
-			"max_memory_mb":     rt.limits.MaxMemoryBytes / (1024 * 1024),
-			"max_cpu_percent":   rt.limits.MaxCPUPercent,
-			"max_file_handles":  rt.limits.MaxFileHandles,
-			"max_connections":   rt.limits.MaxConnections,
+			"max_memory_mb":    rt.limits.MaxMemoryBytes / (1024 * 1024),
+			"max_cpu_percent":  rt.limits.MaxCPUPercent,
+			"max_file_handles": rt.limits.MaxFileHandles,
+			"max_connections":  rt.limits.MaxConnections,
 		},
 	}
 

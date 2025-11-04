@@ -380,8 +380,8 @@ func TestFormatFieldError(t *testing.T) {
 	validate := getValidator()
 
 	tests := []struct {
-		name       string
-		testStruct interface{}
+		name        string
+		testStruct  interface{}
 		expectedTag string
 	}{
 		{

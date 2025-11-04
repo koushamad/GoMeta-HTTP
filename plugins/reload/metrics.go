@@ -8,19 +8,19 @@ import (
 
 // ReloadMetrics collects metrics for reload operations
 type ReloadMetrics struct {
-	mu                  sync.RWMutex
-	reloadCounts        map[string]int64
-	reloadSuccesses     map[string]int64
-	reloadFailures      map[string]int64
-	reloadDurations     map[string][]time.Duration
-	rollbackCounts      map[string]int64
-	rollbackSuccesses   map[string]int64
-	rollbackFailures    map[string]int64
-	autoReloadFailures  map[string]int64
-	watchErrors         int64
-	lastReloadTime      map[string]time.Time
-	failureReasons      map[string]map[string]int64
-	maxDurationSamples  int
+	mu                 sync.RWMutex
+	reloadCounts       map[string]int64
+	reloadSuccesses    map[string]int64
+	reloadFailures     map[string]int64
+	reloadDurations    map[string][]time.Duration
+	rollbackCounts     map[string]int64
+	rollbackSuccesses  map[string]int64
+	rollbackFailures   map[string]int64
+	autoReloadFailures map[string]int64
+	watchErrors        int64
+	lastReloadTime     map[string]time.Time
+	failureReasons     map[string]map[string]int64
+	maxDurationSamples int
 }
 
 // NewReloadMetrics creates a new reload metrics collector
@@ -122,15 +122,15 @@ func (rm *ReloadMetrics) GetMetrics() map[string]interface{} {
 	defer rm.mu.RUnlock()
 
 	metrics := map[string]interface{}{
-		"total_reloads":        rm.getTotalReloads(),
-		"total_successes":      rm.getTotalSuccesses(),
-		"total_failures":       rm.getTotalFailures(),
-		"total_rollbacks":      rm.getTotalRollbacks(),
-		"watch_errors":         rm.watchErrors,
-		"success_rate":         rm.calculateSuccessRate(),
-		"average_duration_ms":  rm.calculateAverageDuration(),
-		"by_plugin":            rm.getPluginMetrics(),
-		"failure_reasons":      rm.failureReasons,
+		"total_reloads":       rm.getTotalReloads(),
+		"total_successes":     rm.getTotalSuccesses(),
+		"total_failures":      rm.getTotalFailures(),
+		"total_rollbacks":     rm.getTotalRollbacks(),
+		"watch_errors":        rm.watchErrors,
+		"success_rate":        rm.calculateSuccessRate(),
+		"average_duration_ms": rm.calculateAverageDuration(),
+		"by_plugin":           rm.getPluginMetrics(),
+		"failure_reasons":     rm.failureReasons,
 	}
 
 	return metrics
@@ -142,13 +142,13 @@ func (rm *ReloadMetrics) GetPluginMetrics(pluginName string) map[string]interfac
 	defer rm.mu.RUnlock()
 
 	metrics := map[string]interface{}{
-		"reload_count":      rm.reloadCounts[pluginName],
-		"success_count":     rm.reloadSuccesses[pluginName],
-		"failure_count":     rm.reloadFailures[pluginName],
-		"rollback_count":    rm.rollbackCounts[pluginName],
+		"reload_count":         rm.reloadCounts[pluginName],
+		"success_count":        rm.reloadSuccesses[pluginName],
+		"failure_count":        rm.reloadFailures[pluginName],
+		"rollback_count":       rm.rollbackCounts[pluginName],
 		"auto_reload_failures": rm.autoReloadFailures[pluginName],
-		"success_rate":      rm.calculatePluginSuccessRate(pluginName),
-		"average_duration_ms": rm.calculatePluginAverageDuration(pluginName),
+		"success_rate":         rm.calculatePluginSuccessRate(pluginName),
+		"average_duration_ms":  rm.calculatePluginAverageDuration(pluginName),
 	}
 
 	if lastReload, exists := rm.lastReloadTime[pluginName]; exists {

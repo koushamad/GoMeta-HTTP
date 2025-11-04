@@ -1,3 +1,4 @@
+//go:build integration
 // +build integration
 
 package integration
@@ -249,8 +250,8 @@ type Comment struct {
 
 	// Verify files were created in correct locations
 	verifications := []struct {
-		name    string
-		pattern string
+		name     string
+		pattern  string
 		minFiles int
 	}{
 		{"generated files", filepath.Join(dirs["generated"], "*.go"), 0},
@@ -327,9 +328,9 @@ type Simple struct {
 	}
 
 	// Execute modules
-	modules := []struct{
+	modules := []struct {
 		name string
-		mod core.Module
+		mod  core.Module
 	}{
 		{"parser", parser.NewParser()},
 		{"template", template.NewTemplateModule()},

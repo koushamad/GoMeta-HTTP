@@ -86,13 +86,13 @@ func NewEnhancedClient(cfg *EnhancedClientConfig) *EnhancedClient {
 	}
 
 	ec := &EnhancedClient{
-		plugin:        cfg.Plugin,
-		process:       cfg.Process,
-		autoRestart:   cfg.AutoRestart,
-		maxRestarts:   cfg.MaxRestarts,
-		maxErrors:     cfg.MaxErrors,
-		restartCount:  0,
-		errorCount:    0,
+		plugin:       cfg.Plugin,
+		process:      cfg.Process,
+		autoRestart:  cfg.AutoRestart,
+		maxRestarts:  cfg.MaxRestarts,
+		maxErrors:    cfg.MaxErrors,
+		restartCount: 0,
+		errorCount:   0,
 	}
 
 	// Set up health checking if interval is configured

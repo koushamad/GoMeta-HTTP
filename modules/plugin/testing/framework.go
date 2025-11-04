@@ -157,10 +157,10 @@ func (s *PluginTestSuite) AssertMetrics(output *plugin.PluginOutput, expectedFil
 // CreateMockPlugin creates a mock plugin for testing
 func CreateMockPlugin(name string) *MockPlugin {
 	return &MockPlugin{
-		name:         name,
-		version:      "1.0.0",
-		initCalled:   false,
-		execCalled:   false,
+		name:           name,
+		version:        "1.0.0",
+		initCalled:     false,
+		execCalled:     false,
 		shutdownCalled: false,
 	}
 }

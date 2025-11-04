@@ -15,12 +15,12 @@ import (
 
 // HookRegistry manages event hook registrations
 type HookRegistry struct {
-	mu           sync.RWMutex
-	hooks        map[string]*HookRegistration // Hook ID -> registration
-	patterns     map[string][]*HookRegistration // Pattern -> hooks
-	byPriority   []*HookRegistration // Sorted by priority
-	byPlugin     map[string][]*HookRegistration // Plugin -> hooks
-	stats        *RegistryStats
+	mu         sync.RWMutex
+	hooks      map[string]*HookRegistration   // Hook ID -> registration
+	patterns   map[string][]*HookRegistration // Pattern -> hooks
+	byPriority []*HookRegistration            // Sorted by priority
+	byPlugin   map[string][]*HookRegistration // Plugin -> hooks
+	stats      *RegistryStats
 }
 
 // RegistryStats tracks registry statistics
@@ -35,10 +35,10 @@ type RegistryStats struct {
 // NewHookRegistry creates a new hook registry
 func NewHookRegistry() *HookRegistry {
 	return &HookRegistry{
-		hooks:      make(map[string]*HookRegistration),
-		patterns:   make(map[string][]*HookRegistration),
-		byPlugin:   make(map[string][]*HookRegistration),
-		stats:      &RegistryStats{},
+		hooks:    make(map[string]*HookRegistration),
+		patterns: make(map[string][]*HookRegistration),
+		byPlugin: make(map[string][]*HookRegistration),
+		stats:    &RegistryStats{},
 	}
 }
 
@@ -320,7 +320,7 @@ func matchesPattern(pattern, eventName string) bool {
 		parts := strings.Split(pattern, "*")
 		if len(parts) == 2 {
 			return strings.HasPrefix(eventName, parts[0]) &&
-			       strings.HasSuffix(eventName, parts[1])
+				strings.HasSuffix(eventName, parts[1])
 		}
 	}
 

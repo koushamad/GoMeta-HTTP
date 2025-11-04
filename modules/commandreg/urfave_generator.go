@@ -2,7 +2,6 @@ package commandreg
 
 import (
 	"fmt"
-
 )
 
 // UrfaveGenerator generates urfave/cli code
