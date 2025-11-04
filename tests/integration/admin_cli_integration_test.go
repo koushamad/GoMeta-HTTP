@@ -5,7 +5,9 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/kousha/gometa/core"
 	"github.com/kousha/gometa/modules/admin"
@@ -381,17 +383,17 @@ type Entity struct {
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
-	// Subscribe to events from both modules
-	adminEventReceived := false
-	cliEventReceived := false
+	// Subscribe to events from both modules (use atomic for thread safety)
+	var adminEventReceived atomic.Bool
+	var cliEventReceived atomic.Bool
 
 	ctx.EventBus.Subscribe("admin.complete", func(event core.Event) {
-		adminEventReceived = true
+		adminEventReceived.Store(true)
 		t.Logf("Received admin.complete event from %s", event.Source)
 	})
 
 	ctx.EventBus.Subscribe("cli.complete", func(event core.Event) {
-		cliEventReceived = true
+		cliEventReceived.Store(true)
 		t.Logf("Received cli.complete event from %s", event.Source)
 	})
 
@@ -422,6 +424,9 @@ type Entity struct {
 		t.Fatalf("cli process failed: %v", err)
 	}
 
+	// Wait for events to be processed
+	time.Sleep(50 * time.Millisecond)
+
 	// Note: Events may or may not be published depending on module configuration
-	t.Logf("Admin event received: %v, CLI event received: %v", adminEventReceived, cliEventReceived)
+	t.Logf("Admin event received: %v, CLI event received: %v", adminEventReceived.Load(), cliEventReceived.Load())
 }
