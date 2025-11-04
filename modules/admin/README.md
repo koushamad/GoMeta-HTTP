@@ -1,3 +1,18 @@
+---
+title: "Admin Module"
+type: "Guide"
+description: "The Admin Module generates comprehensive admin panel metadata from parsed Go structs, enabling automatic creation of CRUD interfaces, field configurat"
+status: "published"
+created: "2025-10-01"
+updated: "2025-11-04"
+tags:
+  - "modules"
+audience:
+  - "developers"
+  - "contributors"
+complexity: "intermediate"
+---
+
 # Admin Module
 
 The Admin Module generates comprehensive admin panel metadata from parsed Go structs, enabling automatic creation of CRUD interfaces, field configurations, validation rules, and action definitions.

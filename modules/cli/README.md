@@ -1,3 +1,18 @@
+---
+title: "CLI Module"
+type: "Guide"
+description: "The CLI Module generates CLI command metadata from Go struct annotations. It extracts CLI command definitions, flags, and action mappings for downstre"
+status: "published"
+created: "2025-10-01"
+updated: "2025-11-04"
+tags:
+  - "modules"
+audience:
+  - "developers"
+  - "contributors"
+complexity: "intermediate"
+---
+
 # CLI Module
 
 The CLI Module generates CLI command metadata from Go struct annotations. It extracts CLI command definitions, flags, and action mappings for downstream code generation.

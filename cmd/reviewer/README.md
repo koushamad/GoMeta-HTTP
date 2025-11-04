@@ -1,3 +1,18 @@
+---
+title: "reviewer - Continuous Pull Request Review Agent"
+type: "Guide"
+description: "`reviewer` is a continuous code review agent that automatically monitors and reviews all pull requests in the GoMeta-HTTP repository. It operates in a"
+status: "published"
+created: "2025-10-01"
+updated: "2025-11-04"
+tags:
+  - "documentation"
+audience:
+  - "developers"
+  - "contributors"
+complexity: "intermediate"
+---
+
 # reviewer - Continuous Pull Request Review Agent
 
 `reviewer` is a continuous code review agent that automatically monitors and reviews all pull requests in the GoMeta-HTTP repository. It operates in an infinite loop, checking for new or updated PRs every 10 minutes and conducting comprehensive code reviews.
