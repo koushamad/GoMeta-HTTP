@@ -1,0 +1,17 @@
+# Invalid configuration for error testing
+project:
+  # Missing required 'name' field
+  package: "github.com/test/invalid"
+
+# Missing required 'paths' section
+
+# Invalid module name
+modules:
+  enabled:
+    - parser
+    - nonexistent_module
+    - invalid-module-name!
+
+logging:
+  level: "invalid_log_level"  # Should be: debug, info, warn, error
+  format: 123  # Should be string, not number
