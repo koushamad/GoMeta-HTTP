@@ -1,0 +1,28 @@
+project:
+  name: "test-plugin"
+  package: "github.com/test/plugin"
+  version: "1.0.0"
+
+paths:
+  models: "./models"
+  generated: "./generated"
+  plugins: "./plugins"
+
+modules:
+  enabled:
+    - parser
+    - plugin
+
+logging:
+  level: "info"
+  format: "text"
+
+plugins:
+  enabled: true
+  directory: "./plugins"
+  auto_reload: false
+  plugins:
+    - name: "test_validator"
+      enabled: true
+    - name: "test_transformer"
+      enabled: true

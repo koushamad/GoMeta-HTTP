@@ -1,54 +1,16 @@
 ---
-title: "GoMeta Policy Module"
-type: "module-readme"
-description: "Comprehensive Role-Based Access Control (RBAC) module for GoMeta providing policy management, evaluation engine with flexible conditions, and YAML/JSON RBAC rule file generation"
+title: "Policy Module"
+type: "Guide"
+description: "The Policy Module provides comprehensive Role-Based Access Control (RBAC) support for GoMeta, including policy management, evaluation, and RBAC rule f"
 status: "published"
-created: "2025-11-03"
+created: "2025-10-01"
 updated: "2025-11-04"
 tags:
-  - "policy"
-  - "rbac"
-  - "access-control"
-  - "authorization"
-  - "security"
-  - "module"
-  - "gometa"
+  - "modules"
 audience:
   - "developers"
-  - "module-authors"
-  - "security-engineers"
-structure:
-  has_toc: true
-  has_code_examples: true
-  has_tables: false
-  sections:
-    - "Features"
-    - "Quick Start"
-    - "Policy Evaluation"
-    - "RBAC Rule Export"
-    - "Condition Types"
-    - "Module Integration"
-    - "API Reference"
-    - "Testing"
-    - "Examples"
-    - "Related Tasks"
-coverage: "Complete RBAC implementation with policy registry, evaluation engine, condition system, and YAML/JSON export"
-language: "go"
+  - "contributors"
 complexity: "intermediate"
-dependencies:
-  - "parser"
-related_documents:
-  - "PO-053"
-  - "PO-054"
-  - "PO-055"
-module_info:
-  name: "policy"
-  priority: "P1"
-  depends_on:
-    - "parser"
-  test_coverage: "92.4%"
-version: "1.0"
-last_updated: "2025-11-04"
 ---
 
 # Policy Module

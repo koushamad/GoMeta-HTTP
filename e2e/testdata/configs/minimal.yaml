@@ -1,0 +1,16 @@
+project:
+  name: "test-minimal"
+  package: "github.com/test/minimal"
+  version: "1.0.0"
+
+paths:
+  models: "./models"
+  generated: "./generated"
+
+modules:
+  enabled:
+    - parser
+
+logging:
+  level: "info"
+  format: "text"

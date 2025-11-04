@@ -1,0 +1,39 @@
+project:
+  name: "test-full-featured"
+  package: "github.com/test/full"
+  version: "1.0.0"
+  description: "Full-featured test configuration"
+
+paths:
+  models: "./models"
+  generated: "./generated"
+  templates: "./templates"
+  plugins: "./plugins"
+
+modules:
+  enabled:
+    - parser
+    - generator
+    - builder
+    - cli
+    - api
+    - plugin
+
+logging:
+  level: "debug"
+  format: "json"
+  output: "stdout"
+
+api:
+  enabled: true
+  base_path: "/api/v1"
+  port: 8080
+
+cli:
+  enabled: true
+  binary_name: "testcli"
+
+plugins:
+  enabled: true
+  directory: "./plugins"
+  auto_reload: false

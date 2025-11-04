@@ -1,25 +1,16 @@
 ---
 title: "Write Test Fixtures"
-type: "test-fixtures"
-description: "Test fixtures directory for file writer tests including atomic writes, conflict handling, directory creation, batch writing, and concurrent operations"
+type: "Guide"
+description: "This directory contains test fixtures for the file writer tests."
 status: "published"
 created: "2025-10-01"
 updated: "2025-11-04"
 tags:
-  - "testing"
-  - "test-fixtures"
-  - "file-writing"
-  - "testdata"
+  - "modules"
 audience:
   - "developers"
-structure:
-  has_toc: false
-  has_code_examples: false
-coverage: "Test fixtures documentation for write operation testing"
-language: "go"
-complexity: "beginner"
-version: "1.0"
-last_updated: "2025-11-04"
+  - "contributors"
+complexity: "intermediate"
 ---
 
 # Write Test Fixtures
