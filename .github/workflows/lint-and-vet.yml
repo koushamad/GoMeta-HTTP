@@ -1,0 +1,71 @@
+name: Lint & Vet
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  GO_VERSION: "1.22"
+
+jobs:
+  lint-and-vet:
+    name: Lint & Vet
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      - name: Download dependencies
+        run: go mod download
+
+      - name: Run go vet
+        run: |
+          echo "## Lint & Vet Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          go vet ./...
+
+          echo "- ✅ go vet passed" >> $GITHUB_STEP_SUMMARY
+
+      - name: Run go fmt check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "## ❌ Code formatting issues found" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Files needing formatting:" >> $GITHUB_STEP_SUMMARY
+            gofmt -l . >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+          echo "- ✅ Code formatting check passed" >> $GITHUB_STEP_SUMMARY
+
+      - name: Install staticcheck
+        run: go install honnef.co/go/tools/cmd/staticcheck@latest
+
+      - name: Run staticcheck
+        run: |
+          staticcheck ./...
+
+          echo "- ✅ staticcheck passed" >> $GITHUB_STEP_SUMMARY
+        continue-on-error: true
+
+      - name: Check for common issues
+        run: |
+          # Check for TODO/FIXME comments
+          if grep -r "TODO\|FIXME" --include="*.go" . | grep -v ".github" > /dev/null; then
+            echo "## ℹ️ Found TODO/FIXME comments" >> $GITHUB_STEP_SUMMARY
+            echo "Review these before release" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          echo "- ✅ Lint checks complete" >> $GITHUB_STEP_SUMMARY
