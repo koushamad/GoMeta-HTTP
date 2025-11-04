@@ -40,11 +40,15 @@ jobs:
 
       - name: Run go fmt check
         run: |
-          if [ -n "$(gofmt -l .)" ]; then
+          # Exclude testdata and other directories with intentionally invalid syntax
+          FILES=$(find . -name "*.go" -not -path "*/testdata/*" -not -path "*/vendor/*" -not -path "*/plugin.disabled/*")
+          UNFORMATTED=$(gofmt -l $FILES)
+
+          if [ -n "$UNFORMATTED" ]; then
             echo "## ❌ Code formatting issues found" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "Files needing formatting:" >> $GITHUB_STEP_SUMMARY
-            gofmt -l . >> $GITHUB_STEP_SUMMARY
+            echo "$UNFORMATTED" >> $GITHUB_STEP_SUMMARY
             exit 1
           fi
 
