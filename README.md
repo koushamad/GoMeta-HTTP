@@ -116,17 +116,60 @@ For detailed validation documentation, see [VALIDATION.md](VALIDATION.md).
 
 ## API Documentation
 
-Complete API reference and examples:
+Complete API reference for GoMeta-HTTP framework covering all public packages, modules, and interfaces.
 
-- **[API.md](API.md)** - Comprehensive API reference for all packages
-- **[Examples](examples/api/)** - Working code examples with tests
-  - [Hello World](examples/api/basic/hello_world/) - Minimal module example
-  - More examples coming soon
+### API Reference Guides
 
-### API Tools
+- **[API Reference](../docs/API_REFERENCE.md)** - Master API index with quick start and navigation
+- **[Core API](../docs/CORE_API.md)** - Detailed core component reference
+  - Module interface and lifecycle
+  - Context and state management
+  - EventBus pub/sub system
+  - Registry and dependency resolution
+  - Runtime pipeline execution
+  - Configuration, logging, and error handling
+- **[Module API](../docs/MODULE_API.md)** - Complete module APIs
+  - Parser: Go source parsing and metadata extraction
+  - Generator: Template-based code generation
+  - Migration: Database migration with versioning and rollback (PO-051, PO-052)
+  - Policy: RBAC with YAML/JSON export and middleware generation (PO-053, PO-054, PO-055)
 
-- **[Godoc Coverage](tools/godoc_coverage.go)** - Check documentation coverage
-- **[Example Validator](scripts/validate-examples.sh)** - Validate API examples
+### Package Documentation
+
+All packages include comprehensive godoc-compliant documentation:
+
+- [core/doc.go](core/doc.go) - Core package overview
+- [errors/doc.go](errors/doc.go) - Error handling system
+- [modules/parser/doc.go](modules/parser/doc.go) - Parser module
+- [modules/generator/doc.go](modules/generator/doc.go) - Generator module
+- [modules/migration/doc.go](modules/migration/doc.go) - Migration module
+- [modules/policy/doc.go](modules/policy/doc.go) - Policy module
+
+### Browsing API Documentation
+
+**Local godoc server**:
+```bash
+# Start godoc server
+godoc -http=:6060
+
+# Browse to:
+# http://localhost:6060/pkg/github.com/kousha/gometa/
+```
+
+**Online**: Available on pkg.go.dev after v1.0.0 release
+
+### Example Functions
+
+The codebase includes executable Example functions demonstrating API usage:
+- Context operations (Set, Get, transactions)
+- EventBus pub/sub patterns
+- Module implementation
+- Runtime execution
+
+Run examples:
+```bash
+go test -v -run Example ./core/...
+```
 
 ---
 
@@ -139,8 +182,7 @@ Complete API reference and examples:
 - [PIPELINE_STAGES.md](docs/PIPELINE_STAGES.md) - Pipeline stage management
 - [CIRCULAR_DEPENDENCY_DETECTION.md](docs/CIRCULAR_DEPENDENCY_DETECTION.md) - Dependency resolution
 
-### API & Implementation
-- **[API.md](API.md)** - Complete API reference (NEW)
+### Implementation
 - [core/](core/) - Core runtime, registry, context, event bus
 - [errors/](errors/) - Error handling and recovery strategies
 - [modules/](modules/) - Pipeline modules (parser, generator, etc.)

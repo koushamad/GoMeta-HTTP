@@ -48,10 +48,6 @@
   47 # CI/CD configuration
   48 /.golangci.yml @koushamad
   49 
-  50 # Docker configuration
-  51 Dockerfile @koushamad
-  52 .dockerignore @koushamad
-  53 
   54 # Configuration files
   55 *.yml @koushamad
   56 *.yaml @koushamad
