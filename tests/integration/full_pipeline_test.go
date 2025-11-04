@@ -242,8 +242,8 @@ func TestMigrationModule(t *testing.T) {
 		{
 			StructDef: &parser.StructDefinition{Name: "User"},
 			Fields: []*parser.EnrichedField{
-				{Name: "ID", Type: "uint"},
-				{Name: "Email", Type: "string"},
+				{FieldDefinition: &parser.FieldDefinition{Name: "ID", Type: "uint"}},
+				{FieldDefinition: &parser.FieldDefinition{Name: "Email", Type: "string"}},
 			},
 		},
 	}
@@ -281,8 +281,8 @@ func TestPolicyModule(t *testing.T) {
 		{
 			StructDef: &parser.StructDefinition{Name: "User"},
 			Fields: []*parser.EnrichedField{
-				{Name: "ID", Type: "uint"},
-				{Name: "Role", Type: "string"},
+				{FieldDefinition: &parser.FieldDefinition{Name: "ID", Type: "uint"}},
+				{FieldDefinition: &parser.FieldDefinition{Name: "Role", Type: "string"}},
 			},
 		},
 	}
@@ -319,8 +319,8 @@ func TestAdminModule(t *testing.T) {
 		{
 			StructDef: &parser.StructDefinition{Name: "User"},
 			Fields: []*parser.EnrichedField{
-				{Name: "ID", Type: "uint"},
-				{Name: "Name", Type: "string"},
+				{FieldDefinition: &parser.FieldDefinition{Name: "ID", Type: "uint"}},
+				{FieldDefinition: &parser.FieldDefinition{Name: "Name", Type: "string"}},
 			},
 		},
 	}
@@ -357,8 +357,8 @@ func TestCLIModule(t *testing.T) {
 		{
 			StructDef: &parser.StructDefinition{Name: "User"},
 			Fields: []*parser.EnrichedField{
-				{Name: "ID", Type: "uint"},
-				{Name: "Name", Type: "string"},
+				{FieldDefinition: &parser.FieldDefinition{Name: "ID", Type: "uint"}},
+				{FieldDefinition: &parser.FieldDefinition{Name: "Name", Type: "string"}},
 			},
 		},
 	}
