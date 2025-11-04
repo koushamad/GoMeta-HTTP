@@ -1,552 +1,513 @@
-// Package generator provides template-based code generation capabilities for
-// the GoMeta-HTTP framework. It transforms parsed struct metadata into various
-// code artifacts (handlers, services, repositories, migrations, tests, etc.)
-// using Go templates and produces formatted, importable Go source files.
+// Package generator provides template-based code generation for GoMeta.
 //
 // # Overview
 //
-// The generator module is the second critical stage in the GoMeta pipeline.
-// It consumes struct metadata produced by the parser module, loads templates
-// from the template module, executes template rendering with struct data as
-// context, formats the generated code, and writes files to the configured
-// output directory.
+// The generator module is a Phase 1 component that transforms parsed model metadata
+// into production-ready Go code. It supports multiple generation targets including:
+//   - Database models with GORM/SQL tags
+//   - HTTP handlers (CRUD operations)
+//   - Service layer (business logic)
+//   - Database migrations (up/down)
+//   - Repository pattern implementations
+//   - Data Transfer Objects (DTOs)
+//   - Input validators
+//   - Test files
 //
-// The generator runs with critical priority (PriorityCritical) and depends
-// on both the parser and template modules. It supports multiple generation
-// targets, allowing selective code generation based on project needs.
+// # Module Interface
 //
-// # Core Components
+//	type Generator struct {
+//	    templates *template.Template
+//	    config    *GeneratorConfig
+//	}
 //
-// The generator package consists of several specialized components:
+//	func New() *Generator
+//	func (g *Generator) Name() string                      // Returns "generator"
+//	func (g *Generator) DependsOn() []string               // Returns []string{"parser"}
+//	func (g *Generator) Priority() core.ModulePriority     // Returns PriorityP1
+//	func (g *Generator) Init(ctx *core.Context) error
+//	func (g *Generator) Process(ctx *core.Context) error
+//	func (g *Generator) Shutdown(ctx *core.Context) error
 //
-//   - **GeneratorModule**: Main module orchestrating the generation process
-//   - **ResultCollector**: Aggregates generation results and statistics
-//   - **FileWriter**: Handles file I/O with overwrite protection
-//   - **Formatter**: Code formatting and import management
-//   - **GeneratorConfig**: Configuration for generation behavior
-//   - **GenerationTarget**: Enum of supported generation targets
+// # Generation Pipeline
 //
-// # Generation Workflow
+// ## 1. Metadata Retrieval
 //
-// The generator executes the following workflow during Process():
+// Get parsed models from context:
 //
-//  1. **Retrieve Parser Data**: Get enriched structs from Context
-//  2. **Load Templates**: Retrieve template registry from template module
-//  3. **Target Selection**: Determine which targets to generate based on config
-//  4. **Template Execution**: For each target and struct:
-//       - Select appropriate template
-//       - Prepare template context data
-//       - Execute template rendering
-//       - Collect rendered output
-//  5. **Code Formatting**: Run gofmt and goimports on generated code
-//  6. **File Writing**: Write formatted code to output directory
-//  7. **Result Collection**: Aggregate statistics and metadata
-//  8. **Event Publishing**: Notify other modules of generation completion
-//  9. **Context Storage**: Store generation results in Context
+//	models, ok := ctx.Get("parser.models")
+//	if !ok {
+//	    return fmt.Errorf("parser output not found")
+//	}
+//
+// ## 2. Template Loading
+//
+// Load generation templates:
+//
+//	tmpl, err := template.ParseGlob(ctx.Config.Paths.Templates + "/*.tmpl")
+//	if err != nil {
+//	    return fmt.Errorf("template loading failed: %w", err)
+//	}
+//
+// ## 3. Code Generation
+//
+// Generate code for each model and target:
+//
+//	for _, model := range models {
+//	    for _, target := range g.getTargets(model) {
+//	        output, err := g.generate(model, target)
+//	        if err != nil {
+//	            return err
+//	        }
+//	        g.writeFile(output, target)
+//	    }
+//	}
+//
+// ## 4. Code Formatting
+//
+// Format generated Go code:
+//
+//	formatted, err := format.Source([]byte(generated))
+//	if err != nil {
+//	    return fmt.Errorf("code formatting failed: %w", err)
+//	}
+//
+// ## 5. File Writing
+//
+// Write to output directory:
+//
+//	outPath := filepath.Join(ctx.Config.Paths.Generated, filename)
+//	err := os.WriteFile(outPath, formatted, 0644)
 //
 // # Generation Targets
 //
-// The generator supports multiple generation targets, each producing specific
-// code artifacts:
+// ## 1. Model Generation
 //
-//   - **model**: Model struct definitions with field tags
-//   - **handler**: HTTP handler functions for CRUD operations
-//   - **service**: Business logic service layer
-//   - **migration**: Database migration SQL files
-//   - **repository**: Data access layer with CRUD methods
-//   - **validator**: Validation functions and structs
-//   - **dto**: Data Transfer Objects for API requests/responses
-//   - **test**: Test suites for generated code
+// Generates database model structs:
 //
-// Targets can be configured to generate all or a subset of artifacts.
+// Input:
 //
-// # Template Integration
+//	// @model table=users
+//	type User struct {
+//	    ID   int    `json:"id"`
+//	    Name string `json:"name"`
+//	}
 //
-// The generator relies on the template module for template loading and
-// management. Templates are organized by target type:
+// Output (generated/models/user.go):
 //
-//   - templates/model.go.tmpl
-//   - templates/handler.go.tmpl
-//   - templates/service.go.tmpl
-//   - templates/migration.sql.tmpl
-//   - templates/repository.go.tmpl
-//   - templates/validator.go.tmpl
-//   - templates/dto.go.tmpl
-//   - templates/test.go.tmpl
+//	package models
 //
-// Custom templates can be specified via GeneratorConfig.TemplateOverrides.
+//	import (
+//	    "time"
+//	    "gorm.io/gorm"
+//	)
 //
-// # Data Structures
+//	type User struct {
+//	    ID        uint           `gorm:"primarykey" json:"id"`
+//	    Name      string         `gorm:"column:name" json:"name"`
+//	    CreatedAt time.Time      `json:"created_at"`
+//	    UpdatedAt time.Time      `json:"updated_at"`
+//	    DeletedAt gorm.DeletedAt `gorm:"index" json:"deleted_at,omitempty"`
+//	}
 //
-// ## GeneratorModule
+//	func (User) TableName() string {
+//	    return "users"
+//	}
 //
-// The main module type that implements the core.Module interface:
+// ## 2. Handler Generation
 //
-//   - Name(): Returns "generator"
-//   - DependsOn(): Returns ["parser", "template"]
-//   - Priority(): Returns core.PriorityCritical
-//   - Init(): Validates configuration
-//   - Process(): Executes generation workflow
-//   - Shutdown(): Cleanup (currently no-op)
+// Generates HTTP CRUD handlers:
 //
-// ## GeneratorConfig
+// Output (generated/handlers/user_handler.go):
 //
-// Configuration controlling generation behavior:
+//	package handlers
 //
-//   - OutputDir: Base directory for generated files (default: "./generated")
-//   - Targets: Which types of code to generate (default: all)
-//   - TemplateOverrides: Custom template names per target
-//   - EnableFormatting: Run gofmt on output (default: true)
-//   - EnableImports: Run goimports on output (default: true)
-//   - DryRun: Generate but don't write files (default: false)
-//   - Overwrite: Overwrite existing files (default: false)
+//	import (
+//	    "github.com/gin-gonic/gin"
+//	    "myapp/models"
+//	    "myapp/services"
+//	)
 //
-// ## GenerationTarget
+//	type UserHandler struct {
+//	    service *services.UserService
+//	}
 //
-// Strongly-typed enum of generation targets:
+//	func NewUserHandler(svc *services.UserService) *UserHandler {
+//	    return &UserHandler{service: svc}
+//	}
 //
-//   - TargetModel, TargetHandler, TargetService
-//   - TargetMigration, TargetRepository, TargetValidator
-//   - TargetDTO, TargetTest
+//	// Create creates a new user
+//	func (h *UserHandler) Create(c *gin.Context) {
+//	    var user models.User
+//	    if err := c.ShouldBindJSON(&user); err != nil {
+//	        c.JSON(400, gin.H{"error": err.Error()})
+//	        return
+//	    }
 //
-// ## ResultCollector
+//	    if err := h.service.Create(&user); err != nil {
+//	        c.JSON(500, gin.H{"error": err.Error()})
+//	        return
+//	    }
 //
-// Aggregates generation results and provides statistics:
+//	    c.JSON(201, user)
+//	}
 //
-//   - File count per target
-//   - Total lines of code generated
-//   - Files skipped (already exist, no overwrite)
-//   - Errors encountered
-//   - Generation duration
+//	// GetByID retrieves a user by ID
+//	func (h *UserHandler) GetByID(c *gin.Context) { ... }
 //
-// # Context Data Contracts
+//	// Update updates a user
+//	func (h *UserHandler) Update(c *gin.Context) { ... }
 //
-// ## Input Data (from parser module)
+//	// Delete deletes a user
+//	func (h *UserHandler) Delete(c *gin.Context) { ... }
 //
-// The generator expects the following data in Context:
+//	// List lists all users with pagination
+//	func (h *UserHandler) List(c *gin.Context) { ... }
 //
-//   - **parser.enriched_structs**: Parsed structs with metadata ([]*parser.EnrichedStruct)
-//   - **parser.struct_metadata**: Metadata with relationships ([]*parser.StructMetadata)
-//   - **parser.relationships**: Relationship map (map[string][]parser.Relationship)
+// ## 3. Service Generation
 //
-// ## Output Data (stored by generator)
+// Generates business logic layer:
 //
-// After successful generation, the module stores:
+// Output (generated/services/user_service.go):
 //
-//   - **generator.config**: Generator configuration (*GeneratorConfig)
-//   - **generator.results**: Generation results (*GenerationResults)
-//   - **generator.file_count**: Total files generated (int)
-//   - **generator.targets_completed**: Completed targets ([]GenerationTarget)
+//	package services
 //
-// # Events
+//	import (
+//	    "myapp/models"
+//	    "myapp/repositories"
+//	)
 //
-// The generator publishes the following events via EventBus:
+//	type UserService struct {
+//	    repo *repositories.UserRepository
+//	}
 //
-//   - **before.generate**: Before starting generation (includes config)
-//   - **target.start**: Before generating each target (includes target name)
-//   - **target.complete**: After completing each target (includes file count)
-//   - **after.generate**: After all generation completes (includes results)
+//	func NewUserService(repo *repositories.UserRepository) *UserService {
+//	    return &UserService{repo: repo}
+//	}
 //
-// Other modules can subscribe to these events for monitoring, logging, or
-// post-processing.
+//	func (s *UserService) Create(user *models.User) error {
+//	    // Validation
+//	    if user.Name == "" {
+//	        return fmt.Errorf("name is required")
+//	    }
+//
+//	    // Business logic
+//	    return s.repo.Create(user)
+//	}
+//
+//	func (s *UserService) GetByID(id uint) (*models.User, error) { ... }
+//	func (s *UserService) Update(user *models.User) error { ... }
+//	func (s *UserService) Delete(id uint) error { ... }
+//	func (s *UserService) List(page, pageSize int) ([]*models.User, error) { ... }
+//
+// ## 4. Migration Generation
+//
+// Generates database migrations:
+//
+// Output (generated/migrations/20250101_create_users.up.sql):
+//
+//	CREATE TABLE users (
+//	    id SERIAL PRIMARY KEY,
+//	    name VARCHAR(255) NOT NULL,
+//	    email VARCHAR(255) UNIQUE NOT NULL,
+//	    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+//	    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+//	    deleted_at TIMESTAMP
+//	);
+//
+//	CREATE INDEX idx_users_deleted_at ON users(deleted_at);
+//
+// Output (generated/migrations/20250101_create_users.down.sql):
+//
+//	DROP TABLE IF EXISTS users;
+//
+// ## 5. Repository Generation
+//
+// Generates data access layer:
+//
+// Output (generated/repositories/user_repository.go):
+//
+//	package repositories
+//
+//	import (
+//	    "gorm.io/gorm"
+//	    "myapp/models"
+//	)
+//
+//	type UserRepository struct {
+//	    db *gorm.DB
+//	}
+//
+//	func NewUserRepository(db *gorm.DB) *UserRepository {
+//	    return &UserRepository{db: db}
+//	}
+//
+//	func (r *UserRepository) Create(user *models.User) error {
+//	    return r.db.Create(user).Error
+//	}
+//
+//	func (r *UserRepository) FindByID(id uint) (*models.User, error) {
+//	    var user models.User
+//	    err := r.db.First(&user, id).Error
+//	    return &user, err
+//	}
+//
+//	// Additional CRUD methods...
+//
+// ## 6. Validator Generation
+//
+// Generates input validation:
+//
+// Output (generated/validators/user_validator.go):
+//
+//	package validators
+//
+//	import "github.com/go-playground/validator/v10"
+//
+//	type UserValidator struct {
+//	    validate *validator.Validate
+//	}
+//
+//	func NewUserValidator() *UserValidator {
+//	    return &UserValidator{validate: validator.New()}
+//	}
+//
+//	func (v *UserValidator) ValidateCreate(input *CreateUserInput) error {
+//	    return v.validate.Struct(input)
+//	}
+//
+// ## 7. DTO Generation
+//
+// Generates Data Transfer Objects:
+//
+// Output (generated/dtos/user_dto.go):
+//
+//	package dtos
+//
+//	type CreateUserInput struct {
+//	    Name  string `json:"name" validate:"required,min=1,max=100"`
+//	    Email string `json:"email" validate:"required,email"`
+//	}
+//
+//	type UpdateUserInput struct {
+//	    Name  *string `json:"name,omitempty" validate:"omitempty,min=1,max=100"`
+//	    Email *string `json:"email,omitempty" validate:"omitempty,email"`
+//	}
+//
+//	type UserResponse struct {
+//	    ID    uint   `json:"id"`
+//	    Name  string `json:"name"`
+//	    Email string `json:"email"`
+//	}
+//
+// ## 8. Test Generation
+//
+// Generates unit tests:
+//
+// Output (generated/handlers/user_handler_test.go):
+//
+//	package handlers
+//
+//	import (
+//	    "testing"
+//	    "github.com/stretchr/testify/assert"
+//	)
+//
+//	func TestUserHandler_Create(t *testing.T) {
+//	    // Setup
+//	    handler := NewUserHandler(mockService)
+//
+//	    // Test cases
+//	    tests := []struct {
+//	        name    string
+//	        input   interface{}
+//	        want    int
+//	    }{
+//	        {"valid input", validUser, 201},
+//	        {"invalid input", invalidUser, 400},
+//	    }
+//
+//	    for _, tt := range tests {
+//	        t.Run(tt.name, func(t *testing.T) {
+//	            // Test implementation
+//	        })
+//	    }
+//	}
+//
+// # Template System
+//
+// ## Template Structure
+//
+//	templates/
+//	├── model.tmpl           # Database model
+//	├── handler.tmpl         # HTTP handlers
+//	├── service.tmpl         # Business logic
+//	├── repository.tmpl      # Data access
+//	├── migration_up.tmpl    # Migration up
+//	├── migration_down.tmpl  # Migration down
+//	├── validator.tmpl       # Validation
+//	├── dto.tmpl             # DTOs
+//	└── test.tmpl            # Tests
+//
+// ## Template Functions
+//
+// Custom functions available in templates:
+//
+//	{{ .Model.Name | toLower }}           // user
+//	{{ .Model.Name | toSnake }}           // user_model
+//	{{ .Model.Name | toCamel }}           // UserModel
+//	{{ .Model.Name | toPlural }}          // users
+//	{{ .Field.Type | toGoType }}          // string, int, *User
+//	{{ .Field | isPrimitive }}            // true/false
+//	{{ .Field | isPointer }}              // true/false
+//	{{ .Model.Fields | filterRequired }}  // Only required fields
+//
+// ## Template Example
+//
+// model.tmpl:
+//
+//	package models
+//
+//	import (
+//	    "time"
+//	    {{- if .Model.HasTimestamps }}
+//	    "gorm.io/gorm"
+//	    {{- end }}
+//	)
+//
+//	// {{ .Model.Name }} represents {{ .Model.Table }} table
+//	type {{ .Model.Name }} struct {
+//	    {{- range .Model.Fields }}
+//	    {{ .Name }} {{ .Type }} `{{ .Tags }}`
+//	    {{- end }}
+//	    {{- if .Model.HasTimestamps }}
+//	    CreatedAt time.Time
+//	    UpdatedAt time.Time
+//	    DeletedAt gorm.DeletedAt `gorm:"index"`
+//	    {{- end }}
+//	}
+//
+//	func ({{ .Model.Name }}) TableName() string {
+//	    return "{{ .Model.Table }}"
+//	}
 //
 // # Code Formatting
 //
 // ## gofmt Integration
 //
-// When EnableFormatting is true (default), the generator runs gofmt on all
-// generated Go files to ensure:
+//	import "go/format"
 //
-//   - Consistent indentation
-//   - Proper spacing
-//   - Standard Go formatting
+//	func formatCode(source string) (string, error) {
+//	    formatted, err := format.Source([]byte(source))
+//	    if err != nil {
+//	        return "", fmt.Errorf("formatting failed: %w", err)
+//	    }
+//	    return string(formatted), nil
+//	}
 //
 // ## goimports Integration
 //
-// When EnableImports is true (default), the generator runs goimports to:
+//	import "golang.org/x/tools/imports"
 //
-//   - Add missing import statements
-//   - Remove unused imports
-//   - Organize imports into groups (stdlib, external, internal)
-//   - Fix import paths
+//	func formatWithImports(source string) (string, error) {
+//	    formatted, err := imports.Process("", []byte(source), nil)
+//	    if err != nil {
+//	        return "", fmt.Errorf("import formatting failed: %w", err)
+//	    }
+//	    return string(formatted), nil
+//	}
 //
-// Formatting errors are logged but don't fail generation. Files with
-// formatting errors are written with original content.
+// # Context Integration
 //
-// # File Writing
+// ## Input
 //
-// ## Output Directory Structure
+//	models, ok := ctx.Get("parser.models")
+//	if !ok {
+//	    return fmt.Errorf("parser output required")
+//	}
 //
-// Generated files are organized by target type:
+//	config := ctx.Config
+//	templatesPath := config.Paths.Templates
+//	outputPath := config.Paths.Generated
 //
-//	generated/
-//	├── models/         # TargetModel output
-//	├── handlers/       # TargetHandler output
-//	├── services/       # TargetService output
-//	├── migrations/     # TargetMigration output
-//	├── repositories/   # TargetRepository output
-//	├── validators/     # TargetValidator output
-//	├── dto/            # TargetDTO output
-//	└── tests/          # TargetTest output
+// ## Output
 //
-// ## Overwrite Protection
+//	ctx.Set("generator.files", generatedFiles)    // []string
+//	ctx.Set("generator.count", len(generatedFiles))  // int
+//	ctx.Set("generator.targets", targets)         // []string
 //
-// By default (Overwrite: false), the generator skips files that already exist.
-// This prevents accidental overwrites of hand-written code. Enable Overwrite
-// to regenerate files unconditionally.
+// ## Events
 //
-// ## Dry Run Mode
+//	ctx.EventBus.Publish("generator.started", GeneratorEvent{
+//	    Timestamp:   time.Now(),
+//	    ModelsCount: len(models),
+//	})
 //
-// When DryRun is true, the generator executes templates and formatting but
-// doesn't write files. Useful for:
+//	ctx.EventBus.Publish("generator.file_created", FileEvent{
+//	    Path:   filename,
+//	    Target: targetName,
+//	    Size:   len(content),
+//	})
 //
-//   - Validating templates
-//   - Testing configuration
-//   - Preview generation output
-//   - CI/CD verification
-//
-// # Error Handling
-//
-// The generator returns errors in the following scenarios:
-//
-//   - **Missing parser data**: enriched_structs not found in Context
-//   - **Invalid configuration**: OutputDir empty, invalid targets
-//   - **Template execution failed**: Syntax errors, missing template functions
-//   - **Formatting failed**: gofmt/goimports errors (logged, not fatal)
-//   - **File write failed**: Permission errors, disk full
-//
-// All errors include context about which target/struct failed for debugging.
-//
-// # Module Integration
-//
-// ## Dependencies
-//
-// The generator depends on these modules:
-//
-//   - **parser**: Provides struct metadata for template execution
-//   - **template**: Provides template registry and rendering engine
-//
-// Both dependencies must complete successfully before generator runs.
-//
-// ## Dependents
-//
-// These modules may depend on generator output:
-//
-//   - **migration**: Uses generated migration files
-//   - **compiler**: Compiles generated code
-//   - **builder**: Packages generated artifacts
-//   - **test**: Tests generated code
-//
-// ## Priority
-//
-// The generator runs with PriorityCritical (highest priority) to ensure
-// generated code is available for compilation and testing modules.
+//	ctx.EventBus.Publish("generator.complete", GeneratorEvent{
+//	    Timestamp:    time.Now(),
+//	    FilesCreated: len(files),
+//	    Targets:      targets,
+//	})
 //
 // # Configuration
 //
-// Generator behavior is configured via GeneratorConfig:
-//
-//	config := &generator.GeneratorConfig{
-//	    OutputDir:        "./generated",
-//	    Targets:          []generator.GenerationTarget{
-//	        generator.TargetModel,
-//	        generator.TargetHandler,
-//	        generator.TargetService,
-//	    },
-//	    EnableFormatting: true,
-//	    EnableImports:    true,
-//	    DryRun:           false,
-//	    Overwrite:        false,
+//	type GeneratorConfig struct {
+//	    Targets       []string          // What to generate
+//	    OutputPath    string            // Output directory
+//	    TemplatesPath string            // Templates directory
+//	    Format        bool              // Run gofmt
+//	    FixImports    bool              // Run goimports
+//	    Overwrite     bool              // Overwrite existing files
+//	    FileMode      os.FileMode       // File permissions
 //	}
 //
-//	gen := generator.NewWithConfig(config)
+// # Error Handling
 //
-// Default configuration generates all targets with formatting enabled.
-//
-// # Performance Considerations
-//
-// ## Template Caching
-//
-// Templates are loaded once by the template module and reused for all
-// structs. No per-struct template parsing overhead.
-//
-// ## Parallel Generation
-//
-// Current implementation generates targets sequentially. For large projects
-// (100+ structs), consider parallel target generation with goroutines and
-// sync.WaitGroup. Each target is independent and can be generated concurrently.
-//
-// ## Formatting Overhead
-//
-// gofmt and goimports add ~50ms per file. For large generations (1000+ files),
-// formatting can take several seconds. Consider disabling for draft generations
-// and enabling for final output.
-//
-// ## Memory Usage
-//
-// The generator holds all generated code in memory before writing. For very
-// large projects (10,000+ files), memory usage can reach several GB. Consider
-// streaming writes for extremely large generations.
+//	if err := generator.Process(ctx); err != nil {
+//	    var genErr *GenerationError
+//	    if errors.As(err, &genErr) {
+//	        fmt.Printf("Generation failed for %s: %s\n",
+//	            genErr.Target, genErr.Message)
+//	    }
+//	}
 //
 // # Testing
 //
-// ## Unit Tests
+//	func TestGenerateModel(t *testing.T) {
+//	    model := &ModelMetadata{
+//	        Name:  "User",
+//	        Table: "users",
+//	        Fields: []FieldMetadata{
+//	            {Name: "ID", Type: "int"},
+//	            {Name: "Name", Type: "string"},
+//	        },
+//	    }
 //
-// Each component has comprehensive unit tests:
+//	    output, err := generator.GenerateModel(model)
+//	    if err != nil {
+//	        t.Fatal(err)
+//	    }
 //
-//   - generator_test.go: Main module tests
-//   - formatter_test.go: Code formatting tests
-//   - writer_test.go: File writing tests
-//   - result_test.go: Result collection tests
-//   - types_test.go: Configuration validation tests
-//
-// ## Integration Tests
-//
-// Integration tests verify end-to-end generation with real templates and
-// struct data in the testdata/ directory.
-//
-// ## Test Coverage
-//
-// Current coverage: 85%+ for core generation logic.
-// Run coverage: go test -coverprofile=coverage.out ./modules/generator/
-//
-// # Usage Examples
-//
-// ## Basic Usage
-//
-// Create and run the generator module:
-//
-//	cfg := core.DefaultConfig()
-//	logger := core.NewLogger(cfg.Logging)
-//	ctx := core.NewContext(cfg, logger)
-//
-//	// Run parser first
-//	parser := parser.NewParser()
-//	parser.Init(ctx)
-//	parser.Process(ctx)
-//
-//	// Run template loader
-//	tmpl := template.New()
-//	tmpl.Init(ctx)
-//	tmpl.Process(ctx)
-//
-//	// Run generator
-//	gen := generator.New()
-//	gen.Init(ctx)
-//	gen.Process(ctx)
-//
-//	// Check results
-//	results, _ := ctx.Get("generator.results")
-//	fmt.Printf("Generated %d files\n", results.(*generator.GenerationResults).FileCount)
-//
-// ## Custom Configuration
-//
-// Generate only specific targets:
-//
-//	config := &generator.GeneratorConfig{
-//	    OutputDir: "./api/generated",
-//	    Targets: []generator.GenerationTarget{
-//	        generator.TargetHandler,
-//	        generator.TargetService,
-//	    },
-//	    EnableFormatting: true,
-//	    EnableImports:    true,
-//	    Overwrite:        false,
+//	    if !strings.Contains(output, "type User struct") {
+//	        t.Error("expected struct definition")
+//	    }
 //	}
-//
-//	gen := generator.NewWithConfig(config)
-//	gen.Init(ctx)
-//	gen.Process(ctx)
-//
-// ## Dry Run Mode
-//
-// Preview generation without writing files:
-//
-//	config := generator.DefaultGeneratorConfig()
-//	config.DryRun = true
-//
-//	gen := generator.NewWithConfig(config)
-//	gen.Init(ctx)
-//	gen.Process(ctx)
-//
-//	// Results show what would be generated
-//	results, _ := ctx.Get("generator.results")
-//	for _, file := range results.(*generator.GenerationResults).Files {
-//	    fmt.Printf("Would generate: %s (%d lines)\n", file.Path, file.Lines)
-//	}
-//
-// ## Event Subscription
-//
-// Monitor generation progress:
-//
-//	ctx.EventBus.Subscribe("target.complete", func(data interface{}) {
-//	    eventData := data.(map[string]interface{})
-//	    target := eventData["target"].(generator.GenerationTarget)
-//	    count := eventData["file_count"].(int)
-//	    fmt.Printf("Completed %s: %d files\n", target, count)
-//	})
-//
-//	gen := generator.New()
-//	gen.Init(ctx)
-//	gen.Process(ctx)
-//
-// ## Custom Templates
-//
-// Use custom templates for specific targets:
-//
-//	config := generator.DefaultGeneratorConfig()
-//	config.TemplateOverrides = map[generator.GenerationTarget]string{
-//	    generator.TargetHandler: "custom-handler.tmpl",
-//	    generator.TargetService: "custom-service.tmpl",
-//	}
-//
-//	gen := generator.NewWithConfig(config)
-//	gen.Init(ctx)
-//	gen.Process(ctx)
-//
-// # Best Practices
-//
-// ## Template Design
-//
-// Design templates for maintainability:
-//
-//   - Keep templates simple and focused
-//   - Extract complex logic to template functions
-//   - Use descriptive variable names
-//   - Add comments for non-obvious logic
-//   - Test templates with representative data
-//
-// ## Output Organization
-//
-// Organize generated code for clarity:
-//
-//   - One file per struct per target
-//   - Group related files in subdirectories
-//   - Use consistent file naming (user_handler.go, post_service.go)
-//   - Separate generated code from hand-written code
-//
-// ## Regeneration Strategy
-//
-// Decide on regeneration approach:
-//
-//   - **Full regeneration**: Delete output directory, regenerate all
-//   - **Incremental**: Use Overwrite:false, manual cleanup for removed models
-//   - **Mixed**: Generate some targets fresh, preserve others
-//
-// ## Version Control
-//
-// Handle generated code in version control:
-//
-//   - **Commit generated code**: Ensures reproducibility, easier code review
-//   - **Ignore generated code**: Cleaner diffs, regenerate on build
-//   - **Hybrid**: Commit critical files, ignore others
-//
-// The GoMeta project recommends committing generated code for transparency.
-//
-// # Common Patterns
-//
-// ## Handler Generation
-//
-// Generate CRUD handlers for a model:
-//
-//	// Input: User struct from parser
-//	// Template: templates/handler.go.tmpl
-//	// Output: generated/handlers/user_handler.go
-//	//
-//	// Generated functions:
-//	//   - CreateUser(ctx echo.Context) error
-//	//   - GetUser(ctx echo.Context) error
-//	//   - ListUsers(ctx echo.Context) error
-//	//   - UpdateUser(ctx echo.Context) error
-//	//   - DeleteUser(ctx echo.Context) error
-//
-// ## Service Layer Generation
-//
-// Generate business logic services:
-//
-//	// Input: User struct with validation rules
-//	// Template: templates/service.go.tmpl
-//	// Output: generated/services/user_service.go
-//	//
-//	// Generated functions:
-//	//   - func (s *UserService) Create(user *User) error
-//	//   - func (s *UserService) GetByID(id int) (*User, error)
-//	//   - func (s *UserService) List(filters) ([]*User, error)
-//	//   - func (s *UserService) Update(user *User) error
-//	//   - func (s *UserService) Delete(id int) error
-//
-// ## Migration Generation
-//
-// Generate database migrations:
-//
-//	// Input: User struct with @table annotation
-//	// Template: templates/migration.sql.tmpl
-//	// Output: generated/migrations/001_create_users.sql
-//	//
-//	// Generated SQL:
-//	//   CREATE TABLE users (
-//	//       id SERIAL PRIMARY KEY,
-//	//       name VARCHAR(255) NOT NULL,
-//	//       email VARCHAR(255) UNIQUE NOT NULL,
-//	//       created_at TIMESTAMP DEFAULT NOW()
-//	//   );
-//
-// # Troubleshooting
-//
-// ## Template Execution Errors
-//
-// **Problem**: Template execution fails with "undefined variable" or "can't
-// evaluate field"
-//
-// **Solution**: Verify template context includes expected data. Check:
-//   - Template variable names match struct fields
-//   - Required data exists in parser output
-//   - Template functions are registered
-//
-// ## Formatting Errors
-//
-// **Problem**: gofmt or goimports fails on generated code
-//
-// **Solution**: Check generated code for syntax errors:
-//   - Missing package statement
-//   - Incomplete statements
-//   - Invalid Go syntax from template
-//
-// ## File Not Written
-//
-// **Problem**: Generated files not appearing in output directory
-//
-// **Solution**: Verify:
-//   - OutputDir is writable
-//   - File doesn't already exist (if Overwrite:false)
-//   - DryRun is false
-//   - No errors in logs
-//
-// ## Import Errors
-//
-// **Problem**: Generated code has missing or incorrect imports
-//
-// **Solution**:
-//   - Ensure EnableImports is true
-//   - Check template includes proper type references
-//   - Run goimports manually on output for debugging
 //
 // # See Also
 //
-// Related documentation:
+//   - text/template - Go template package
+//   - go/format - Code formatting
+//   - modules/parser - Provides input metadata
+//   - modules/builder - Compiles generated code
 //
-//   - [Parser Module](../parser/doc.go) - Provides input data for generator
-//   - [Template Module](../template/doc.go) - Template loading and management
-//   - [Core Package](../../core/doc.go) - Module interface and lifecycle
-//   - [ARCHITECTURE.md](/Users/kousha/Sites/Local/GoMeta1/ARCHITECTURE.md) - System architecture
-//   - [CLAUDE.md](/Users/kousha/Sites/Local/GoMeta1/CLAUDE.md) - Development patterns
-//   - [MODULES.md](/Users/kousha/Sites/Local/GoMeta1/docs/TECHNICAL/MODULES.md) - Module system reference
+// # Related Documentation
 //
-// For more information about Go templates:
-//   - https://golang.org/pkg/text/template/
-//   - https://golang.org/pkg/html/template/
-//
-// For more information about Go formatting tools:
-//   - https://golang.org/cmd/gofmt/
-//   - https://godoc.org/golang.org/x/tools/cmd/goimports
+//   - docs/MODULE_API.md - Generator API specification
+//   - ARCHITECTURE.md - Generator in pipeline
+//   - CLAUDE.md - Generation patterns
 package generator

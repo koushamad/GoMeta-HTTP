@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 	"testing"
@@ -143,11 +144,11 @@ func ExampleContext_Set() {
 	// Retrieve data
 	structs, ok := ctx.Get("parser.structs")
 	if ok {
-		println("Found structs:", len(structs.([]string)))
+		fmt.Println("Found structs:", len(structs.([]string)))
 	}
 
 	count, _ := ctx.Get("parser.count")
-	println("Count:", count.(int))
+	fmt.Println("Count:", count.(int))
 
 	// Output:
 	// Found structs: 2
@@ -161,20 +162,24 @@ func ExampleContext_transaction() {
 	ctx := NewContext(cfg, logger)
 
 	// Begin transaction
-	tx, _ := ctx.BeginTransaction()
+	tx, err := ctx.BeginTransaction()
+	if err != nil {
+		println("Error:", err.Error())
+		return
+	}
 
 	// Make multiple updates
-	_ = tx.Set("key1", "value1")
-	_ = tx.Set("key2", "value2")
-	_ = tx.Set("key3", "value3")
+	tx.Set("key1", "value1")
+	tx.Set("key2", "value2")
+	tx.Set("key3", "value3")
 
 	// All updates applied atomically
-	_ = tx.Commit()
+	tx.Commit()
 
 	// Verify
 	val1, _ := ctx.Get("key1")
 	val2, _ := ctx.Get("key2")
-	println(val1.(string), val2.(string))
+	fmt.Println(val1.(string), val2.(string))
 
 	// Output:
 	// value1 value2
@@ -196,7 +201,7 @@ func ExampleNewContext() {
 	ctx.Set("app.name", cfg.Project.Name)
 
 	name, _ := ctx.Get("app.name")
-	println("App:", name.(string))
+	fmt.Println("App:", name.(string))
 
 	// Output:
 	// App: MyProject

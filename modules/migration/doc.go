@@ -1,45 +1,29 @@
-// Package migration provides a comprehensive database migration system for
-// GoMeta-HTTP with version tracking, up/down migration support, rollback
-// capabilities, and thread-safe operations. It enables version-controlled
-// schema changes with full bidirectional migration support and state tracking.
+// Package migration provides database migration management with versioning and rollback support.
 //
 // # Overview
 //
-// The migration module manages database schema evolution through versioned
-// migration files with both forward (up) and backward (down) operations.
-// It provides a migration registry for organizing migrations, a version
-// manager for tracking migration state, a rollback manager for safe
-// schema reversions, and automated SQL generation for common operations.
+// The migration module is a Phase 4 component that manages database schema evolution:
+//   - Creates and applies database migrations
+//   - Tracks migration version history (PO-051)
+//   - Supports safe rollback operations (PO-052)
+//   - Validates migration integrity
+//   - Handles migration dependencies
+//   - Provides migration status reporting
 //
-// This module depends on the parser module and runs with normal priority
-// (PriorityNormal). It supports multiple databases, provides concurrency-safe
-// operations, and includes comprehensive validation and error handling.
+// # Module Interface
 //
-// # Core Components
+//	type Migration struct {
+//	    versionManager *VersionManager  // PO-051: Version tracking
+//	    rollbackManager *RollbackManager // PO-052: Rollback support
+//	}
 //
-// The migration package consists of several specialized components:
-//
-//   - **MigrationModule**: Core module implementing the Module interface
-//   - **MigrationRegistry**: Thread-safe migration storage and retrieval
-//   - **VersionManager**: Migration version tracking and state management (PO-051)
-//   - **RollbackManager**: Safe rollback operations with validation (PO-052)
-//   - **SQLGenerator**: Automated SQL generation from struct definitions
-//   - **Migration**: Individual migration with up/down functions
-//   - **MigrationPlan**: Execution strategy for ordered migration runs
-//
-// # Migration Workflow
-//
-// The migration module executes the following workflow during Process():
-//
-//  1. **Registry Retrieval**: Get all registered migrations from registry
-//  2. **Version Sorting**: Order migrations by version (lexicographical)
-//  3. **Validation**: Validate migration structure and completeness
-//  4. **Plan Creation**: Create execution plan with direction (up/down)
-//  5. **State Checking**: Verify current migration state from version manager
-//  6. **Execution**: Execute migrations in order with error handling
-//  7. **State Recording**: Record migration status after execution
-//  8. **Event Publishing**: Notify other modules of migration completion
-//  9. **Context Storage**: Store migration results and state
+//	func New() *Migration
+//	func (m *Migration) Name() string                      // Returns "migration"
+//	func (m *Migration) DependsOn() []string               // Returns []string{"generator"}
+//	func (m *Migration) Priority() core.ModulePriority     // Returns PriorityNormal
+//	func (m *Migration) Init(ctx *core.Context) error
+//	func (m *Migration) Process(ctx *core.Context) error
+//	func (m *Migration) Shutdown(ctx *core.Context) error
 //
 // # Version Management (PO-051)
 //
@@ -47,35 +31,125 @@
 //
 // The VersionManager provides comprehensive version tracking:
 //
-//   - **MigrationRecord**: Stores version, name, timestamp, status, errors
-//   - **Status Types**: Pending, Applied, Failed, RolledBack
-//   - **State Queries**: Check if version is applied, get current version
-//   - **History**: Track all applied versions chronologically
-//   - **Thread-Safety**: All operations protected with read/write locks
+//	type VersionManager struct {
+//	    db       *sql.DB
+//	    recorder *MigrationRecorder
+//	}
 //
-// ## Version Manager Operations
+// Version operations:
 //
-// Available operations for version tracking:
+//	// Get current database version
+//	version, err := vm.CurrentVersion()
 //
-//   - **MarkAsApplied**: Record successful migration execution
-//   - **MarkAsFailed**: Record migration failure with error message
-//   - **MarkAsRolledBack**: Record successful rollback
-//   - **IsApplied**: Check if specific version was applied
-//   - **GetCurrentVersion**: Get most recent applied version
-//   - **GetAppliedVersions**: Get all applied versions in order
-//   - **GetRecord**: Retrieve migration record with full details
-//   - **GetHistory**: Get complete migration history
+//	// Check if version is applied
+//	applied, err := vm.IsApplied(version)
 //
-// ## State Persistence
+//	// Get all applied versions
+//	versions, err := vm.AppliedVersions()
 //
-// Migration state is tracked in-memory during execution and can be
-// persisted to various backends:
+//	// Get migration history
+//	history, err := vm.GetHistory()
 //
-//   - **Database**: Store in migrations table (default)
-//   - **File System**: Write to migration history file
-//   - **External Service**: POST to migration tracking API
+// ## Migration Record (PO-051)
 //
-// The VersionManager provides hooks for custom persistence strategies.
+// Each migration is tracked with full metadata:
+//
+//	type MigrationRecord struct {
+//	    Version     string       // Migration version (e.g., "20250101_000001")
+//	    Name        string       // Migration name (e.g., "create_users_table")
+//	    AppliedAt   time.Time    // When migration was applied
+//	    Status      MigrationStatus // Applied, Pending, Failed, RolledBack
+//	    Checksum    string       // Migration file checksum
+//	    ExecutionTime time.Duration // How long migration took
+//	    Error       string       // Error message if failed
+//	}
+//
+// ## Migration Status (PO-051)
+//
+//	type MigrationStatus int
+//
+//	const (
+//	    StatusPending    MigrationStatus = iota // Not yet applied
+//	    StatusApplied                           // Successfully applied
+//	    StatusFailed                            // Failed to apply
+//	    StatusRolledBack                        // Successfully rolled back
+//	)
+//
+// ## Version Queries (PO-051)
+//
+//	// Check current version
+//	func (vm *VersionManager) CurrentVersion() (string, error) {
+//	    var version string
+//	    err := vm.db.QueryRow(
+//	        "SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1",
+//	    ).Scan(&version)
+//	    return version, err
+//	}
+//
+//	// Get all applied migrations
+//	func (vm *VersionManager) AppliedVersions() ([]string, error) {
+//	    rows, err := vm.db.Query(
+//	        "SELECT version FROM schema_migrations ORDER BY version ASC",
+//	    )
+//	    if err != nil {
+//	        return nil, err
+//	    }
+//	    defer rows.Close()
+//
+//	    var versions []string
+//	    for rows.Next() {
+//	        var version string
+//	        if err := rows.Scan(&version); err != nil {
+//	            return nil, err
+//	        }
+//	        versions = append(versions, version)
+//	    }
+//	    return versions, nil
+//	}
+//
+//	// Check if specific version is applied
+//	func (vm *VersionManager) IsApplied(version string) (bool, error) {
+//	    var count int
+//	    err := vm.db.QueryRow(
+//	        "SELECT COUNT(*) FROM schema_migrations WHERE version = $1",
+//	        version,
+//	    ).Scan(&count)
+//	    return count > 0, err
+//	}
+//
+// ## Migration History (PO-051)
+//
+//	// Get detailed migration history
+//	func (vm *VersionManager) GetHistory() ([]*MigrationRecord, error) {
+//	    rows, err := vm.db.Query(`
+//	        SELECT version, name, applied_at, status, checksum, execution_time, error
+//	        FROM migration_history
+//	        ORDER BY applied_at DESC
+//	    `)
+//	    if err != nil {
+//	        return nil, err
+//	    }
+//	    defer rows.Close()
+//
+//	    var history []*MigrationRecord
+//	    for rows.Next() {
+//	        record := &MigrationRecord{}
+//	        err := rows.Scan(
+//	            &record.Version,
+//	            &record.Name,
+//	            &record.AppliedAt,
+//	            &record.Status,
+//	            &record.Checksum,
+//	            &record.ExecutionTime,
+//	            &record.Error,
+//	        )
+//	        if err != nil {
+//	            return nil, err
+//	        }
+//	        history = append(history, record)
+//	    }
+//	    return history, nil
+//	}
 //
 // # Rollback Support (PO-052)
 //
@@ -83,554 +157,367 @@
 //
 // The RollbackManager provides safe rollback operations:
 //
-//   - **RollbackToVersion**: Rollback to specific target version
-//   - **RollbackLast**: Rollback most recent migration only
-//   - **RollbackAll**: Rollback all applied migrations (danger!)
-//   - **CanRollback**: Check if rollback is safe before executing
-//   - **GetRollbackPlan**: Preview migrations to be rolled back
-//
-// ## Safety Checks
-//
-// Rollback operations include comprehensive safety validation:
-//
-//   - **Version Existence**: Target version must exist in registry
-//   - **State Verification**: Target must be less than current version
-//   - **Migration Presence**: All down migrations must be available
-//   - **Dependency Checks**: Verify no dependent migrations exist
-//   - **Pre-Rollback Hooks**: Allow custom validation before rollback
-//
-// ## Rollback Workflow
-//
-// Rollback execution follows a safe, ordered process:
-//
-//  1. **Validation**: Verify rollback is safe and possible
-//  2. **Plan Creation**: Determine migrations to rollback (reverse order)
-//  3. **Confirmation**: Log rollback plan (optional user confirmation)
-//  4. **Execution**: Execute down migrations in reverse order
-//  5. **State Update**: Mark migrations as rolled back
-//  6. **Event Publishing**: Notify of rollback completion
-//  7. **Error Recovery**: Handle partial rollback failures
-//
-// ## Rollback Strategies
-//
-// Different rollback approaches for different scenarios:
-//
-//   - **Single**: Rollback one migration (RollbackLast)
-//   - **Targeted**: Rollback to specific version (RollbackToVersion)
-//   - **Complete**: Rollback everything (RollbackAll - use with caution)
-//   - **Partial**: Rollback subset based on custom criteria
-//
-// # Data Structures
-//
-// ## Migration
-//
-// The Migration type represents a single database migration:
-//
-//   - **Version**: Unique version identifier (e.g., "001", "20231030_1430")
-//   - **Name**: Human-readable migration name (e.g., "create_users_table")
-//   - **Description**: Detailed description of migration purpose
-//   - **Up**: Forward migration function (apply changes)
-//   - **Down**: Backward migration function (revert changes)
-//   - **Timestamp**: Creation timestamp for ordering
-//
-// ## MigrationRegistry
-//
-// Thread-safe registry for migration storage:
-//
-//   - **Register**: Add migration to registry with validation
-//   - **Get**: Retrieve migration by version
-//   - **GetAll**: Get all migrations sorted by version
-//   - **GetRange**: Get migrations within version range
-//   - **Has**: Check if version exists
-//   - **Count**: Get total migration count
-//   - **GetVersions**: Get all version identifiers
-//   - **Clear**: Remove all migrations (testing only)
-//
-// ## MigrationPlan
-//
-// Execution plan for migrations:
-//
-//   - **Migrations**: Ordered list of migrations to execute
-//   - **Direction**: Up (apply) or Down (rollback)
-//   - **CreatedAt**: Plan creation timestamp
-//   - **Execute**: Run migrations in order with error handling
-//   - **Validate**: Verify plan completeness and correctness
-//
-// ## MigrationRecord
-//
-// Historical record of migration execution:
-//
-//   - **Version**: Migration version identifier
-//   - **Name**: Migration name
-//   - **AppliedAt**: Execution timestamp
-//   - **Status**: Pending, Applied, Failed, RolledBack
-//   - **ErrorMsg**: Error message if failed
-//
-// ## SQLGenerator
-//
-// Automated SQL generation from Go structs:
-//
-//   - **CREATE TABLE**: Generate table creation SQL
-//   - **ALTER TABLE**: Generate schema modification SQL
-//   - **DROP TABLE**: Generate table deletion SQL
-//   - **CREATE INDEX**: Generate index creation SQL
-//   - **Foreign Keys**: Generate relationship constraints
-//
-// # Context Data Contracts
-//
-// ## Input Data (from parser module)
-//
-// The migration module expects the following data in Context:
-//
-//   - **parser.struct_metadata**: Struct definitions with table annotations
-//   - **parser.relationships**: Inter-table relationships for foreign keys
-//
-// ## Output Data (stored by migration module)
-//
-// After successful processing, the module stores:
-//
-//   - **migration.all**: All registered migrations ([]*Migration)
-//   - **migration.count**: Total migration count (int)
-//   - **migration.plan**: Current execution plan (*MigrationPlan)
-//   - **migration.version_manager**: Version manager instance (*VersionManager)
-//   - **migration.rollback_manager**: Rollback manager instance (*RollbackManager)
-//   - **migration.applied**: Applied migration versions ([]string)
-//   - **migration.current_version**: Current database version (string)
-//
-// # Events
-//
-// The migration module publishes the following events via EventBus:
-//
-//   - **before.migrate**: Before starting migration execution
-//   - **migration.up.start**: Before executing specific up migration
-//   - **migration.up.complete**: After successful up migration
-//   - **migration.down.start**: Before executing specific down migration
-//   - **migration.down.complete**: After successful down migration
-//   - **migration.failed**: When migration execution fails
-//   - **rollback.start**: Before starting rollback operation
-//   - **rollback.complete**: After successful rollback
-//   - **after.migrate**: After all migrations complete
-//
-// Other modules can subscribe to these events for logging, metrics, or
-// post-migration operations.
-//
-// # Error Handling
-//
-// The migration module returns errors in the following scenarios:
-//
-//   - **Missing parser data**: Required struct metadata not found
-//   - **Invalid migration**: Missing version, name, or up/down function
-//   - **Duplicate version**: Version already registered
-//   - **Migration execution failed**: SQL error, constraint violation
-//   - **Rollback failed**: Down migration error
-//   - **Invalid version**: Target version doesn't exist
-//   - **State inconsistency**: Applied version not in registry
-//   - **Concurrent modification**: Race condition detected
-//
-// All errors include full context (version, name, error message) for debugging.
-//
-// # Module Integration
-//
-// ## Dependencies
-//
-// The migration module depends on:
-//
-//   - **parser**: Provides struct metadata for SQL generation
-//
-// The parser must complete successfully before migration runs.
-//
-// ## Dependents
-//
-// These modules may depend on migration output:
-//
-//   - **builder**: Includes migration files in build artifacts
-//   - **deployment**: Executes migrations during deployment
-//   - **testing**: Uses migrations for test database setup
-//
-// ## Priority
-//
-// The migration module runs with PriorityNormal, executing after parser
-// and before modules that need schema definitions.
-//
-// # Configuration
-//
-// Migration behavior is configured via core.Config:
-//
-//   - **Config.Migration.Directory**: Migration file directory
-//   - **Config.Migration.AutoExecute**: Auto-execute on startup (default: false)
-//   - **Config.Migration.VersionFormat**: Version identifier format
-//   - **Config.Migration.HistoryTable**: Table for version tracking
-//
-// # SQL Generation
-//
-// ## Automatic SQL Generation
-//
-// The SQLGenerator produces SQL from struct definitions:
-//
-//	type User struct {
-//	    ID        int       `db:"id,pk,auto"`
-//	    Email     string    `db:"email,unique"`
-//	    Name      string    `db:"name"`
-//	    CreatedAt time.Time `db:"created_at"`
-//	}
-//
-//	// Generated SQL:
-//	// CREATE TABLE users (
-//	//     id SERIAL PRIMARY KEY,
-//	//     email VARCHAR(255) UNIQUE NOT NULL,
-//	//     name VARCHAR(255) NOT NULL,
-//	//     created_at TIMESTAMP DEFAULT NOW()
-//	// );
-//
-// ## Supported Features
-//
-//   - **Primary Keys**: Auto-increment, composite keys
-//   - **Foreign Keys**: With ON DELETE/ON UPDATE actions
-//   - **Indexes**: Unique, partial, multi-column
-//   - **Constraints**: NOT NULL, CHECK, DEFAULT
-//   - **Types**: All standard SQL types with Go type mapping
-//
-// # Performance Considerations
-//
-// ## Transaction Wrapping
-//
-// All migrations should be wrapped in transactions when possible:
-//
-//   - **Atomicity**: All changes succeed or all fail
-//   - **Isolation**: No partial states visible to other connections
-//   - **Rollback**: Easy revert on error
-//
-// The migration system provides transaction helpers for common patterns.
-//
-// ## Batch Operations
-//
-// For large data migrations, use batching:
-//
-//   - Process records in chunks (1000-10000 at a time)
-//   - Commit after each batch for progress tracking
-//   - Log progress for long-running migrations
-//   - Use cursors for very large datasets
-//
-// ## Performance Testing
-//
-// Test migrations against production-sized datasets:
-//
-//   - Create test database with representative data volume
-//   - Measure migration execution time
-//   - Monitor memory usage during migration
-//   - Test rollback performance
-//
-// # Testing
-//
-// ## Unit Tests
-//
-// Each component has comprehensive unit tests:
-//
-//   - migration_test.go: Core module tests
-//   - registry_test.go: Registry operations tests
-//   - version_manager_test.go: Version tracking tests (PO-051)
-//   - rollback_test.go: Rollback operations tests (PO-052)
-//   - sql_generator_test.go: SQL generation tests
-//
-// ## Integration Tests
-//
-// Integration tests verify end-to-end migration workflows with real
-// database connections (PostgreSQL, MySQL, SQLite).
-//
-// ## Test Coverage
-//
-// Current coverage: 93%+ for core migration logic.
-// Run coverage: go test -coverprofile=coverage.out ./modules/migration/
-//
-// # Usage Examples
-//
-// ## Basic Migration Definition
-//
-// Define a migration with up and down functions:
-//
-//	migration := &migration.Migration{
-//	    Version: "001",
-//	    Name:    "create_users_table",
-//	    Description: "Create users table with basic fields",
-//	    Up: func(ctx *core.Context) error {
-//	        ctx.Logger.Info("Creating users table")
-//	        // Execute: CREATE TABLE users (...)
-//	        return nil
-//	    },
-//	    Down: func(ctx *core.Context) error {
-//	        ctx.Logger.Info("Dropping users table")
-//	        // Execute: DROP TABLE users
-//	        return nil
-//	    },
-//	    Timestamp: time.Now(),
-//	}
-//
-// ## Using the Migration Module
-//
-// Register and execute migrations:
-//
-//	module := migration.NewMigrationModule()
-//	if err := module.Register(migration); err != nil {
-//	    log.Fatal(err)
-//	}
-//
-//	cfg := core.DefaultConfig()
-//	logger := core.NewLogger(cfg.Logging)
-//	ctx := core.NewContext(cfg, logger)
-//
-//	module.Init(ctx)
-//	module.Process(ctx)
-//
-// ## Version Management (PO-051)
-//
-// Track migration state:
-//
-//	vm := migration.NewVersionManager()
-//
-//	// Mark migration as applied
-//	vm.MarkAsApplied("001", "create_users_table")
-//
-//	// Check if applied
-//	if vm.IsApplied("001") {
-//	    log.Println("Migration 001 already applied")
-//	}
-//
-//	// Get current version
-//	current := vm.GetCurrentVersion()
-//	fmt.Printf("Current database version: %s\n", current)
-//
-//	// Get migration history
-//	history := vm.GetHistory()
-//	for _, record := range history {
-//	    fmt.Printf("%s: %s (%s) - %s\n",
-//	        record.Version,
-//	        record.Name,
-//	        record.Status,
-//	        record.AppliedAt)
+//	type RollbackManager struct {
+//	    db             *sql.DB
+//	    versionManager *VersionManager
+//	    validator      *RollbackValidator
 //	}
 //
 // ## Rollback Operations (PO-052)
 //
-// Safely rollback migrations:
+//	// Rollback to specific version
+//	func (rm *RollbackManager) RollbackToVersion(target string) error
 //
-//	registry := migration.NewMigrationRegistry()
-//	vm := migration.NewVersionManager()
-//	rm := migration.NewRollbackManager(registry, vm)
+//	// Rollback last N migrations
+//	func (rm *RollbackManager) RollbackLast(count int) error
 //
-//	// Check if rollback is safe
-//	can, reason := rm.CanRollback("003")
-//	if !can {
-//	    log.Printf("Cannot rollback: %s", reason)
-//	    return
-//	}
+//	// Rollback all migrations (danger!)
+//	func (rm *RollbackManager) RollbackAll() error
 //
-//	// Preview rollback plan
-//	plan, err := rm.GetRollbackPlan("003")
-//	if err != nil {
-//	    log.Fatal(err)
-//	}
-//	fmt.Printf("Will rollback %d migrations:\n", len(plan))
-//	for _, m := range plan {
-//	    fmt.Printf("  - %s: %s\n", m.Version, m.Name)
-//	}
+// ## Safe Rollback Process (PO-052)
 //
-//	// Execute rollback
-//	if err := rm.RollbackToVersion(ctx, "003"); err != nil {
-//	    log.Fatal(err)
-//	}
+//	func (rm *RollbackManager) RollbackToVersion(target string) error {
+//	    // 1. Validate rollback is safe
+//	    if err := rm.validator.ValidateRollback(target); err != nil {
+//	        return fmt.Errorf("rollback validation failed: %w", err)
+//	    }
 //
-// ## Rollback Last Migration
+//	    // 2. Get migrations to rollback (in reverse order)
+//	    migrations, err := rm.getMigrationsToRollback(target)
+//	    if err != nil {
+//	        return err
+//	    }
 //
-// Rollback the most recent change:
+//	    // 3. Begin transaction
+//	    tx, err := rm.db.Begin()
+//	    if err != nil {
+//	        return err
+//	    }
+//	    defer tx.Rollback()
 //
-//	rm := migration.NewRollbackManager(registry, vm)
+//	    // 4. Execute down migrations in reverse order
+//	    for _, migration := range migrations {
+//	        ctx.Logger.Info("rolling back migration",
+//	            "version", migration.Version,
+//	            "name", migration.Name)
 //
-//	if err := rm.RollbackLast(ctx); err != nil {
-//	    log.Fatalf("Rollback failed: %v", err)
-//	}
+//	        // Execute down migration
+//	        if err := rm.executeDown(tx, migration); err != nil {
+//	            return fmt.Errorf("rollback failed at %s: %w",
+//	                migration.Version, err)
+//	        }
 //
-// ## Creating Execution Plans
+//	        // Update migration record
+//	        if err := rm.recordRollback(tx, migration); err != nil {
+//	            return err
+//	        }
+//	    }
 //
-// Define and validate migration plans:
+//	    // 5. Commit transaction
+//	    if err := tx.Commit(); err != nil {
+//	        return fmt.Errorf("commit failed: %w", err)
+//	    }
 //
-//	plan := &migration.MigrationPlan{
-//	    Migrations: registry.GetRange("001", "005"),
-//	    Direction:  migration.DirectionUp,
-//	    CreatedAt:  time.Now(),
-//	}
-//
-//	if err := plan.Validate(); err != nil {
-//	    log.Fatal(err)
-//	}
-//
-//	if err := plan.Execute(ctx); err != nil {
-//	    log.Fatal(err)
-//	}
-//
-// ## SQL Generation
-//
-// Generate SQL from struct definitions:
-//
-//	generator := migration.NewSQLGenerator()
-//	sql, err := generator.GenerateCreateTable(userStruct)
-//	if err != nil {
-//	    log.Fatal(err)
-//	}
-//	fmt.Println(sql)
-//
-// # Best Practices
-//
-// ## Version Naming
-//
-// Use consistent version naming conventions:
-//
-//   - **Sequential**: 001, 002, 003 (simple, predictable)
-//   - **Timestamp**: 20231030_143000 (time-based, no conflicts)
-//   - **Semantic**: 1.0.0, 1.0.1 (version-based)
-//   - **Hybrid**: 001_20231030 (both sequential and time)
-//
-// Choose one convention and stick to it throughout the project.
-//
-// ## Migration Atomicity
-//
-// Keep migrations atomic and focused:
-//
-//   - One logical change per migration
-//   - Avoid mixing schema and data changes
-//   - Use transactions where supported
-//   - Test both up and down migrations
-//
-// ## Down Migration Design
-//
-// Always provide working down migrations:
-//
-//   - Mirror up operations exactly
-//   - Preserve data when possible
-//   - Document data loss scenarios
-//   - Test rollback before production
-//
-// ## Testing Strategy
-//
-// Test migrations thoroughly:
-//
-//   - Unit test up and down functions
-//   - Integration test with real database
-//   - Test rollback after each migration
-//   - Test migration on production-sized data
-//
-// ## Production Rollout
-//
-// Deploy migrations safely:
-//
-//   - Review migration plan before execution
-//   - Backup database before migrating
-//   - Test in staging environment first
-//   - Monitor migration progress
-//   - Have rollback plan ready
-//
-// # Common Patterns
-//
-// ## Adding a Table
-//
-//	Up: func(ctx *core.Context) error {
-//	    sql := `CREATE TABLE posts (
-//	        id SERIAL PRIMARY KEY,
-//	        user_id INT NOT NULL REFERENCES users(id),
-//	        title VARCHAR(255) NOT NULL,
-//	        content TEXT,
-//	        created_at TIMESTAMP DEFAULT NOW()
-//	    )`
-//	    // Execute SQL
+//	    ctx.Logger.Info("rollback complete", "target", target)
 //	    return nil
 //	}
 //
-//	Down: func(ctx *core.Context) error {
-//	    sql := "DROP TABLE posts"
-//	    // Execute SQL
+// ## Rollback Validation (PO-052)
+//
+//	type RollbackValidator struct {
+//	    db *sql.DB
+//	}
+//
+//	// Validate rollback is safe
+//	func (rv *RollbackValidator) ValidateRollback(target string) error {
+//	    // Check if target version exists
+//	    exists, err := rv.versionExists(target)
+//	    if err != nil || !exists {
+//	        return fmt.Errorf("target version %s not found", target)
+//	    }
+//
+//	    // Check if data loss will occur
+//	    if rv.willCauseDataLoss(target) {
+//	        return fmt.Errorf("rollback will cause data loss")
+//	    }
+//
+//	    // Check for foreign key constraints
+//	    if err := rv.checkForeignKeyConstraints(target); err != nil {
+//	        return fmt.Errorf("foreign key violations: %w", err)
+//	    }
+//
+//	    // All validations passed
 //	    return nil
 //	}
 //
-// ## Adding a Column
+// ## Rollback with Backup (PO-052)
 //
-//	Up: func(ctx *core.Context) error {
-//	    sql := "ALTER TABLE users ADD COLUMN phone VARCHAR(20)"
-//	    // Execute SQL
+//	// Create backup before rollback
+//	func (rm *RollbackManager) RollbackWithBackup(target string) error {
+//	    // Create backup
+//	    backup, err := rm.createBackup()
+//	    if err != nil {
+//	        return fmt.Errorf("backup failed: %w", err)
+//	    }
+//	    ctx.Logger.Info("backup created", "path", backup)
+//
+//	    // Attempt rollback
+//	    if err := rm.RollbackToVersion(target); err != nil {
+//	        // Restore from backup on failure
+//	        ctx.Logger.Error("rollback failed, restoring backup")
+//	        if restoreErr := rm.restoreBackup(backup); restoreErr != nil {
+//	            return fmt.Errorf("rollback and restore failed: %w, %w",
+//	                err, restoreErr)
+//	        }
+//	        return err
+//	    }
+//
 //	    return nil
 //	}
 //
-//	Down: func(ctx *core.Context) error {
-//	    sql := "ALTER TABLE users DROP COLUMN phone"
-//	    // Execute SQL
+// # Migration Creation
+//
+// ## Migration Files
+//
+// Migrations consist of up and down files:
+//
+//	migrations/
+//	├── 20250101_000001_create_users_table.up.sql
+//	├── 20250101_000001_create_users_table.down.sql
+//	├── 20250101_000002_add_email_to_users.up.sql
+//	└── 20250101_000002_add_email_to_users.down.sql
+//
+// ## Up Migration (20250101_000001_create_users_table.up.sql)
+//
+//	-- Create users table
+//	CREATE TABLE users (
+//	    id SERIAL PRIMARY KEY,
+//	    name VARCHAR(255) NOT NULL,
+//	    email VARCHAR(255) UNIQUE NOT NULL,
+//	    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+//	    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+//	);
+//
+//	-- Create index on email
+//	CREATE INDEX idx_users_email ON users(email);
+//
+// ## Down Migration (20250101_000001_create_users_table.down.sql)
+//
+//	-- Drop index
+//	DROP INDEX IF EXISTS idx_users_email;
+//
+//	-- Drop table
+//	DROP TABLE IF EXISTS users;
+//
+// ## Migration Naming Convention
+//
+//	{version}_{name}.{direction}.sql
+//
+//	version:   YYYYMMDD_HHMMSS (timestamp)
+//	name:      snake_case description
+//	direction: up or down
+//
+// Examples:
+//
+//	20250101_120000_create_users_table.up.sql
+//	20250101_120000_create_users_table.down.sql
+//	20250102_150000_add_role_to_users.up.sql
+//	20250102_150000_add_role_to_users.down.sql
+//
+// # Migration Application
+//
+// ## Apply All Pending
+//
+//	func (m *Migration) ApplyAll(ctx *core.Context) error {
+//	    pending, err := m.getPendingMigrations()
+//	    if err != nil {
+//	        return err
+//	    }
+//
+//	    for _, migration := range pending {
+//	        if err := m.applyMigration(migration); err != nil {
+//	            return fmt.Errorf("failed to apply %s: %w",
+//	                migration.Version, err)
+//	        }
+//	    }
+//
 //	    return nil
 //	}
 //
-// ## Data Migration
+// ## Apply Single Migration
 //
-//	Up: func(ctx *core.Context) error {
-//	    sql := `UPDATE users SET status = 'active' WHERE created_at > NOW() - INTERVAL '30 days'`
-//	    // Execute SQL
-//	    return nil
+//	func (m *Migration) applyMigration(migration *MigrationFile) error {
+//	    // Begin transaction
+//	    tx, err := m.db.Begin()
+//	    if err != nil {
+//	        return err
+//	    }
+//	    defer tx.Rollback()
+//
+//	    // Record start time
+//	    startTime := time.Now()
+//
+//	    // Execute up migration
+//	    if err := m.executeSQL(tx, migration.UpSQL); err != nil {
+//	        return err
+//	    }
+//
+//	    // Record migration
+//	    record := &MigrationRecord{
+//	        Version:       migration.Version,
+//	        Name:          migration.Name,
+//	        AppliedAt:     startTime,
+//	        Status:        StatusApplied,
+//	        Checksum:      migration.Checksum,
+//	        ExecutionTime: time.Since(startTime),
+//	    }
+//
+//	    if err := m.recordMigration(tx, record); err != nil {
+//	        return err
+//	    }
+//
+//	    // Commit transaction
+//	    return tx.Commit()
 //	}
 //
-//	Down: func(ctx *core.Context) error {
-//	    sql := `UPDATE users SET status = NULL`
-//	    // Execute SQL
-//	    return nil
+// # Context Integration
+//
+// ## Input
+//
+//	dbConfig, ok := ctx.Get("database.config")
+//	if !ok {
+//	    return fmt.Errorf("database configuration required")
 //	}
 //
-// # Troubleshooting
+//	migrationsPath := ctx.Config.Paths.Migrations
 //
-// ## Migration Failed Mid-Execution
+// ## Output
 //
-// **Problem**: Migration fails partway through
+//	ctx.Set("migration.current_version", currentVersion)
+//	ctx.Set("migration.applied_count", len(appliedMigrations))
+//	ctx.Set("migration.pending_count", len(pendingMigrations))
 //
-// **Solution**:
-//   - Check if database supports transactions
-//   - Wrap migration in transaction for atomicity
-//   - Manually rollback partial changes
-//   - Fix issue and re-run migration
+// ## Events
 //
-// ## Rollback Not Working
+//	// Migration started
+//	ctx.EventBus.Publish("migration.started", MigrationEvent{
+//	    Version: migration.Version,
+//	    Name:    migration.Name,
+//	})
 //
-// **Problem**: Down migration fails or is incomplete
+//	// Migration completed
+//	ctx.EventBus.Publish("migration.complete", MigrationEvent{
+//	    Version:       migration.Version,
+//	    ExecutionTime: duration,
+//	})
 //
-// **Solution**:
-//   - Verify down function mirrors up function
-//   - Test down migration independently
-//   - Check for missing rollback logic
-//   - Manually revert changes if needed
+//	// Rollback started
+//	ctx.EventBus.Publish("migration.rollback_started", RollbackEvent{
+//	    Target:          targetVersion,
+//	    MigrationsCount: len(migrationsToRollback),
+//	})
 //
-// ## Version Conflict
+//	// Rollback completed
+//	ctx.EventBus.Publish("migration.rollback_complete", RollbackEvent{
+//	    Target: targetVersion,
+//	})
 //
-// **Problem**: Two migrations with same version
+// # Schema Migrations Table (PO-051)
 //
-// **Solution**:
-//   - Use timestamp-based versions to avoid conflicts
-//   - Coordinate with team on version assignment
-//   - Renumber conflicting migration
+//	CREATE TABLE schema_migrations (
+//	    version VARCHAR(255) PRIMARY KEY,
+//	    applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+//	);
 //
-// ## Missing Migration File
+// # Migration History Table (PO-051)
 //
-// **Problem**: Version recorded but migration file missing
+//	CREATE TABLE migration_history (
+//	    id SERIAL PRIMARY KEY,
+//	    version VARCHAR(255) NOT NULL,
+//	    name VARCHAR(255) NOT NULL,
+//	    applied_at TIMESTAMP NOT NULL,
+//	    status VARCHAR(50) NOT NULL,
+//	    checksum VARCHAR(64),
+//	    execution_time BIGINT,
+//	    error TEXT,
+//	    INDEX idx_version (version),
+//	    INDEX idx_status (status),
+//	    INDEX idx_applied_at (applied_at)
+//	);
 //
-// **Solution**:
-//   - Recreate migration file from version history
-//   - Or manually mark version as not applied
-//   - Document why migration is missing
+// # Testing
+//
+//	func TestApplyMigration(t *testing.T) {
+//	    db := setupTestDB(t)
+//	    migration := New()
+//
+//	    // Apply migration
+//	    err := migration.ApplyAll(ctx)
+//	    if err != nil {
+//	        t.Fatal(err)
+//	    }
+//
+//	    // Verify migration applied
+//	    version, err := migration.versionManager.CurrentVersion()
+//	    if err != nil {
+//	        t.Fatal(err)
+//	    }
+//
+//	    if version == "" {
+//	        t.Error("expected version to be set")
+//	    }
+//	}
+//
+//	func TestRollbackMigration(t *testing.T) {
+//	    db := setupTestDB(t)
+//	    migration := New()
+//
+//	    // Apply migration
+//	    migration.ApplyAll(ctx)
+//
+//	    // Get current version
+//	    beforeVersion, _ := migration.versionManager.CurrentVersion()
+//
+//	    // Rollback last migration
+//	    err := migration.rollbackManager.RollbackLast(1)
+//	    if err != nil {
+//	        t.Fatal(err)
+//	    }
+//
+//	    // Verify rollback
+//	    afterVersion, _ := migration.versionManager.CurrentVersion()
+//	    if afterVersion == beforeVersion {
+//	        t.Error("version should have changed after rollback")
+//	    }
+//	}
+//
+// # CLI Commands
+//
+//	// Apply all pending migrations
+//	gometa migrate up
+//
+//	// Rollback last migration
+//	gometa migrate down
+//
+//	// Rollback to specific version
+//	gometa migrate down --target=20250101_120000
+//
+//	// Show migration status
+//	gometa migrate status
+//
+//	// Create new migration
+//	gometa migrate create add_email_to_users
 //
 // # See Also
 //
-// Related documentation:
+//   - golang-migrate/migrate - Migration library
+//   - modules/generator - Generates migration files
+//   - core.Module - Module interface
 //
-//   - [Parser Module](../parser/doc.go) - Provides struct metadata for SQL generation
-//   - [Core Package](../../core/doc.go) - Module interface and lifecycle
-//   - [PO-051 Completion Report](/Users/kousha/Sites/Local/GoMeta1/reports/COMPLETION/PO-051-FINAL-COMPLETION-REPORT.md) - Migration Versioning
-//   - [PO-052 Completion Report](/Users/kousha/Sites/Local/GoMeta1/reports/COMPLETION/PO-052-completion-report.md) - Rollback Support
-//   - [ARCHITECTURE.md](/Users/kousha/Sites/Local/GoMeta1/ARCHITECTURE.md) - System architecture
-//   - [CLAUDE.md](/Users/kousha/Sites/Local/GoMeta1/CLAUDE.md) - Development patterns
-//   - [MODULES.md](/Users/kousha/Sites/Local/GoMeta1/docs/TECHNICAL/MODULES.md) - Module system reference
+// # Related Documentation
 //
-// For more information about database migrations:
-//   - https://en.wikipedia.org/wiki/Schema_migration
-//   - https://www.martinfowler.com/articles/evodb.html
+//   - docs/MODULE_API.md - Migration API specification (PO-051, PO-052)
+//   - tasks/phase-4-extension-modules/PO-051-Migration-Versioning.md
+//   - tasks/phase-4-extension-modules/PO-052-Migration-Rollback.md
+//   - ARCHITECTURE.md - Migration in pipeline
 package migration

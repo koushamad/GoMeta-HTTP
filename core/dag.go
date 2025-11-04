@@ -336,6 +336,7 @@ type CircularDependencyError struct {
 	Cycle []string // Modules involved in the cycle
 }
 
+// Error returns a human-readable error message with cycle visualization.
 func (e *CircularDependencyError) Error() string {
 	if len(e.Cycle) == 0 {
 		return "circular dependency detected"
@@ -377,6 +378,7 @@ type MissingDependencyError struct {
 	Dependency string // The missing dependency
 }
 
+// Error returns a helpful error message with registration instructions.
 func (e *MissingDependencyError) Error() string {
 	return fmt.Sprintf("module '%s' depends on missing module '%s'\n"+
 		"Ensure '%s' is registered before '%s':\n"+
@@ -390,6 +392,7 @@ type SelfReferenceError struct {
 	Module string // Module that references itself
 }
 
+// Error returns an error message with fix instructions for self-reference.
 func (e *SelfReferenceError) Error() string {
 	return fmt.Sprintf("module '%s' cannot depend on itself\n"+
 		"Fix in %s module:\n"+

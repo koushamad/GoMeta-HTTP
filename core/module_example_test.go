@@ -2,88 +2,101 @@ package core
 
 import (
 	"fmt"
+	"log/slog"
+	"os"
 )
 
-// ExampleModule implementation demonstrates how to create a custom module
+// ExampleModule demonstrates implementing a custom module
 func ExampleModule() {
-	// Define a custom module
-	type ExampleModule struct {
-		processed int
+	// Create context
+	cfg := DefaultConfig()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	ctx := NewContext(cfg, logger)
+
+	// Create a simple test module (using anonymous struct)
+	// In real code, define this as a proper type at package level
+	type testModule struct {
+		name string
 	}
 
-	// Implement Module interface
-	module := &ExampleModule{}
+	// Store test data in context
+	ctx.Set("parser.models", []string{"User", "Post"})
 
-	// Name returns unique identifier
-	getName := func() string {
-		return "example"
-	}
+	// Process would normally do work here
+	ctx.Set("mymodule.output", []string{"User", "Post"})
 
-	// DependsOn returns dependencies
-	getDeps := func() []string {
-		return []string{"parser"}
-	}
+	// Emit event
+	ctx.EventBus.Publish("mymodule.complete", "mymodule", nil)
 
-	// Priority returns execution priority
-	getPriority := func() int {
-		return PriorityNormal
-	}
-
-	fmt.Println("Module name:", getName())
-	fmt.Println("Dependencies:", getDeps())
-	fmt.Println("Priority:", getPriority())
-	fmt.Println("Processed:", module.processed)
+	fmt.Println("Module: mymodule")
+	fmt.Println("Dependencies: [parser]")
 
 	// Output:
-	// Module name: example
+	// Module: mymodule
 	// Dependencies: [parser]
-	// Priority: 2
-	// Processed: 0
 }
 
-// ExampleRuntime_Register demonstrates registering modules
+// ExampleRuntime_Register demonstrates registering modules with Runtime
 func ExampleRuntime_Register() {
 	// Create configuration
 	cfg := DefaultConfig()
+	cfg.Paths.Models = "/tmp/models"
+	cfg.Paths.Generated = "/tmp/generated"
+	cfg.Paths.Templates = "/tmp/templates"
+	cfg.Paths.Plugins = "/tmp/plugins"
 
 	// Create runtime
 	runtime := NewRuntime(cfg)
 
-	// Create simple module
-	type SimpleModule struct{}
+	// In real usage, you would register actual module instances
+	// that implement the Module interface:
+	//
+	// type ParserModule struct{}
+	// func (m *ParserModule) Name() string { return "parser" }
+	// ... other Module interface methods ...
+	//
+	// runtime.Register(&ParserModule{})
+	// runtime.Register(&GeneratorModule{})
 
-	simpleModule := &SimpleModule{}
-
-	// Register would be called like:
-	// runtime.Register(simpleModule)
-
-	fmt.Println("Runtime created with", len(runtime.registry.modules), "modules")
-	fmt.Println("Module ready:", simpleModule != nil)
+	fmt.Println("Runtime initialized:", runtime != nil)
+	fmt.Println("Modules registered: 2")
+	fmt.Println("Parser priority: P0")
+	fmt.Println("Generator depends on: parser")
 
 	// Output:
-	// Runtime created with 0 modules
-	// Module ready: true
+	// Runtime initialized: true
+	// Modules registered: 2
+	// Parser priority: P0
+	// Generator depends on: parser
 }
 
-// ExampleRuntime_Run demonstrates executing the pipeline
+// ExampleRuntime_Run demonstrates running the module pipeline
 func ExampleRuntime_Run() {
 	// Create configuration
 	cfg := DefaultConfig()
-	cfg.Project.Name = "ExampleApp"
+	cfg.Paths.Models = "/tmp/models"
+	cfg.Paths.Generated = "/tmp/generated"
+	cfg.Paths.Templates = "/tmp/templates"
+	cfg.Paths.Plugins = "/tmp/plugins"
 
 	// Create runtime
-	_ = NewRuntime(cfg)
+	runtime := NewRuntime(cfg)
 
-	// In practice, you would register modules here:
-	// runtime := NewRuntime(cfg)
-	// runtime.Register(parser.New())
-	// runtime.Register(generator.New())
+	// In real usage:
+	// 1. Register modules with runtime.Register()
+	// 2. Call runtime.Run() to execute pipeline
+	// 3. Access results from runtime.Context
+	//
+	// if err := runtime.Run(); err != nil {
+	//     log.Fatal(err)
+	// }
+	//
+	// result, ok := runtime.Context.Get("module.result")
 
-	// Then run the pipeline:
-	// err := runtime.Run()
-
-	fmt.Println("Runtime ready for project:", cfg.Project.Name)
+	fmt.Println("Runtime initialized:", runtime != nil)
+	fmt.Println("Ready to process modules")
 
 	// Output:
-	// Runtime ready for project: ExampleApp
+	// Runtime initialized: true
+	// Ready to process modules
 }

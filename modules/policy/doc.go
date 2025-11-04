@@ -1,47 +1,30 @@
-// Package policy provides comprehensive Role-Based Access Control (RBAC)
-// functionality for GoMeta-HTTP including policy management, authorization
-// evaluation with flexible conditions, RBAC rule file generation in multiple
-// formats, and middleware generation for policy enforcement.
+// Package policy provides Role-Based Access Control (RBAC) with policy export and middleware generation.
 //
 // # Overview
 //
-// The policy module implements a complete RBAC system for controlling access
-// to resources based on user roles, ownership, time-based rules, and composite
-// conditions. It parses policy annotations from struct definitions, evaluates
-// authorization requests through a policy engine, exports policies to YAML/JSON
-// for external systems, and generates middleware for automated enforcement.
+// The policy module is a Phase 4 component that implements comprehensive RBAC:
+//   - Role-based access control system (PO-053)
+//   - Policy evaluation and enforcement (PO-053)
+//   - YAML/JSON policy export (PO-054)
+//   - HTTP middleware generation (PO-055)
+//   - Dynamic policy updates
+//   - Policy auditing and logging
 //
-// This module depends on the parser module and runs with normal priority
-// (PriorityNormal). It provides thread-safe operations, flexible condition
-// evaluation, and comprehensive logging for audit trails.
+// # Module Interface
 //
-// # Core Components
+//	type Policy struct {
+//	    rbacEngine      *RBACEngine       // PO-053: Core RBAC
+//	    exporter        *RBACExporter     // PO-054: Export support
+//	    middlewareGen   *MiddlewareGenerator // PO-055: Middleware generation
+//	}
 //
-// The policy package consists of several specialized components:
-//
-//   - **PolicyModule**: Core module implementing the Module interface
-//   - **PolicyStore**: Thread-safe policy storage and retrieval (registry)
-//   - **PolicyEngine**: Authorization request evaluation with rule matching
-//   - **PolicyParser**: Extract policy annotations from struct definitions
-//   - **PolicyGenerator**: Generate policy-related code and middleware
-//   - **RBACExporter**: Export policies to YAML/JSON files (PO-054)
-//   - **MiddlewareGenerator**: Generate policy enforcement middleware (PO-055)
-//   - **Conditions**: Role, owner, time, and composite condition types
-//
-// # Policy Workflow
-//
-// The policy module executes the following workflow during Process():
-//
-//  1. **Configuration Check**: Verify policy system is enabled
-//  2. **Struct Retrieval**: Get parsed structs from Context (parser module)
-//  3. **Annotation Parsing**: Extract @policy directives from struct doc comments
-//  4. **Policy Creation**: Create Policy objects from annotations
-//  5. **Policy Storage**: Register policies in PolicyStore
-//  6. **Engine Setup**: Configure PolicyEngine with registered policies
-//  7. **Code Generation**: Generate policy helpers and middleware (optional)
-//  8. **Export**: Write policies to YAML/JSON files (optional)
-//  9. **Event Publishing**: Notify other modules of policy completion
-// 10. **Context Storage**: Store policy components for runtime use
+//	func New() *Policy
+//	func (p *Policy) Name() string                      // Returns "policy"
+//	func (p *Policy) DependsOn() []string               // Returns []string{"parser"}
+//	func (p *Policy) Priority() core.ModulePriority     // Returns PriorityNormal
+//	func (p *Policy) Init(ctx *core.Context) error
+//	func (p *Policy) Process(ctx *core.Context) error
+//	func (p *Policy) Shutdown(ctx *core.Context) error
 //
 // # RBAC System Architecture (PO-053)
 //
@@ -49,81 +32,92 @@
 //
 // Policies consist of rules that define access control:
 //
-//   - **Policy**: Top-level container with name, description, enabled flag
-//   - **Rule**: Individual authorization rule with resource, action, effect
-//   - **Condition**: Optional constraint (role, owner, time, composite)
-//   - **Effect**: Allow or Deny decision
-//   - **Priority**: Rule evaluation order (higher priority first)
-//
-// ## Policy Store
-//
-// Thread-safe registry for policy management:
-//
-//   - **AddPolicy**: Register new policy with validation
-//   - **GetPolicy**: Retrieve policy by ID
-//   - **ListPolicies**: Get all registered policies
-//   - **RemovePolicy**: Unregister policy
-//   - **Clear**: Remove all policies (testing only)
-//   - **Thread-Safety**: All operations protected with RW mutex
-//
-// ## Policy Engine
-//
-// Evaluates authorization requests against registered policies:
-//
-//   - **Evaluate**: Check if action is allowed for subject
-//   - **Rule Matching**: Find applicable rules for resource/action
-//   - **Condition Evaluation**: Test rule conditions against context
-//   - **Effect Resolution**: Apply priority-based decision logic
-//   - **Default Deny**: Deny access if no allow rule matches
-//
-// ## Actions and Effects
-//
-// Standard CRUD actions and effects:
-//
-//   - **Actions**: Create, Read, Update, Delete, List, Execute
-//   - **Effects**: Allow (grant access), Deny (block access)
-//   - **Priority**: Higher priority rules override lower priority
-//
-// # Condition Types
-//
-// ## Role Condition
-//
-// Checks if subject has required role:
-//
-//	condition := &policy.RoleCondition{
-//	    Role: "admin", // Subject must have "admin" role
+//	type Policy struct {
+//	    ID          string            // Unique policy identifier
+//	    Resource    string            // Resource being protected (e.g., "user", "post")
+//	    Actions     []string          // Allowed actions (e.g., "read", "write", "delete")
+//	    Roles       []string          // Roles with access
+//	    Conditions  []Condition       // Additional conditions
+//	    Priority    int               // Policy priority (higher = more important)
+//	    Effect      PolicyEffect      // Allow or Deny
+//	    Metadata    map[string]string // Additional metadata
 //	}
 //
-// ## Owner Condition
+// ## Policy Effect (PO-053)
 //
-// Checks if subject owns the resource:
+//	type PolicyEffect int
 //
-//	condition := &policy.OwnerCondition{
-//	    OwnerField: "UserID", // Compare subject ID to resource UserID field
+//	const (
+//	    EffectAllow PolicyEffect = iota // Grant access
+//	    EffectDeny                       // Deny access (overrides Allow)
+//	)
+//
+// ## Role Definition (PO-053)
+//
+//	type Role struct {
+//	    ID          string            // Unique role identifier
+//	    Name        string            // Display name
+//	    Description string            // Role description
+//	    Permissions []string          // Permissions granted to this role
+//	    Inherits    []string          // Roles this role inherits from
+//	    Metadata    map[string]string // Additional metadata
 //	}
 //
-// ## Time Condition
+// ## Permission Structure (PO-053)
 //
-// Checks if current time falls within allowed period:
-//
-//	condition := &policy.TimeCondition{
-//	    StartTime: time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
-//	    EndTime:   time.Date(2025, 12, 31, 23, 59, 59, 0, time.UTC),
+//	type Permission struct {
+//	    Resource string   // Resource (e.g., "user")
+//	    Action   string   // Action (e.g., "read", "write")
+//	    Scope    string   // Scope (e.g., "own", "all")
 //	}
 //
-// ## Composite Condition
+// ## Policy Evaluation (PO-053)
 //
-// Combines multiple conditions with AND/OR/NOT logic:
+//	func (re *RBACEngine) Evaluate(ctx *PolicyContext) (bool, error) {
+//	    // 1. Get user roles
+//	    roles, err := re.getUserRoles(ctx.UserID)
+//	    if err != nil {
+//	        return false, err
+//	    }
 //
-//	condition := &policy.CompositeCondition{
-//	    Operator: policy.OperatorAND,
-//	    Conditions: []policy.Condition{
-//	        &policy.RoleCondition{Role: "manager"},
-//	        &policy.TimeCondition{
-//	            StartTime: time.Date(2025, 1, 1, 9, 0, 0, 0, time.UTC),
-//	            EndTime:   time.Date(2025, 12, 31, 17, 0, 0, 0, time.UTC),
-//	        },
-//	    },
+//	    // 2. Get applicable policies
+//	    policies := re.getPolicies(ctx.Resource, ctx.Action)
+//
+//	    // 3. Evaluate policies (Deny takes precedence)
+//	    var allowFound bool
+//	    for _, policy := range policies {
+//	        // Check if user has required role
+//	        if !hasRequiredRole(roles, policy.Roles) {
+//	            continue
+//	        }
+//
+//	        // Check conditions
+//	        if !evaluateConditions(ctx, policy.Conditions) {
+//	            continue
+//	        }
+//
+//	        // Deny immediately returns false
+//	        if policy.Effect == EffectDeny {
+//	            return false, nil
+//	        }
+//
+//	        // Track if Allow found
+//	        if policy.Effect == EffectAllow {
+//	            allowFound = true
+//	        }
+//	    }
+//
+//	    // 4. Return result (default deny if no Allow found)
+//	    return allowFound, nil
+//	}
+//
+// ## Policy Context (PO-053)
+//
+//	type PolicyContext struct {
+//	    UserID     string            // User making request
+//	    Resource   string            // Resource being accessed
+//	    Action     string            // Action being performed
+//	    Attributes map[string]interface{} // Additional context
 //	}
 //
 // # RBAC Export (PO-054)
@@ -132,80 +126,140 @@
 //
 // The RBACExporter supports multiple output formats:
 //
-//   - **YAML**: Human-readable, configuration-friendly
-//   - **JSON**: Machine-readable, API-friendly
+//	type RBACExporter struct {
+//	    engine *RBACEngine
+//	}
 //
-// Both formats include:
-//   - Policy metadata (name, description, enabled status)
-//   - Complete rule definitions
-//   - Condition details
-//   - Optional timestamps and version info
+//	// Export to YAML
+//	func (e *RBACExporter) ExportYAML() ([]byte, error)
 //
-// ## Export Modes
+//	// Export to JSON
+//	func (e *RBACExporter) ExportJSON() ([]byte, error)
 //
-// Two export strategies for different use cases:
+// ## YAML Export Format (PO-054)
 //
-//   - **Per-Policy**: One file per policy (e.g., user-policy.yaml)
-//   - **Consolidated**: All policies in single file (e.g., policies.yaml)
+//	# Generated RBAC policies
+//	roles:
+//	  - id: admin
+//	    name: Administrator
+//	    description: Full system access
+//	    permissions:
+//	      - resource: "*"
+//	        action: "*"
+//	        scope: all
 //
-// ## Export Options
-//
-// ExportOptions controls export behavior:
-//
-//   - **Format**: YAML or JSON
-//   - **OutputDir**: Directory for generated files
-//   - **PerPolicy**: One file per policy vs. consolidated
-//   - **IncludeMetadata**: Include timestamps and version info
-//   - **Compact**: Minimize whitespace (JSON only)
-//
-// ## YAML Export Example
-//
-// Generated YAML structure:
-//
-//	version: "1.0"
-//	generated: "2025-11-03T12:00:00Z"
-//	policies:
-//	  - id: user-policy
-//	    name: User Access Policy
-//	    description: Controls access to user resources
-//	    enabled: true
-//	    rules:
-//	      - id: admin-full-access
-//	        resource: User
+//	  - id: user
+//	    name: Regular User
+//	    description: Standard user access
+//	    permissions:
+//	      - resource: user
 //	        action: read
-//	        effect: allow
-//	        priority: 100
-//	        condition_type: role
-//	        condition_details:
-//	          role: admin
+//	        scope: own
+//	      - resource: post
+//	        action: write
+//	        scope: own
 //
-// ## JSON Export Example
+//	policies:
+//	  - id: admin_full_access
+//	    resource: "*"
+//	    actions: ["*"]
+//	    roles: [admin]
+//	    effect: allow
+//	    priority: 100
 //
-// Generated JSON structure:
+//	  - id: user_read_own
+//	    resource: user
+//	    actions: [read, update]
+//	    roles: [user]
+//	    effect: allow
+//	    conditions:
+//	      - type: ownership
+//	        field: user_id
+//	        operator: equals
+//	        value: "{{user_id}}"
+//
+//	  - id: deny_user_delete_others
+//	    resource: user
+//	    actions: [delete]
+//	    roles: [user]
+//	    effect: deny
+//	    conditions:
+//	      - type: ownership
+//	        field: user_id
+//	        operator: not_equals
+//	        value: "{{user_id}}"
+//
+// ## JSON Export Format (PO-054)
 //
 //	{
-//	  "version": "1.0",
-//	  "generated": "2025-11-03T12:00:00Z",
-//	  "policies": [
+//	  "roles": [
 //	    {
-//	      "id": "user-policy",
-//	      "name": "User Access Policy",
-//	      "enabled": true,
-//	      "rules": [
+//	      "id": "admin",
+//	      "name": "Administrator",
+//	      "description": "Full system access",
+//	      "permissions": [
 //	        {
-//	          "id": "admin-full-access",
-//	          "resource": "User",
+//	          "resource": "*",
+//	          "action": "*",
+//	          "scope": "all"
+//	        }
+//	      ]
+//	    },
+//	    {
+//	      "id": "user",
+//	      "name": "Regular User",
+//	      "permissions": [
+//	        {
+//	          "resource": "user",
 //	          "action": "read",
-//	          "effect": "allow",
-//	          "priority": 100,
-//	          "condition_type": "role",
-//	          "condition_details": {
-//	            "role": "admin"
-//	          }
+//	          "scope": "own"
 //	        }
 //	      ]
 //	    }
+//	  ],
+//	  "policies": [
+//	    {
+//	      "id": "admin_full_access",
+//	      "resource": "*",
+//	      "actions": ["*"],
+//	      "roles": ["admin"],
+//	      "effect": "allow",
+//	      "priority": 100
+//	    }
 //	  ]
+//	}
+//
+// ## Export Implementation (PO-054)
+//
+//	func (e *RBACExporter) ExportYAML() ([]byte, error) {
+//	    // Gather all roles and policies
+//	    export := &RBACExport{
+//	        Roles:    e.engine.GetAllRoles(),
+//	        Policies: e.engine.GetAllPolicies(),
+//	    }
+//
+//	    // Marshal to YAML
+//	    data, err := yaml.Marshal(export)
+//	    if err != nil {
+//	        return nil, fmt.Errorf("YAML marshal failed: %w", err)
+//	    }
+//
+//	    return data, nil
+//	}
+//
+//	func (e *RBACExporter) ExportJSON() ([]byte, error) {
+//	    export := &RBACExport{
+//	        Roles:    e.engine.GetAllRoles(),
+//	        Policies: e.engine.GetAllPolicies(),
+//	    }
+//
+//	    // Marshal to JSON with indentation
+//	    data, err := json.MarshalIndent(export, "", "  ")
+//	    if err != nil {
+//	        return nil, fmt.Errorf("JSON marshal failed: %w", err)
+//	    }
+//
+//	    return data, nil
 //	}
 //
 // # Middleware Generation (PO-055)
@@ -214,515 +268,316 @@
 //
 // The MiddlewareGenerator produces several middleware types:
 //
-//   - **Authentication**: Verify user identity
-//   - **Authorization**: Enforce policy rules
-//   - **Audit Logging**: Record access attempts
-//   - **Rate Limiting**: Throttle requests per user/role
+//	type MiddlewareGenerator struct {
+//	    engine *RBACEngine
+//	}
 //
-// ## Generated Middleware Structure
+//	// Generate HTTP middleware
+//	func (mg *MiddlewareGenerator) GenerateHTTPMiddleware() (string, error)
 //
-// Generated middleware for Echo framework:
+//	// Generate gRPC interceptor
+//	func (mg *MiddlewareGenerator) GenerateGRPCInterceptor() (string, error)
 //
-//	// Generated policy middleware
-//	func PolicyMiddleware(engine *policy.PolicyEngine) echo.MiddlewareFunc {
-//	    return func(next echo.HandlerFunc) echo.HandlerFunc {
-//	        return func(c echo.Context) error {
-//	            // Extract user from context
-//	            user := c.Get("user").(User)
+//	// Generate GraphQL directive
+//	func (mg *MiddlewareGenerator) GenerateGraphQLDirective() (string, error)
 //
-//	            // Create evaluation context
-//	            evalCtx := &policy.EvaluationContext{
-//	                Subject: map[string]interface{}{
-//	                    "user_id": user.ID,
-//	                    "roles":   user.Roles,
-//	                },
-//	                Resource: c.Request().URL.Path,
-//	                Action:   policy.Action(c.Request().Method),
-//	            }
+// ## HTTP Middleware Generation (PO-055)
 //
-//	            // Evaluate policy
-//	            result, err := engine.Evaluate(evalCtx)
-//	            if err != nil || result.Decision != policy.EffectAllow {
-//	                return echo.NewHTTPError(403, "Access denied")
-//	            }
+// Generated HTTP middleware for Gin framework:
 //
-//	            return next(c)
+//	// Auto-generated RBAC middleware
+//	package middleware
+//
+//	import (
+//	    "net/http"
+//	    "github.com/gin-gonic/gin"
+//	    "myapp/rbac"
+//	)
+//
+//	// RBACMiddleware enforces role-based access control
+//	func RBACMiddleware(resource, action string) gin.HandlerFunc {
+//	    return func(c *gin.Context) {
+//	        // Extract user from context
+//	        userID, exists := c.Get("user_id")
+//	        if !exists {
+//	            c.JSON(http.StatusUnauthorized, gin.H{
+//	                "error": "authentication required",
+//	            })
+//	            c.Abort()
+//	            return
 //	        }
+//
+//	        // Create policy context
+//	        policyCtx := &rbac.PolicyContext{
+//	            UserID:   userID.(string),
+//	            Resource: resource,
+//	            Action:   action,
+//	            Attributes: map[string]interface{}{
+//	                "ip":     c.ClientIP(),
+//	                "method": c.Request.Method,
+//	                "path":   c.Request.URL.Path,
+//	            },
+//	        }
+//
+//	        // Evaluate policy
+//	        allowed, err := rbac.Engine.Evaluate(policyCtx)
+//	        if err != nil {
+//	            c.JSON(http.StatusInternalServerError, gin.H{
+//	                "error": "policy evaluation failed",
+//	            })
+//	            c.Abort()
+//	            return
+//	        }
+//
+//	        if !allowed {
+//	            c.JSON(http.StatusForbidden, gin.H{
+//	                "error": "access denied",
+//	            })
+//	            c.Abort()
+//	            return
+//	        }
+//
+//	        c.Next()
 //	    }
 //	}
 //
-// ## Middleware Configuration
+// ## Middleware Usage (PO-055)
 //
-// Configure middleware generation:
+// Generated middleware is used in route definitions:
 //
-//   - **Framework**: Echo, Gin, Chi, net/http
-//   - **AuthSource**: JWT, session, header, cookie
-//   - **AuditLog**: Enable/disable access logging
-//   - **CacheResults**: Cache policy evaluation results
+//	router := gin.Default()
 //
-// # Data Structures
+//	// User routes
+//	users := router.Group("/users")
+//	{
+//	    // List users - requires 'user:read' permission
+//	    users.GET("", middleware.RBACMiddleware("user", "read"), handler.ListUsers)
 //
-// ## Policy
+//	    // Create user - requires 'user:write' permission
+//	    users.POST("", middleware.RBACMiddleware("user", "write"), handler.CreateUser)
 //
-// Top-level policy definition:
+//	    // Update user - requires 'user:update' permission
+//	    users.PUT("/:id", middleware.RBACMiddleware("user", "update"), handler.UpdateUser)
 //
-//   - **ID**: Unique policy identifier
-//   - **Name**: Human-readable policy name
-//   - **Description**: Policy purpose and scope
-//   - **Enabled**: Active/inactive flag
-//   - **Rules**: List of authorization rules
-//   - **CreatedAt**: Policy creation timestamp
-//   - **UpdatedAt**: Last modification timestamp
+//	    // Delete user - requires 'user:delete' permission
+//	    users.DELETE("/:id", middleware.RBACMiddleware("user", "delete"), handler.DeleteUser)
+//	}
 //
-// ## Rule
+// ## Resource-Specific Middleware (PO-055)
 //
-// Individual authorization rule:
+// Generated middleware for specific resources:
 //
-//   - **ID**: Unique rule identifier
-//   - **Resource**: Target resource type (e.g., "User", "Post")
-//   - **Action**: Operation to control (Create, Read, Update, Delete)
-//   - **Effect**: Allow or Deny
-//   - **Priority**: Evaluation order (1-1000, higher first)
-//   - **Condition**: Optional constraint for rule application
+//	// UserMiddleware provides RBAC for user operations
+//	func UserMiddleware() gin.HandlerFunc {
+//	    return RBACMiddleware("user", "*")
+//	}
 //
-// ## EvaluationContext
+//	// PostMiddleware provides RBAC for post operations
+//	func PostMiddleware(action string) gin.HandlerFunc {
+//	    return RBACMiddleware("post", action)
+//	}
 //
-// Context for policy evaluation:
+// # Conditions System
 //
-//   - **Subject**: User/service making the request
-//   - **Resource**: Target resource being accessed
-//   - **Action**: Operation being performed
-//   - **Environment**: Additional context (time, IP, etc.)
+// ## Condition Types
 //
-// ## EvaluationResult
+//	type Condition struct {
+//	    Type     string      // "ownership", "time", "ip", "custom"
+//	    Field    string      // Field to check
+//	    Operator string      // "equals", "not_equals", "in", "gt", "lt"
+//	    Value    interface{} // Value to compare
+//	}
 //
-// Result of policy evaluation:
+// ## Ownership Condition
 //
-//   - **Decision**: Allow or Deny
-//   - **MatchedRules**: Rules that matched the request
-//   - **Reason**: Explanation for decision
-//   - **Metadata**: Additional information for logging
+//	{
+//	    "type": "ownership",
+//	    "field": "user_id",
+//	    "operator": "equals",
+//	    "value": "{{user_id}}"
+//	}
 //
-// # Context Data Contracts
+// ## Time-Based Condition
 //
-// ## Input Data (from parser module)
+//	{
+//	    "type": "time",
+//	    "field": "hour",
+//	    "operator": "between",
+//	    "value": [9, 17]  // Business hours only
+//	}
 //
-// The policy module expects the following data in Context:
+// ## IP-Based Condition
 //
-//   - **parser.structs**: Raw parsed structs with policy annotations
-//   - **parser.struct_metadata**: Metadata for resource identification
+//	{
+//	    "type": "ip",
+//	    "field": "client_ip",
+//	    "operator": "in_cidr",
+//	    "value": "10.0.0.0/8"  // Internal network only
+//	}
 //
-// ## Output Data (stored by policy module)
+// # Policy Loading
 //
-// After successful processing, the module stores:
+// ## From Annotations (PO-053)
 //
-//   - **policy.store**: PolicyStore instance (*PolicyStore)
-//   - **policy.engine**: PolicyEngine instance (*PolicyEngine)
-//   - **policy.generator**: PolicyGenerator instance (*PolicyGenerator)
-//   - **policy.config**: Policy configuration (*PolicyConfig)
-//   - **policy.enabled**: Policy system enabled flag (bool)
-//   - **policy.parsed**: Parsed policies ([]*Policy)
-//   - **policy.count**: Number of registered policies (int)
+//	// @policy resource=user actions=read,write,delete roles=admin,user
+//	type User struct {
+//	    ID   int    `json:"id"`
+//	    Name string `json:"name"`
+//	}
 //
-// # Events
+// Parsed as:
 //
-// The policy module publishes the following events via EventBus:
+//	Policy{
+//	    Resource: "user",
+//	    Actions:  []string{"read", "write", "delete"},
+//	    Roles:    []string{"admin", "user"},
+//	    Effect:   EffectAllow,
+//	}
 //
-//   - **policy.before_process**: Before policy parsing begins
-//   - **policy.parsed**: After policies extracted from annotations
-//   - **policy.registered**: After policy registered in store
-//   - **policy.evaluated**: After each authorization evaluation
-//   - **policy.exported**: After policies exported to files
-//   - **policy.middleware_generated**: After middleware code generated
-//   - **policy.after_process**: After all policy processing complete
+// ## From Configuration File
 //
-// # Error Handling
+//	// Load policies from YAML
+//	func LoadPolicies(path string) ([]*Policy, error) {
+//	    data, err := os.ReadFile(path)
+//	    if err != nil {
+//	        return nil, err
+//	    }
 //
-// The policy module returns errors in the following scenarios:
+//	    var config RBACConfig
+//	    if err := yaml.Unmarshal(data, &config); err != nil {
+//	        return nil, err
+//	    }
 //
-//   - **Missing parser data**: Required struct metadata not found
-//   - **Invalid policy annotation**: Malformed @policy directive
-//   - **Duplicate policy ID**: Policy already registered
-//   - **Invalid condition**: Unknown or misconfigured condition type
-//   - **Evaluation failure**: Error during rule evaluation
-//   - **Export failure**: Cannot write RBAC files
-//   - **Middleware generation failure**: Template execution error
+//	    return config.Policies, nil
+//	}
 //
-// All errors include context (policy ID, rule ID, resource) for debugging.
+// # Context Integration
 //
-// # Module Integration
+// ## Input
 //
-// ## Dependencies
+//	models, ok := ctx.Get("parser.models")
+//	if !ok {
+//	    return fmt.Errorf("parser output required")
+//	}
 //
-// The policy module depends on:
+// ## Output
 //
-//   - **parser**: Provides struct metadata with policy annotations
+//	ctx.Set("policy.rbac_engine", engine)          // *RBACEngine
+//	ctx.Set("policy.policies", policies)           // []*Policy
+//	ctx.Set("policy.roles", roles)                 // []*Role
+//	ctx.Set("policy.middleware_generated", true)   // bool
 //
-// The parser must complete successfully before policy runs.
+// ## Events
 //
-// ## Dependents
+//	// Policy evaluation
+//	ctx.EventBus.Publish("policy.evaluated", PolicyEvent{
+//	    UserID:   userID,
+//	    Resource: resource,
+//	    Action:   action,
+//	    Allowed:  allowed,
+//	})
 //
-// These modules may depend on policy output:
+//	// Middleware generated
+//	ctx.EventBus.Publish("policy.middleware_generated", MiddlewareEvent{
+//	    Path:   outputPath,
+//	    Type:   "http",
+//	})
 //
-//   - **admin**: Uses policies for UI access control
-//   - **generator**: Generates policy enforcement code
-//   - **middleware**: Applies policy rules to HTTP requests
-//
-// ## Priority
-//
-// The policy module runs with PriorityNormal (P2), executing after parser
-// and alongside other processing modules.
-//
-// # Configuration
-//
-// Policy behavior is configured via PolicyConfig:
-//
-//   - **Enabled**: Enable/disable policy system (default: true)
-//   - **DefaultEffect**: Default decision when no rule matches (default: Deny)
-//   - **CacheResults**: Cache evaluation results (default: true)
-//   - **CacheTTL**: Cache expiration time (default: 5 minutes)
-//   - **AuditLog**: Enable access logging (default: true)
-//   - **ExportDir**: Directory for RBAC export files
-//   - **ExportFormat**: YAML or JSON (default: YAML)
-//
-// # Performance Considerations
-//
-// ## Rule Evaluation Optimization
-//
-// Policy evaluation is optimized for speed:
-//
-//   - **Rule Indexing**: Rules indexed by resource for fast lookup
-//   - **Priority Sorting**: Rules pre-sorted by priority
-//   - **Early Exit**: Stop on first allow decision (short-circuit)
-//   - **Condition Caching**: Cache complex condition evaluations
-//
-// ## Caching Strategy
-//
-// Evaluation results can be cached:
-//
-//   - **Key**: Subject ID + Resource + Action
-//   - **TTL**: Configurable expiration (default: 5 minutes)
-//   - **Invalidation**: Manual or automatic on policy update
-//   - **Memory**: LRU cache with size limit
-//
-// ## Concurrent Access
-//
-// Policy operations are thread-safe:
-//
-//   - **Read-Heavy**: Most operations are reads (policy evaluation)
-//   - **RW Mutex**: Allows concurrent reads, exclusive writes
-//   - **Lock-Free Reads**: Evaluation doesn't acquire locks (cached)
+//	// Export completed
+//	ctx.EventBus.Publish("policy.exported", ExportEvent{
+//	    Format: "yaml",
+//	    Path:   exportPath,
+//	})
 //
 // # Testing
 //
-// ## Unit Tests
+//	func TestPolicyEvaluation(t *testing.T) {
+//	    engine := NewRBACEngine()
 //
-// Each component has comprehensive unit tests:
+//	    // Add policy
+//	    policy := &Policy{
+//	        Resource: "user",
+//	        Actions:  []string{"read"},
+//	        Roles:    []string{"user"},
+//	        Effect:   EffectAllow,
+//	    }
+//	    engine.AddPolicy(policy)
 //
-//   - module_test.go: Core module tests
-//   - store_test.go: Policy storage tests
-//   - engine_test.go: Evaluation logic tests
-//   - parser_test.go: Annotation parsing tests
-//   - rbac_exporter_test.go: Export functionality tests (PO-054)
-//   - middleware_generator_test.go: Middleware generation tests (PO-055)
+//	    // Test evaluation
+//	    ctx := &PolicyContext{
+//	        UserID:   "user123",
+//	        Resource: "user",
+//	        Action:   "read",
+//	    }
 //
-// ## Integration Tests
+//	    allowed, err := engine.Evaluate(ctx)
+//	    if err != nil {
+//	        t.Fatal(err)
+//	    }
 //
-// Integration tests verify end-to-end policy workflows with real HTTP
-// requests and database access.
-//
-// ## Test Coverage
-//
-// Current coverage: 92.4% for core policy logic.
-// Run coverage: go test -coverprofile=coverage.out ./modules/policy/
-//
-// # Usage Examples
-//
-// ## Defining Policies
-//
-// Create policies programmatically:
-//
-//	policy := &policy.Policy{
-//	    ID:          "user-policy",
-//	    Name:        "User Access Policy",
-//	    Description: "Controls access to user resources",
-//	    Enabled:     true,
-//	    Rules: []policy.Rule{
-//	        {
-//	            ID:       "admin-full-access",
-//	            Resource: "User",
-//	            Action:   policy.ActionRead,
-//	            Effect:   policy.EffectAllow,
-//	            Priority: 100,
-//	            Condition: &policy.RoleCondition{Role: "admin"},
-//	        },
-//	        {
-//	            ID:       "user-read-own",
-//	            Resource: "User",
-//	            Action:   policy.ActionRead,
-//	            Effect:   policy.EffectAllow,
-//	            Priority: 50,
-//	            Condition: &policy.OwnerCondition{OwnerField: "ID"},
-//	        },
-//	    },
+//	    if !allowed {
+//	        t.Error("expected access to be allowed")
+//	    }
 //	}
 //
-// ## Evaluating Policies
+//	func TestMiddlewareGeneration(t *testing.T) {
+//	    generator := NewMiddlewareGenerator(engine)
 //
-// Check if action is allowed:
+//	    middleware, err := generator.GenerateHTTPMiddleware()
+//	    if err != nil {
+//	        t.Fatal(err)
+//	    }
 //
-//	store := policy.NewPolicyStore()
-//	store.AddPolicy(userPolicy)
-//
-//	engine := policy.NewPolicyEngine(store, logger)
-//
-//	ctx := &policy.EvaluationContext{
-//	    Subject: map[string]interface{}{
-//	        "user_id": "123",
-//	        "roles":   []string{"user"},
-//	    },
-//	    Resource: "User",
-//	    Action:   policy.ActionRead,
-//	    Environment: map[string]interface{}{
-//	        "resource_id": "123", // Matches subject ID
-//	    },
+//	    if !strings.Contains(middleware, "RBACMiddleware") {
+//	        t.Error("expected RBACMiddleware function")
+//	    }
 //	}
 //
-//	result, err := engine.Evaluate(ctx)
-//	if err != nil {
-//	    log.Fatal(err)
+//	func TestYAMLExport(t *testing.T) {
+//	    exporter := NewRBACExporter(engine)
+//
+//	    yaml, err := exporter.ExportYAML()
+//	    if err != nil {
+//	        t.Fatal(err)
+//	    }
+//
+//	    // Verify YAML structure
+//	    var export RBACExport
+//	    err = yaml.Unmarshal(yaml, &export)
+//	    if err != nil {
+//	        t.Fatal(err)
+//	    }
+//
+//	    if len(export.Policies) == 0 {
+//	        t.Error("expected at least one policy")
+//	    }
 //	}
 //
-//	if result.Decision == policy.EffectAllow {
-//	    fmt.Println("Access granted")
-//	} else {
-//	    fmt.Printf("Access denied: %s\n", result.Reason)
-//	}
+// # CLI Commands
 //
-// ## Exporting to YAML (PO-054)
+//	// Generate middleware
+//	gometa policy generate-middleware
 //
-// Export policies for external consumption:
+//	// Export policies to YAML
+//	gometa policy export --format=yaml --output=policies.yaml
 //
-//	exporter := policy.NewRBACExporter(store, logger)
+//	// Export policies to JSON
+//	gometa policy export --format=json --output=policies.json
 //
-//	options := &policy.ExportOptions{
-//	    Format:          policy.FormatYAML,
-//	    OutputDir:       "generated/rbac",
-//	    PerPolicy:       true,
-//	    IncludeMetadata: true,
-//	}
-//
-//	if err := exporter.ExportAllPolicies(options); err != nil {
-//	    log.Fatal(err)
-//	}
-//
-// ## Exporting to JSON
-//
-// Export as JSON for API integration:
-//
-//	options := &policy.ExportOptions{
-//	    Format:          policy.FormatJSON,
-//	    OutputDir:       "api/policies",
-//	    PerPolicy:       false, // Single file
-//	    IncludeMetadata: true,
-//	    Compact:         false, // Pretty-print
-//	}
-//
-//	if err := exporter.ExportAllPolicies(options); err != nil {
-//	    log.Fatal(err)
-//	}
-//
-// ## Generating Middleware (PO-055)
-//
-// Generate policy enforcement middleware:
-//
-//	generator := policy.NewMiddlewareGenerator(config, logger)
-//
-//	middlewareCode, err := generator.GenerateEchoMiddleware(store)
-//	if err != nil {
-//	    log.Fatal(err)
-//	}
-//
-//	// Write to file
-//	os.WriteFile("middleware/policy.go", middlewareCode, 0644)
-//
-// ## Using Generated Middleware
-//
-// Apply middleware to Echo routes:
-//
-//	e := echo.New()
-//
-//	// Apply policy middleware globally
-//	e.Use(PolicyMiddleware(engine))
-//
-//	// Or apply to specific routes
-//	userGroup := e.Group("/api/users")
-//	userGroup.Use(PolicyMiddleware(engine))
-//
-// # Best Practices
-//
-// ## Policy Design
-//
-// Design policies for maintainability:
-//
-//   - Keep policies focused (one policy per resource type)
-//   - Use descriptive names and IDs
-//   - Document policy purpose in Description field
-//   - Order rules by priority (most specific first)
-//   - Use default deny (no allow rule = deny)
-//
-// ## Condition Selection
-//
-// Choose appropriate conditions:
-//
-//   - **Role**: For role-based access (admin, manager, user)
-//   - **Owner**: For user-owned resources (my profile, my posts)
-//   - **Time**: For time-restricted access (business hours only)
-//   - **Composite**: For complex rules (admin during business hours)
-//
-// ## Priority Assignment
-//
-// Assign priorities strategically:
-//
-//   - **Critical**: 100+ (admin, system rules)
-//   - **High**: 50-99 (manager, power user rules)
-//   - **Normal**: 10-49 (regular user rules)
-//   - **Low**: 1-9 (guest, anonymous rules)
-//
-// ## Testing Policies
-//
-// Test policies thoroughly:
-//
-//   - Unit test each rule independently
-//   - Integration test with real user scenarios
-//   - Test edge cases (multiple roles, ownership edge cases)
-//   - Test priority conflicts (ensure correct rule wins)
-//   - Test default deny (no rule matches)
-//
-// ## Production Deployment
-//
-// Deploy policies safely:
-//
-//   - Review policies in staging first
-//   - Export policies for audit trail
-//   - Monitor access denials (detect misconfigured rules)
-//   - Have rollback plan ready
-//   - Document policy changes
-//
-// # Common Patterns
-//
-// ## Admin Full Access
-//
-//	{
-//	    ID: "admin-full",
-//	    Resource: "*",
-//	    Action: "*",
-//	    Effect: policy.EffectAllow,
-//	    Priority: 100,
-//	    Condition: &policy.RoleCondition{Role: "admin"},
-//	}
-//
-// ## Owner Access
-//
-//	{
-//	    ID: "owner-read",
-//	    Resource: "User",
-//	    Action: policy.ActionRead,
-//	    Effect: policy.EffectAllow,
-//	    Priority: 50,
-//	    Condition: &policy.OwnerCondition{OwnerField: "ID"},
-//	}
-//
-// ## Business Hours Only
-//
-//	{
-//	    ID: "business-hours",
-//	    Resource: "SensitiveData",
-//	    Action: policy.ActionRead,
-//	    Effect: policy.EffectAllow,
-//	    Priority: 75,
-//	    Condition: &policy.TimeCondition{
-//	        StartTime: time.Date(2025, 1, 1, 9, 0, 0, 0, time.UTC),
-//	        EndTime:   time.Date(2025, 12, 31, 17, 0, 0, 0, time.UTC),
-//	    },
-//	}
-//
-// ## Manager with Time Restriction
-//
-//	{
-//	    ID: "manager-daytime",
-//	    Resource: "Report",
-//	    Action: policy.ActionRead,
-//	    Effect: policy.EffectAllow,
-//	    Priority: 60,
-//	    Condition: &policy.CompositeCondition{
-//	        Operator: policy.OperatorAND,
-//	        Conditions: []policy.Condition{
-//	            &policy.RoleCondition{Role: "manager"},
-//	            &policy.TimeCondition{ /* business hours */ },
-//	        },
-//	    },
-//	}
-//
-// # Troubleshooting
-//
-// ## Access Denied Unexpectedly
-//
-// **Problem**: User should have access but receives 403
-//
-// **Solution**:
-//   - Check if policy is enabled
-//   - Verify rule priorities (higher priority rule may be denying)
-//   - Check condition evaluation (role mismatch, ownership check)
-//   - Review evaluation logs for matched rules
-//   - Test policy in isolation
-//
-// ## Policy Not Applied
-//
-// **Problem**: Policy seems ignored
-//
-// **Solution**:
-//   - Verify policy is registered in store
-//   - Check if policy.Enabled = true
-//   - Ensure middleware is applied to route
-//   - Check rule resource matches request resource
-//   - Verify action matches request method
-//
-// ## Export Failures
-//
-// **Problem**: RBAC export produces errors
-//
-// **Solution**:
-//   - Check output directory exists and is writable
-//   - Verify policy structure is valid (no nil fields)
-//   - Check for YAML/JSON serialization errors
-//   - Ensure logger is configured
-//
-// ## Middleware Not Enforcing
-//
-// **Problem**: Generated middleware doesn't block requests
-//
-// **Solution**:
-//   - Verify middleware is registered before routes
-//   - Check user extraction from context
-//   - Ensure PolicyEngine is passed correctly
-//   - Test policy evaluation manually
-//   - Check middleware order (auth before policy)
+//	// Validate policies
+//	gometa policy validate
 //
 // # See Also
 //
-// Related documentation:
+//   - modules/parser - Extracts @policy annotations
+//   - modules/generator - Integrates RBAC into generated code
+//   - core.Module - Module interface
 //
-//   - [Parser Module](../parser/doc.go) - Provides struct metadata with policy annotations
-//   - [Core Package](../../core/doc.go) - Module interface and lifecycle
-//   - [PO-053 Task](/Users/kousha/Sites/Local/GoMeta1/tasks/phase-4-extension-modules/PO-053-Policy-Module-Core.md) - Policy Core Implementation
-//   - [PO-054 Task](/Users/kousha/Sites/Local/GoMeta1/tasks/phase-4-extension-modules/PO-054-RBAC-Rule-Generation.md) - RBAC Export
-//   - [PO-055 Task](/Users/kousha/Sites/Local/GoMeta1/tasks/phase-4-extension-modules/PO-055-Policy-Middleware-Generator.md) - Middleware Generation
-//   - [ARCHITECTURE.md](/Users/kousha/Sites/Local/GoMeta1/ARCHITECTURE.md) - System architecture
-//   - [CLAUDE.md](/Users/kousha/Sites/Local/GoMeta1/CLAUDE.md) - Development patterns
-//   - [MODULES.md](/Users/kousha/Sites/Local/GoMeta1/docs/TECHNICAL/MODULES.md) - Module system reference
+// # Related Documentation
 //
-// For more information about RBAC:
-//   - https://en.wikipedia.org/wiki/Role-based_access_control
-//   - https://www.nist.gov/publications/role-based-access-control-rbac-guide
+//   - docs/MODULE_API.md - Policy API specification (PO-053, PO-054, PO-055)
+//   - tasks/phase-4-extension-modules/PO-053-RBAC-Core.md
+//   - tasks/phase-4-extension-modules/PO-054-RBAC-Export.md
+//   - tasks/phase-4-extension-modules/PO-055-Middleware-Generation.md
+//   - ARCHITECTURE.md - Policy system architecture
 package policy

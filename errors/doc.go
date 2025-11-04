@@ -1,339 +1,378 @@
-// Package errors provides structured error handling with context, categorization, and recovery patterns.
+// Package errors provides a comprehensive error handling system for GoMeta-HTTP.
 //
-// This package extends Go's standard error handling with rich contextual information, error
-// categorization, recovery strategies, and advanced patterns like retry logic and circuit breakers.
-// It is designed specifically for the GoMeta-HTTP pipeline to provide consistent error handling
-// across all modules with graceful degradation capabilities.
+// # Overview
 //
-// # Philosophy
-//
-// The errors package follows these design principles:
-//
-//   1. Structured Errors: Every error carries a code, category, message, and context
-//   2. Error Chaining: Support for wrapping errors to maintain cause chains
-//   3. Recovery Guidance: Errors suggest recovery strategies where applicable
-//   4. Recoverability: Explicit marking of recoverable vs. non-recoverable errors
-//   5. Rich Context: Key-value context data for debugging and logging
-//   6. Pattern Support: Built-in retry, circuit breaker, and timeout patterns
-//
-// # Core Error Type
-//
-// The Error type is the foundation of structured error handling:
-//
-//	type Error struct {
-//	    code        ErrorCode           // Unique error identifier
-//	    message     string              // Human-readable description
-//	    cause       error               // Wrapped underlying error
-//	    context     map[string]interface{} // Contextual key-value data
-//	    category    ErrorCategory       // Error classification
-//	    recovery    RecoverySuggestion  // Suggested recovery action
-//	    recoverable bool                // Can this error be recovered from?
-//	}
-//
-// Error implements the standard error interface and supports Go 1.13+ error unwrapping with
-// Unwrap() and Is() methods.
+// The errors package implements a sophisticated error handling framework with:
+//   - Error categorization (Syntax, Validation, Pipeline, Plugin, etc.)
+//   - Error wrapping with contextual information
+//   - Recovery strategies (Retry, Skip, Abort, Fallback)
+//   - Circuit breaker pattern for fault tolerance
+//   - Detailed error context and stack traces
 //
 // # Error Categories
 //
-// Errors are classified into categories for systematic handling:
+// ## ErrorCategory
 //
-//	CategoryConfig       - Configuration and validation errors
-//	CategoryDependency   - Module dependency and ordering errors
-//	CategoryExecution    - Runtime execution failures
-//	CategoryRecovery     - Panic recovery and error handling errors
-//	CategoryInternal     - Internal consistency and invariant violations
-//	CategoryValidation   - Input validation failures
-//	CategoryIO           - File and network I/O errors
-//	CategoryPlugin       - Plugin loading and execution errors
-//	CategoryMigration    - Database migration errors
-//	CategoryPolicy       - RBAC policy errors
+// Errors are categorized by type for appropriate handling:
 //
-// Categories enable pattern matching and systematic error handling strategies.
+//	type ErrorCategory int
 //
-// # Error Codes
+//	const (
+//	    ErrorCategorySyntax        // Parse/syntax errors
+//	    ErrorCategoryValidation    // Validation failures
+//	    ErrorCategoryPipeline      // Pipeline execution errors
+//	    ErrorCategoryPlugin        // Plugin system errors
+//	    ErrorCategoryModule        // Module-specific errors
+//	    ErrorCategoryConfiguration // Config errors
+//	    ErrorCategorySystem        // System-level errors
+//	)
 //
-// Error codes provide fine-grained identification:
+// # Error Types
 //
-//	ErrInvalidConfig         - Invalid configuration detected
-//	ErrCircularDependency    - Circular module dependency
-//	ErrModuleInitFailed      - Module initialization failure
-//	ErrModuleProcessFailed   - Module processing failure
-//	ErrPanicRecovered        - Recovered from panic
-//	ErrPluginLoadFailed      - Plugin loading failed
-//	ErrMigrationFailed       - Migration execution failed
-//	ErrPolicyExportFailed    - Policy export failed
+// ## GoMetaError
 //
-// See types.go for the complete list of error codes.
+// Core error type with categorization and context:
+//
+//	type GoMetaError struct {
+//	    Category ErrorCategory // Error classification
+//	    Code     string        // Unique error code
+//	    Message  string        // Human-readable message
+//	    Cause    error         // Underlying error
+//	    Context  ErrorContext  // Additional context
+//	}
+//
+// Usage:
+//
+//	err := &GoMetaError{
+//	    Category: ErrorCategoryValidation,
+//	    Code:     "INVALID_MODEL",
+//	    Message:  "model validation failed",
+//	    Cause:    originalErr,
+//	    Context: ErrorContext{
+//	        Module:    "parser",
+//	        Operation: "ParseModel",
+//	        Metadata:  map[string]interface{}{"file": "user.go"},
+//	    },
+//	}
+//
+// ## Pipeline Errors
+//
+// Errors specific to pipeline execution:
+//
+//	// PipelineError represents module execution failure
+//	type PipelineError struct {
+//	    Module   string  // Module name
+//	    Stage    string  // Pipeline stage
+//	    Cause    error   // Underlying error
+//	}
+//
+//	// CircularDependencyError for dependency cycles
+//	type CircularDependencyError struct {
+//	    Cycle []string  // Module names in cycle
+//	}
+//
+// # Error Construction
+//
+// ## New Error Functions
+//
+//	// NewValidationError creates validation error
+//	func NewValidationError(field, message string) error
+//
+//	// NewPipelineError creates pipeline error
+//	func NewPipelineError(module, stage string, cause error) error
+//
+//	// NewPluginError creates plugin error
+//	func NewPluginError(pluginName, operation string, cause error) error
+//
+// ## Error Wrapping
+//
+//	// Wrap adds context to existing error
+//	func Wrap(err error, message string) error
+//
+//	// WrapWithContext adds rich context
+//	func WrapWithContext(err error, ctx ErrorContext) error
 //
 // # Recovery Strategies
 //
-// Each error carries a recovery suggestion:
+// ## Strategy Interface
 //
-//	RecoveryRetry            - Retry the operation
-//	RecoverySkip             - Skip this operation and continue
-//	RecoveryFallback         - Use default or fallback value
-//	RecoveryAbort            - Abort pipeline execution
-//	RecoveryManual           - Requires manual intervention
-//	RecoveryCircuitBreaker   - Use circuit breaker pattern
+//	type RecoveryStrategy interface {
+//	    // Recover attempts error recovery
+//	    Recover(ctx *core.Context, err error) error
 //
-// Recovery suggestions guide automated recovery logic and help developers make informed
-// decisions about error handling.
+//	    // CanRecover checks if recovery possible
+//	    CanRecover(err error) bool
 //
-// # Creating Errors
-//
-// Use factory functions to create structured errors:
-//
-//	// Simple error with code and message
-//	err := errors.New(errors.ErrInvalidConfig, "missing required field 'database'")
-//
-//	// Error with cause wrapping
-//	err := errors.Wrap(errors.ErrModuleInitFailed, "parser init failed", parseErr)
-//
-//	// Error with context
-//	err := errors.New(errors.ErrCircularDependency, "cycle detected").
-//	    WithContext("cycle", []string{"parser", "generator", "parser"}).
-//	    WithContext("module", "parser")
-//
-//	// Domain-specific errors
-//	err := errors.NewConfigError("invalid database URL")
-//	err := errors.NewDependencyError("circular dependency detected")
-//	err := errors.NewExecutionError("module processing failed")
-//
-// # Error Recovery
-//
-// The Recovery component provides systematic error handling with registered handlers:
-//
-//	recovery := errors.NewRecovery(logger)
-//
-//	// Register handler for specific error type
-//	recovery.Register(errors.ErrPluginLoadFailed, func(err error) error {
-//	    logger.Warn("Plugin load failed, continuing without plugin", "error", err)
-//	    return nil // Error handled, continue execution
-//	})
-//
-//	// Attempt to handle error
-//	if err := recovery.Handle(err); err != nil {
-//	    // Error was not handled, propagate it
-//	    return err
+//	    // Name returns strategy identifier
+//	    Name() string
 //	}
 //
-// # Retry Pattern
+// ## Built-in Strategies
 //
-// Automatic retry with exponential backoff:
+// ### Retry Strategy
 //
-//	// Retry function up to 3 times with exponential backoff
-//	result, err := errors.Retry(3, 100*time.Millisecond, func() (interface{}, error) {
-//	    return doSomething()
-//	})
-//	if err != nil {
-//	    return fmt.Errorf("operation failed after retries: %w", err)
+// Retry failed operations with exponential backoff:
+//
+//	strategy := &RetryStrategy{
+//	    MaxAttempts:    3,
+//	    InitialDelay:   100 * time.Millisecond,
+//	    MaxDelay:       5 * time.Second,
+//	    BackoffFactor:  2.0,
+//	    RetriableErrors: []ErrorCategory{
+//	        ErrorCategorySystem,
+//	        ErrorCategoryPlugin,
+//	    },
 //	}
 //
-// # Circuit Breaker Pattern
+//	err := strategy.Recover(ctx, originalError)
+//
+// ### Skip Strategy
+//
+// Skip failed module and continue:
+//
+//	strategy := &SkipStrategy{
+//	    SkippableCategories: []ErrorCategory{
+//	        ErrorCategoryModule,
+//	    },
+//	}
+//
+// ### Abort Strategy
+//
+// Stop pipeline on critical errors:
+//
+//	strategy := &AbortStrategy{
+//	    CriticalCategories: []ErrorCategory{
+//	        ErrorCategorySyntax,
+//	        ErrorCategoryConfiguration,
+//	    },
+//	}
+//
+// ### Fallback Strategy
+//
+// Use alternative implementation:
+//
+//	strategy := &FallbackStrategy{
+//	    FallbackFunc: func(ctx *core.Context, err error) error {
+//	        // Use cached data or default values
+//	        return useDefaultData(ctx)
+//	    },
+//	}
+//
+// # Circuit Breaker
+//
+// ## Pattern
 //
 // Prevent cascading failures with circuit breaker:
 //
-//	cb := errors.NewCircuitBreaker(
-//	    5,                  // Failure threshold
-//	    30*time.Second,     // Cooldown period
-//	    logger,
-//	)
-//
-//	// Execute with circuit breaker protection
-//	result, err := cb.Execute(func() (interface{}, error) {
-//	    return callExternalService()
-//	})
-//	if err != nil {
-//	    if err == errors.ErrCircuitBreakerOpen {
-//	        // Circuit is open, service unavailable
-//	        return useCache()
-//	    }
-//	    return err
+//	breaker := &CircuitBreaker{
+//	    Threshold:       5,              // Failures before opening
+//	    Timeout:         30 * time.Second, // Wait before retry
+//	    ResetTimeout:    60 * time.Second, // Reset after success
 //	}
 //
-// # Timeout Pattern
-//
-// Execute operations with timeout protection:
-//
-//	result, err := errors.WithTimeout(5*time.Second, func() (interface{}, error) {
-//	    return longRunningOperation()
-//	})
-//	if err == errors.ErrTimeout {
-//	    // Operation timed out
-//	    return handleTimeout()
-//	}
-//
-// # Error Inspection
-//
-// Utility functions for error analysis:
-//
-//	// Get error code
-//	code := errors.Code(err)
-//
-//	// Get error category
-//	category := errors.Category(err)
-//
-//	// Check if recoverable
-//	if errors.IsRecoverable(err) {
-//	    // Attempt recovery
-//	}
-//
-//	// Get recovery suggestion
-//	suggestion := errors.GetRecoverySuggestion(err)
-//
-//	// Get context data
-//	context := errors.GetContext(err)
-//	if module, ok := context["module"]; ok {
-//	    log.Printf("Error in module: %v", module)
-//	}
-//
-// # Error Aggregation
-//
-// Collect multiple errors and report them together:
-//
-//	collector := errors.NewCollector()
-//
-//	// Add errors as they occur
-//	collector.Add(parseError)
-//	collector.Add(validationError)
-//
-//	// Check if any errors occurred
-//	if collector.HasErrors() {
-//	    // Get aggregated error
-//	    return collector.Error()
-//	}
-//
-// # Panic Recovery
-//
-// Safe execution with automatic panic recovery:
-//
-//	err := errors.Recover(func() error {
-//	    // Code that might panic
+//	err := breaker.Execute(ctx, func() error {
 //	    return riskyOperation()
 //	})
-//	if err != nil {
-//	    if errors.Code(err) == errors.ErrPanicRecovered {
-//	        // Panic was recovered
-//	        logger.Error("Panic recovered", "error", err)
+//
+// ## States
+//
+//   - Closed: Normal operation
+//   - Open: Rejecting calls (failure threshold exceeded)
+//   - Half-Open: Testing if service recovered
+//
+// # Error Handling Patterns
+//
+// ## Validation Pattern
+//
+//	func validateModel(model *Model) error {
+//	    if model.Name == "" {
+//	        return NewValidationError("name", "name is required")
 //	    }
+//
+//	    if err := validateFields(model.Fields); err != nil {
+//	        return Wrap(err, "field validation failed")
+//	    }
+//
+//	    return nil
 //	}
 //
-// # Error Context
+// ## Pipeline Pattern
 //
-// Add rich contextual information for debugging:
-//
-//	err := errors.New(errors.ErrModuleProcessFailed, "processing failed").
-//	    WithContext("module", "parser").
-//	    WithContext("file", "models/user.go").
-//	    WithContext("line", 42).
-//	    WithContext("struct", "User")
-//
-//	// Context is included in logs automatically
-//	logger.Error("Module error", "error", err, "context", errors.GetContext(err))
-//
-// # Best Practices
-//
-// Error Creation:
-//   - Use appropriate error codes for classification
-//   - Provide clear, actionable error messages
-//   - Add context for debugging (file, line, values)
-//   - Wrap underlying errors with Wrap() to maintain cause chain
-//   - Mark errors as recoverable only if recovery is actually possible
-//
-// Error Handling:
-//   - Check error category to determine handling strategy
-//   - Respect recovery suggestions when implementing retry logic
-//   - Log context data for debugging and monitoring
-//   - Use error collectors for batch operations
-//   - Implement circuit breakers for external dependencies
-//
-// Error Propagation:
-//   - Return errors up the call stack with added context
-//   - Don't swallow errors silently
-//   - Log errors at appropriate levels (Error, Warn, Info)
-//   - Use recovery handlers for known error patterns
-//
-// Testing:
-//   - Test both success and error paths
-//   - Verify error codes and categories
-//   - Check context data is included
-//   - Test recovery handlers
-//   - Validate retry and circuit breaker behavior
-//
-// # Integration with Core
-//
-// The errors package integrates with the core pipeline:
-//
-//	// Module error handling
-//	func (m *MyModule) Process(ctx *core.Context) error {
+//	func (m *Module) Process(ctx *core.Context) error {
 //	    data, ok := ctx.Get("input")
 //	    if !ok {
-//	        return errors.New(errors.ErrModuleProcessFailed, "input data not found").
-//	            WithContext("module", m.Name()).
-//	            WithContext("expected_key", "input")
+//	        return NewPipelineError(m.Name(), "process",
+//	            fmt.Errorf("input not found"))
 //	    }
 //
-//	    // Process with retry
-//	    result, err := errors.Retry(3, 100*time.Millisecond, func() (interface{}, error) {
-//	        return m.processData(data)
-//	    })
+//	    result, err := m.process(data)
 //	    if err != nil {
-//	        return errors.Wrap(errors.ErrModuleProcessFailed, "data processing failed", err).
-//	            WithContext("module", m.Name())
+//	        return WrapWithContext(err, ErrorContext{
+//	            Module:    m.Name(),
+//	            Operation: "process",
+//	            Metadata:  map[string]interface{}{"input": data},
+//	        })
 //	    }
 //
 //	    ctx.Set("output", result)
 //	    return nil
 //	}
 //
-// # Error Logging
+// ## Recovery Pattern
 //
-// The package works seamlessly with structured logging:
+//	func executeWithRecovery(ctx *core.Context, fn func() error) error {
+//	    strategies := []RecoveryStrategy{
+//	        &RetryStrategy{MaxAttempts: 3},
+//	        &SkipStrategy{},
+//	        &FallbackStrategy{FallbackFunc: useDefaults},
+//	    }
 //
-//	if err != nil {
-//	    logger.Error("operation failed",
-//	        slog.String("error", err.Error()),
-//	        slog.String("code", string(errors.Code(err))),
-//	        slog.String("category", string(errors.Category(err))),
-//	        slog.Any("context", errors.GetContext(err)),
-//	        slog.Bool("recoverable", errors.IsRecoverable(err)),
-//	        slog.String("recovery", string(errors.GetRecoverySuggestion(err))),
-//	    )
+//	    err := fn()
+//	    if err == nil {
+//	        return nil
+//	    }
+//
+//	    for _, strategy := range strategies {
+//	        if strategy.CanRecover(err) {
+//	            if recoveryErr := strategy.Recover(ctx, err); recoveryErr == nil {
+//	                ctx.Logger.Info("recovered from error",
+//	                    "strategy", strategy.Name())
+//	                return nil
+//	            }
+//	        }
+//	    }
+//
+//	    return err
 //	}
 //
-// # Performance Considerations
+// # Error Formatting
 //
-//   - Error creation is relatively expensive (map allocation, string formatting)
-//   - Use error codes for comparison, not string matching
-//   - Context maps are copied on access to prevent mutation
-//   - Retry and circuit breaker add latency but improve reliability
-//   - Panic recovery has minimal overhead when no panic occurs
+// ## Error() String
 //
-// # Thread Safety
+//	err := &GoMetaError{
+//	    Category: ErrorCategoryValidation,
+//	    Code:     "INVALID_FIELD",
+//	    Message:  "field 'email' is invalid",
+//	}
 //
-//   - Error instances are immutable after creation (except WithContext)
-//   - Recovery handler registration is not thread-safe (register at startup)
-//   - Circuit breaker state is protected by mutex
-//   - Error collectors use mutex for thread-safe Add()
+//	fmt.Println(err)
+//	// Output: [VALIDATION] INVALID_FIELD: field 'email' is invalid
+//
+// ## Detailed Output
+//
+//	fmt.Printf("%+v", err)
+//	// Output:
+//	// [VALIDATION] INVALID_FIELD: field 'email' is invalid
+//	// Module: parser
+//	// Operation: ParseField
+//	// File: models/user.go:15
+//	// Caused by: invalid email format
+//
+// # Error Inspection
+//
+// ## Type Checking
+//
+//	// Check error category
+//	if IsValidationError(err) {
+//	    // Handle validation error
+//	}
+//
+//	// Check specific error
+//	var pipelineErr *PipelineError
+//	if errors.As(err, &pipelineErr) {
+//	    fmt.Println("Module:", pipelineErr.Module)
+//	}
+//
+// ## Context Extraction
+//
+//	ctx := GetErrorContext(err)
+//	if ctx != nil {
+//	    fmt.Println("Module:", ctx.Module)
+//	    fmt.Println("File:", ctx.Metadata["file"])
+//	}
+//
+// # Integration with Core
+//
+// The errors package integrates with core components:
+//
+//	// In Runtime
+//	func (r *Runtime) executeModule(ctx *core.Context, module core.Module) error {
+//	    if err := module.Process(ctx); err != nil {
+//	        // Try recovery strategies
+//	        if recovered := r.recover(ctx, err); recovered == nil {
+//	            return nil
+//	        }
+//
+//	        // Wrap with pipeline context
+//	        return NewPipelineError(module.Name(), r.currentStage, err)
+//	    }
+//	    return nil
+//	}
+//
+// # Best Practices
+//
+// ## Do's
+//
+//   - Always categorize errors appropriately
+//   - Provide detailed context with ErrorContext
+//   - Use recovery strategies for transient failures
+//   - Wrap errors to preserve stack trace
+//   - Log errors before returning
+//
+// ## Don'ts
+//
+//   - Don't ignore errors silently
+//   - Don't create new error types without categorization
+//   - Don't retry permanently failed operations
+//   - Don't swallow error context when wrapping
+//
+// # Testing
+//
+// ## Error Testing
+//
+//	func TestValidation(t *testing.T) {
+//	    err := validateModel(&Model{})
+//
+//	    if err == nil {
+//	        t.Fatal("expected validation error")
+//	    }
+//
+//	    if !IsValidationError(err) {
+//	        t.Errorf("expected validation error, got %T", err)
+//	    }
+//	}
+//
+// ## Recovery Testing
+//
+//	func TestRetryStrategy(t *testing.T) {
+//	    attempts := 0
+//	    strategy := &RetryStrategy{MaxAttempts: 3}
+//
+//	    err := strategy.Recover(ctx, func() error {
+//	        attempts++
+//	        if attempts < 3 {
+//	            return fmt.Errorf("transient error")
+//	        }
+//	        return nil
+//	    })
+//
+//	    if err != nil {
+//	        t.Errorf("expected recovery, got: %v", err)
+//	    }
+//	    if attempts != 3 {
+//	        t.Errorf("expected 3 attempts, got %d", attempts)
+//	    }
+//	}
+//
+// # See Also
+//
+//   - core.Context - For error context propagation
+//   - core.Runtime - For pipeline error handling
+//   - core.Logger - For error logging
 //
 // # Related Documentation
 //
-// For more information:
-//   - Error handling patterns: See CLAUDE.md
-//   - Module error handling: See core package documentation
-//   - Logging integration: See LOGGING.md
-//   - Detailed error reference: See README.md in this package
-//
-// # Package Dependencies
-//
-// External dependencies:
-//   - log/slog: Structured logging
-//   - sync: Thread synchronization
-//   - time: Timeout and retry timing
-//
-// Internal dependencies:
-//   - None (errors is a leaf package)
-//
-// The errors package has no internal dependencies to avoid circular dependency issues
-// and ensure it can be used throughout the GoMeta-HTTP codebase.
+//   - ARCHITECTURE.md - Error handling strategy
+//   - CLAUDE.md - Error handling patterns
+//   - docs/CORE_API.md - Core API error handling
 package errors

@@ -2,8 +2,8 @@ package core
 
 import (
 	"bytes"
+	"fmt"
 	"log/slog"
-	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -616,64 +616,70 @@ func TestEventBusMetricsFunction(t *testing.T) {
 
 // ExampleEventBus_Subscribe demonstrates subscribing to events
 func ExampleEventBus_Subscribe() {
-    logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-    bus := NewEventBus(logger)
+	logger := slog.New(slog.NewTextHandler(bytes.NewBuffer(nil), nil))
+	bus := NewEventBus(logger)
 
-    // Subscribe to an event
-    bus.Subscribe("module.complete", func(e Event) {
-        println("Module completed:", e.Source)
-    })
+	// Subscribe to event
+	bus.Subscribe("module.complete", func(e Event) {
+		fmt.Println("Module completed:", e.Source)
+	})
 
-    // Publish the event
-    bus.Publish("module.complete", "parser", nil)
+	// Publish event
+	bus.Publish("module.complete", "parser", map[string]interface{}{
+		"models_count": 5,
+	})
 
-    time.Sleep(50 * time.Millisecond) // Allow async delivery
+	time.Sleep(10 * time.Millisecond)
 
-    // Output:
-    // Module completed: parser
+	// Output:
+	// Module completed: parser
 }
 
 // ExampleEventBus_Publish demonstrates publishing events
 func ExampleEventBus_Publish() {
-    logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-    bus := NewEventBus(logger)
+	logger := slog.New(slog.NewTextHandler(bytes.NewBuffer(nil), nil))
+	bus := NewEventBus(logger)
 
-    // Subscribe
-    bus.Subscribe("data.processed", func(e Event) {
-        data := e.Data.(map[string]interface{})
-        count := data["count"].(int)
-        println("Processed count:", count)
-    })
+	// Counter to track received events
+	var count atomic.Int32
 
-    // Publish with data
-    bus.Publish("data.processed", "processor", map[string]interface{}{
-        "count": 42,
-    })
+	// Subscribe multiple handlers
+	bus.Subscribe("data.updated", func(e Event) {
+		count.Add(1)
+	})
 
-    time.Sleep(50 * time.Millisecond)
+	bus.Subscribe("data.updated", func(e Event) {
+		count.Add(1)
+	})
 
-    // Output:
-    // Processed count: 42
+	// Publish event - both handlers receive it
+	bus.Publish("data.updated", "database", nil)
+
+	time.Sleep(10 * time.Millisecond)
+	fmt.Println("Handlers notified:", count.Load())
+
+	// Output:
+	// Handlers notified: 2
 }
 
 // ExampleNewEventBus demonstrates creating an EventBus
 func ExampleNewEventBus() {
-    // Create logger
-    logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	// Create logger
+	logger := slog.New(slog.NewTextHandler(bytes.NewBuffer(nil), nil))
 
-    // Create event bus
-    bus := NewEventBus(logger)
+	// Create event bus
+	bus := NewEventBus(logger)
 
-    // Subscribe to events
-    bus.Subscribe("app.start", func(e Event) {
-        println("Application started")
-    })
+	// Subscribe to events
+	bus.Subscribe("app.started", func(e Event) {
+		fmt.Println("Application started")
+	})
 
-    // Publish events
-    bus.Publish("app.start", "main", nil)
+	// Publish event
+	bus.Publish("app.started", "main", nil)
 
-    time.Sleep(50 * time.Millisecond)
+	time.Sleep(10 * time.Millisecond)
 
-    // Output:
-    // Application started
+	// Output:
+	// Application started
 }
