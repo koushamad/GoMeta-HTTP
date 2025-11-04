@@ -130,7 +130,8 @@ type Comment struct {
 	if !ok {
 		t.Fatal("parser.structs not found in context")
 	}
-	t.Logf("✓ Parsed %d structs", len(structs.([]interface{})))
+	parsedStructs := structs.([]*parser.StructDefinition)
+	t.Logf("✓ Parsed %d structs", len(parsedStructs))
 
 	// ===== STEP 2: Load Templates =====
 	t.Log("=== Step 2: Template ===")
