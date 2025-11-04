@@ -68,7 +68,8 @@ type Document struct {
 	if !ok {
 		t.Fatal("parser.structs not found in context")
 	}
-	t.Logf("Parsed %d structs", len(structs.([]interface{})))
+	parsedStructs := structs.([]*parser.StructDefinition)
+	t.Logf("Parsed %d structs", len(parsedStructs))
 
 	// Step 2: Generate policies
 	policyModule := policy.NewPolicyModule()
@@ -360,7 +361,8 @@ type Category struct {
 		t.Fatal("parser.structs not found in context")
 	}
 
-	structCount := len(structs.([]interface{}))
+	parsedStructs := structs.([]*parser.StructDefinition)
+	structCount := len(parsedStructs)
 	if structCount != len(models) {
 		t.Errorf("expected %d structs, got %d", len(models), structCount)
 	}

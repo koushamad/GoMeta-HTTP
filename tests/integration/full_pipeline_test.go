@@ -240,8 +240,8 @@ func TestMigrationModule(t *testing.T) {
 	// Set up mock parser output
 	mockStructs := []*parser.EnrichedStruct{
 		{
-			StructDef: &parser.StructDefinition{Name: "User"},
-			Fields: []*parser.EnrichedField{
+			StructDefinition: &parser.StructDefinition{Name: "User"},
+			EnrichedFields: []*parser.EnrichedField{
 				{FieldDefinition: &parser.FieldDefinition{Name: "ID", Type: "uint"}},
 				{FieldDefinition: &parser.FieldDefinition{Name: "Email", Type: "string"}},
 			},
@@ -261,7 +261,7 @@ func TestMigrationModule(t *testing.T) {
 	}
 
 	// Verify output
-	if _, ok := ctx.Get("migration.result"); !ok {
+	if _, ok := ctx.Get("migration.all"); !ok {
 		t.Fatal("Migration did not produce result")
 	}
 
@@ -279,8 +279,8 @@ func TestPolicyModule(t *testing.T) {
 	// Set up mock data
 	mockStructs := []*parser.EnrichedStruct{
 		{
-			StructDef: &parser.StructDefinition{Name: "User"},
-			Fields: []*parser.EnrichedField{
+			StructDefinition: &parser.StructDefinition{Name: "User"},
+			EnrichedFields: []*parser.EnrichedField{
 				{FieldDefinition: &parser.FieldDefinition{Name: "ID", Type: "uint"}},
 				{FieldDefinition: &parser.FieldDefinition{Name: "Role", Type: "string"}},
 			},
@@ -299,7 +299,7 @@ func TestPolicyModule(t *testing.T) {
 	}
 
 	// Verify output
-	if _, ok := ctx.Get("policy.result"); !ok {
+	if _, ok := ctx.Get("policy.generated"); !ok {
 		t.Fatal("Policy did not produce result")
 	}
 
@@ -317,8 +317,8 @@ func TestAdminModule(t *testing.T) {
 	// Set up mock data
 	mockStructs := []*parser.EnrichedStruct{
 		{
-			StructDef: &parser.StructDefinition{Name: "User"},
-			Fields: []*parser.EnrichedField{
+			StructDefinition: &parser.StructDefinition{Name: "User"},
+			EnrichedFields: []*parser.EnrichedField{
 				{FieldDefinition: &parser.FieldDefinition{Name: "ID", Type: "uint"}},
 				{FieldDefinition: &parser.FieldDefinition{Name: "Name", Type: "string"}},
 			},
@@ -337,7 +337,7 @@ func TestAdminModule(t *testing.T) {
 	}
 
 	// Verify output
-	if _, ok := ctx.Get("admin.result"); !ok {
+	if _, ok := ctx.Get("admin.generated"); !ok {
 		t.Fatal("Admin did not produce result")
 	}
 
@@ -355,8 +355,8 @@ func TestCLIModule(t *testing.T) {
 	// Set up mock data
 	mockStructs := []*parser.EnrichedStruct{
 		{
-			StructDef: &parser.StructDefinition{Name: "User"},
-			Fields: []*parser.EnrichedField{
+			StructDefinition: &parser.StructDefinition{Name: "User"},
+			EnrichedFields: []*parser.EnrichedField{
 				{FieldDefinition: &parser.FieldDefinition{Name: "ID", Type: "uint"}},
 				{FieldDefinition: &parser.FieldDefinition{Name: "Name", Type: "string"}},
 			},
@@ -375,7 +375,7 @@ func TestCLIModule(t *testing.T) {
 	}
 
 	// Verify output
-	if _, ok := ctx.Get("cli.result"); !ok {
+	if _, ok := ctx.Get("cli.generated"); !ok {
 		t.Fatal("CLI did not produce result")
 	}
 
