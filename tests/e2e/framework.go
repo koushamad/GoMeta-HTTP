@@ -56,6 +56,11 @@ func NewE2EEnvironment(t *testing.T, projectName string) *E2ETestEnvironment {
 		t.Fatalf("failed to open database: %v", err)
 	}
 
+	// Enable foreign key constraints (SQLite has them disabled by default)
+	if _, err := db.Exec("PRAGMA foreign_keys = ON"); err != nil {
+		t.Fatalf("failed to enable foreign keys: %v", err)
+	}
+
 	env := &E2ETestEnvironment{
 		T:      t,
 		TmpDir: tmpDir,

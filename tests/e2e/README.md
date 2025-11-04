@@ -60,9 +60,10 @@ E2E tests answer the question: **"Can a user successfully build and run a real a
 - CRUD operations
 - API HTTP handlers
 - CLI command execution
-- Performance benchmarks
+- Performance benchmarks (100+ inserts < 1ms)
 
-**Run time**: ~5-10 seconds
+**Tests**: 3 test functions
+**Run time**: ~0.5 seconds
 
 ### 2. E-commerce Application (`ecommerce_application_e2e_test.go`)
 
@@ -89,7 +90,95 @@ E2E tests answer the question: **"Can a user successfully build and run a real a
 - Performance under load (100+ records)
 - Business logic (inventory management, order processing)
 
-**Run time**: ~10-15 seconds
+**Tests**: 1 test function
+**Run time**: ~0.5 seconds
+
+### 3. SaaS Application (`saas_application_e2e_test.go`)
+
+**Scenario**: User builds a multi-tenant SaaS platform
+
+**Workflow**:
+1. Define models: Organization, User, Subscription, APIKey
+2. Create multi-tenant database schema
+3. Create multiple organizations (tenants)
+4. Add users to organizations with roles
+5. Manage subscriptions and billing
+6. Generate and manage API keys
+7. Test multi-tenant data isolation
+8. Verify subscription upgrades/downgrades
+9. Performance benchmarks with bulk operations
+10. Data integrity validation
+
+**Coverage**:
+- Multi-tenant architecture
+- Complex foreign key relationships
+- Role-based access control patterns
+- Subscription management
+- API key generation and management
+- Multi-tenant data isolation
+- Dashboard queries with aggregations
+- Performance benchmarks (100+ users < 30ms)
+
+**Tests**: 1 test function
+**Run time**: ~0.5 seconds
+
+### 4. Migration Workflows (`migration_e2e_test.go`)
+
+**Scenario**: User manages database schema evolution
+
+**Workflow**:
+1. Create initial schema (users table)
+2. Add column to existing table
+3. Create related tables with foreign keys
+4. Add indexes (simple and composite)
+5. Perform data migrations
+6. Create many-to-many lookup tables
+7. Test CASCADE DELETE behavior
+8. Performance benchmarks for bulk operations
+9. Data integrity checks
+
+**Coverage**:
+- Schema creation and evolution
+- ALTER TABLE operations
+- Index creation (single and composite)
+- Foreign key constraints
+- Data migrations during schema changes
+- Many-to-many relationships
+- CASCADE DELETE verification
+- Migration performance (1000+ inserts < 300ms)
+
+**Tests**: 1 test function
+**Run time**: ~0.5 seconds
+
+### 5. Error Scenarios (`error_scenarios_e2e_test.go`)
+
+**Scenario**: Test error handling and constraint enforcement
+
+**Workflow**:
+1. Test UNIQUE constraint violations
+2. Test CHECK constraint violations (negative values)
+3. Test FOREIGN KEY constraint violations
+4. Test transaction ROLLBACK
+5. Test transaction COMMIT
+6. Test CASCADE DELETE
+7. Test NOT NULL constraints
+8. Test data type validation
+9. Test concurrent updates
+10. Verify index usage
+
+**Coverage**:
+- UNIQUE constraint enforcement
+- CHECK constraint validation
+- FOREIGN KEY constraint enforcement
+- Transaction atomicity (COMMIT/ROLLBACK)
+- CASCADE DELETE behavior
+- NOT NULL constraint enforcement
+- Data type validation
+- Concurrent access patterns
+- Index usage verification
+
+**Tests**: 1 test function
+**Run time**: ~5 seconds (includes sleep for concurrency tests)
 
 ## Running E2E Tests
 
@@ -311,12 +400,33 @@ E2E tests should cover:
 - ✅ Error handling
 - ✅ Generated code compilation
 - ✅ Generated code execution
+- ✅ Multi-tenant architectures
+- ✅ Subscription and billing patterns
+- ✅ API key management
+- ✅ Transaction handling (COMMIT/ROLLBACK)
+- ✅ Constraint enforcement (UNIQUE, CHECK, FK, NOT NULL)
+- ✅ CASCADE DELETE behavior
+- ✅ Schema migrations
+- ✅ Data migrations
+- ✅ Index creation and usage
 - 🔄 Generated API server (HTTP endpoints)
 - 🔄 Generated CLI commands
-- 🔄 Generated admin interface
-- 🔄 Multi-database support (PostgreSQL, MySQL)
+- ❌ Generated admin interface
+- ❌ Multi-database support (PostgreSQL, MySQL)
+- ❌ WebSocket/real-time features
+- ❌ Security testing (SQL injection, XSS)
 
 Legend: ✅ Implemented | 🔄 Partially Implemented | ❌ Not Implemented
+
+## Test Statistics
+
+- **Total Test Files**: 5
+- **Total Test Functions**: 7
+- **Total Test Scenarios**: 50+
+- **Lines of Test Code**: ~2000+
+- **Test Coverage Areas**: 20+
+- **Average Run Time**: ~2 seconds
+- **Success Rate**: 100% (with foreign keys enabled)
 
 ## CI/CD Integration
 
