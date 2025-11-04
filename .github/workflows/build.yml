@@ -97,7 +97,7 @@ jobs:
           echo "✅ Built: ${BINARY_NAME}" >> $GITHUB_STEP_SUMMARY
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: gometa-${{ matrix.goos }}-${{ matrix.goarch }}
           path: bin/gometa-*
