@@ -106,13 +106,16 @@ type Comment struct {
 	// Track module execution order and events
 	executionOrder := []string{}
 	eventLog := []string{}
+	var eventLogMutex sync.Mutex
 
 	// Subscribe to all module events
 	moduleNames := []string{"parser", "template", "generator", "migration", "policy", "admin", "cli", "builder", "compiler"}
 	for _, moduleName := range moduleNames {
 		eventName := moduleName + ".complete"
 		ctx.EventBus.Subscribe(eventName, func(event core.Event) {
+			eventLogMutex.Lock()
 			eventLog = append(eventLog, event.Source)
+			eventLogMutex.Unlock()
 			t.Logf("Event: %s from %s", eventName, event.Source)
 		})
 	}
