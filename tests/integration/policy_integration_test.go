@@ -361,12 +361,8 @@ type Category struct {
 		t.Fatal("parser.structs not found in context")
 	}
 
-<<<<<<< HEAD
 	parsedStructs := structs.([]*parser.StructDefinition)
 	structCount := len(parsedStructs)
-=======
-	structCount := len(structs.([]*parser.StructDefinition))
->>>>>>> 5448e8d (fix: update integration tests to use correct EnrichedStruct field names)
 	if structCount != len(models) {
 		t.Errorf("expected %d structs, got %d", len(models), structCount)
 	}
