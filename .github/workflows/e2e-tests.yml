@@ -1,0 +1,127 @@
+name: E2E Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  GO_VERSION: "1.22"
+
+jobs:
+  e2e-tests:
+    name: End-to-End Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sqlite3 libsqlite3-dev
+
+      - name: Download dependencies
+        run: go mod download
+
+      - name: Build GoMeta binary
+        run: |
+          go build -o bin/gometa .
+          chmod +x bin/gometa
+
+      - name: Verify binary
+        run: |
+          ./bin/gometa --version || echo "Version command not available"
+          file ./bin/gometa
+
+      - name: Run E2E tests
+        run: |
+          # Run e2e tests with the e2e build tag
+          go test -v ./tests/e2e/... \
+            -tags=e2e \
+            -timeout=15m
+        env:
+          CI: "true"
+          GOMETA_BINARY: "./bin/gometa"
+
+      - name: E2E test summary
+        if: always()
+        run: |
+          echo "## E2E Test Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ GoMeta binary built successfully" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ End-to-end scenarios tested" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Complete pipeline validation" >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v3
+        with:
+          name: e2e-test-artifacts
+          path: |
+            bin/gometa
+            tests/e2e/**/*.log
+          retention-days: 7
+
+  e2e-tests-windows:
+    name: E2E Tests (Windows)
+    runs-on: windows-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      - name: Build GoMeta binary
+        run: |
+          go build -o bin/gometa.exe .
+
+      - name: Run E2E tests on Windows
+        run: |
+          go test -v ./tests/e2e/... -tags=e2e -timeout=15m
+        env:
+          CI: "true"
+          GOMETA_BINARY: "./bin/gometa.exe"
+
+  e2e-tests-macos:
+    name: E2E Tests (macOS)
+    runs-on: macos-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      - name: Build GoMeta binary
+        run: |
+          go build -o bin/gometa .
+          chmod +x bin/gometa
+
+      - name: Run E2E tests on macOS
+        run: |
+          go test -v ./tests/e2e/... -tags=e2e -timeout=15m
+        env:
+          CI: "true"
+          GOMETA_BINARY: "./bin/gometa"

@@ -99,7 +99,7 @@ Co-Authored-By: GitHub Actions <github-actions[bot]@users.noreply.github.com>"
         uses: fountainhead/action-wait-for-check@v1.1.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          checkName: "Build & Test"
+          checkName: "Unit Tests"
           ref: ${{ github.head_ref }}
           timeoutSeconds: 600
           intervalSeconds: 10
