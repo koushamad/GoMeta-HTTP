@@ -158,7 +158,7 @@ func (e *BuildExecutor) calculateChecksum(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }() // Explicitly ignore close error for read-only operations
 
 	hash := sha256.New()
 	if _, err := io.Copy(hash, file); err != nil {
