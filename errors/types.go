@@ -5,20 +5,20 @@ type ErrorCode string
 
 // Error code constants for all GoMeta-specific errors
 const (
-	ErrCodeInvalidConfig     ErrorCode = "ERR_INVALID_CONFIG"
-	ErrCodeModuleNotFound    ErrorCode = "ERR_MODULE_NOT_FOUND"
-	ErrCodeModuleLoadFailed  ErrorCode = "ERR_MODULE_LOAD_FAILED"
-	ErrCodeNotFound          ErrorCode = "ERR_NOT_FOUND"
-	ErrCodeInvalidInput      ErrorCode = "ERR_INVALID_INPUT"
-	ErrCodeInternal          ErrorCode = "ERR_INTERNAL"
-	ErrCodeDatabase          ErrorCode = "ERR_DATABASE"
-	ErrCodeFileSystem        ErrorCode = "ERR_FILE_SYSTEM"
-	ErrCodeUnauthorized      ErrorCode = "ERR_UNAUTHORIZED"
-	ErrCodeDependencyFailed  ErrorCode = "ERR_DEPENDENCY_FAILED"
-	ErrCodeCircularDep       ErrorCode = "ERR_CIRCULAR_DEPENDENCY"
-	ErrCodeValidationFailed  ErrorCode = "ERR_VALIDATION_FAILED"
-	ErrCodeCircuitOpen       ErrorCode = "ERR_CIRCUIT_OPEN"
-	ErrCodeRetryExhausted    ErrorCode = "ERR_RETRY_EXHAUSTED"
+	ErrCodeInvalidConfig    ErrorCode = "ERR_INVALID_CONFIG"
+	ErrCodeModuleNotFound   ErrorCode = "ERR_MODULE_NOT_FOUND"
+	ErrCodeModuleLoadFailed ErrorCode = "ERR_MODULE_LOAD_FAILED"
+	ErrCodeNotFound         ErrorCode = "ERR_NOT_FOUND"
+	ErrCodeInvalidInput     ErrorCode = "ERR_INVALID_INPUT"
+	ErrCodeInternal         ErrorCode = "ERR_INTERNAL"
+	ErrCodeDatabase         ErrorCode = "ERR_DATABASE"
+	ErrCodeFileSystem       ErrorCode = "ERR_FILE_SYSTEM"
+	ErrCodeUnauthorized     ErrorCode = "ERR_UNAUTHORIZED"
+	ErrCodeDependencyFailed ErrorCode = "ERR_DEPENDENCY_FAILED"
+	ErrCodeCircularDep      ErrorCode = "ERR_CIRCULAR_DEPENDENCY"
+	ErrCodeValidationFailed ErrorCode = "ERR_VALIDATION_FAILED"
+	ErrCodeCircuitOpen      ErrorCode = "ERR_CIRCUIT_OPEN"
+	ErrCodeRetryExhausted   ErrorCode = "ERR_RETRY_EXHAUSTED"
 )
 
 // ErrorCategory represents the category of an error for handling and recovery decisions
@@ -64,9 +64,9 @@ type ErrorWithContext interface {
 
 // ErrorMetadata provides metadata about an error for analysis and logging
 type ErrorMetadata struct {
-	Code       ErrorCode
-	Category   ErrorCategory
+	Code        ErrorCode
+	Category    ErrorCategory
 	Recoverable bool
-	Message    string
-	StackTrace string
+	Message     string
+	StackTrace  string
 }

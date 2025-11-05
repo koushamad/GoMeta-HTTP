@@ -2,7 +2,6 @@ package commandreg
 
 import (
 	"fmt"
-
 )
 
 // KingpinGenerator generates alecthomas/kingpin code

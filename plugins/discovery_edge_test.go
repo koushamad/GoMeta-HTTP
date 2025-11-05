@@ -197,7 +197,7 @@ func TestPluginDiscovery_InvalidManifests(t *testing.T) {
 			errorContains:   "",
 		},
 		{
-			name: "missing required fields",
+			name:            "missing required fields",
 			manifestContent: `name: test`,
 			expectError:     false, // Parsed but marked invalid
 			errorContains:   "",

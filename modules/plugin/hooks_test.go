@@ -474,7 +474,7 @@ func TestEvent_String(t *testing.T) {
 // TestEvent_IsLifecycleEvent tests lifecycle event detection
 func TestEvent_IsLifecycleEvent(t *testing.T) {
 	tests := []struct {
-		eventType  EventType
+		eventType   EventType
 		isLifecycle bool
 	}{
 		{EventBeforeLoad, true},

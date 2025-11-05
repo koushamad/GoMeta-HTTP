@@ -15,17 +15,17 @@ import (
 
 // MockModule is a test implementation of Module interface
 type MockModule struct {
-	name          string
-	dependencies  []string
-	priority      int
-	initCalled    bool
-	processCalled bool
+	name           string
+	dependencies   []string
+	priority       int
+	initCalled     bool
+	processCalled  bool
 	shutdownCalled bool
-	initErr       error
-	processErr    error
-	shutdownErr   error
-	processDelay  time.Duration
-	mu            sync.Mutex
+	initErr        error
+	processErr     error
+	shutdownErr    error
+	processDelay   time.Duration
+	mu             sync.Mutex
 }
 
 // NewMockModule creates a new mock module
@@ -108,11 +108,11 @@ func (m *MockModule) WasProcessCalled() bool {
 
 func TestNewStage(t *testing.T) {
 	tests := []struct {
-		name     string
+		name      string
 		stageName string
-		modules  []Module
-		wantName string
-		wantLen  int
+		modules   []Module
+		wantName  string
+		wantLen   int
 	}{
 		{
 			name:      "empty stage",

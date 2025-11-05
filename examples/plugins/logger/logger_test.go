@@ -381,8 +381,8 @@ func TestLoggerPlugin_WithFields(t *testing.T) {
 		Level:   "info",
 		Message: "Test with fields",
 		Fields: map[string]interface{}{
-			"request_id": "abc123",
-			"user_id":    456,
+			"request_id":  "abc123",
+			"user_id":     456,
 			"duration_ms": 125.5,
 		},
 	}

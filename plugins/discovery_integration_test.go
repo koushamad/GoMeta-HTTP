@@ -69,8 +69,8 @@ func TestNewDiscoveryIntegration(t *testing.T) {
 			name:            "with custom manager config",
 			discoveryConfig: nil,
 			managerConfig: &manager.ManagerConfig{
-				MaxPlugins:      20,
-				EnableMetrics:   true,
+				MaxPlugins:          20,
+				EnableMetrics:       true,
 				HealthCheckInterval: 1 * time.Minute,
 			},
 			check: func(t *testing.T, di *DiscoveryIntegration) {

@@ -76,14 +76,14 @@ type LifecycleEventHandler func(event LifecycleEvent)
 
 // LifecycleEventBus manages lifecycle event distribution
 type LifecycleEventBus struct {
-	mu        sync.RWMutex
-	handlers  map[LifecycleEventType][]LifecycleEventHandler
+	mu          sync.RWMutex
+	handlers    map[LifecycleEventType][]LifecycleEventHandler
 	allHandlers []LifecycleEventHandler
-	asyncMode bool
-	buffer    chan LifecycleEvent
-	workers   int
-	wg        sync.WaitGroup
-	ctx       chan struct{}
+	asyncMode   bool
+	buffer      chan LifecycleEvent
+	workers     int
+	wg          sync.WaitGroup
+	ctx         chan struct{}
 }
 
 // NewLifecycleEventBus creates a new event bus
@@ -219,10 +219,10 @@ func (bus *LifecycleEventBus) GetStats() map[string]interface{} {
 	defer bus.mu.RUnlock()
 
 	stats := map[string]interface{}{
-		"async_mode":        bus.asyncMode,
-		"total_handlers":    len(bus.allHandlers),
-		"event_types":       len(bus.handlers),
-		"workers":           bus.workers,
+		"async_mode":     bus.asyncMode,
+		"total_handlers": len(bus.allHandlers),
+		"event_types":    len(bus.handlers),
+		"workers":        bus.workers,
 	}
 
 	if bus.asyncMode {
@@ -242,16 +242,16 @@ func (bus *LifecycleEventBus) GetStats() map[string]interface{} {
 
 // LifecycleHookManager manages lifecycle hooks with validation
 type LifecycleHookManager struct {
-	mu              sync.RWMutex
-	beforeInitHooks []LifecycleHook
-	afterInitHooks  []LifecycleHook
-	beforeStartHooks []LifecycleHook
-	afterStartHooks []LifecycleHook
-	beforeStopHooks []LifecycleHook
-	afterStopHooks  []LifecycleHook
+	mu                 sync.RWMutex
+	beforeInitHooks    []LifecycleHook
+	afterInitHooks     []LifecycleHook
+	beforeStartHooks   []LifecycleHook
+	afterStartHooks    []LifecycleHook
+	beforeStopHooks    []LifecycleHook
+	afterStopHooks     []LifecycleHook
 	beforeDestroyHooks []LifecycleHook
-	afterDestroyHooks []LifecycleHook
-	validationHooks map[string]ValidationHook
+	afterDestroyHooks  []LifecycleHook
+	validationHooks    map[string]ValidationHook
 }
 
 // LifecycleHook is a function executed at lifecycle points
@@ -263,15 +263,15 @@ type ValidationHook func(plugin string, operation string) error
 // NewLifecycleHookManager creates a new hook manager
 func NewLifecycleHookManager() *LifecycleHookManager {
 	return &LifecycleHookManager{
-		beforeInitHooks: make([]LifecycleHook, 0),
-		afterInitHooks:  make([]LifecycleHook, 0),
-		beforeStartHooks: make([]LifecycleHook, 0),
-		afterStartHooks: make([]LifecycleHook, 0),
-		beforeStopHooks: make([]LifecycleHook, 0),
-		afterStopHooks:  make([]LifecycleHook, 0),
+		beforeInitHooks:    make([]LifecycleHook, 0),
+		afterInitHooks:     make([]LifecycleHook, 0),
+		beforeStartHooks:   make([]LifecycleHook, 0),
+		afterStartHooks:    make([]LifecycleHook, 0),
+		beforeStopHooks:    make([]LifecycleHook, 0),
+		afterStopHooks:     make([]LifecycleHook, 0),
 		beforeDestroyHooks: make([]LifecycleHook, 0),
-		afterDestroyHooks: make([]LifecycleHook, 0),
-		validationHooks: make(map[string]ValidationHook),
+		afterDestroyHooks:  make([]LifecycleHook, 0),
+		validationHooks:    make(map[string]ValidationHook),
 	}
 }
 

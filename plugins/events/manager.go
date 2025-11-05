@@ -13,16 +13,16 @@ import (
 
 // Manager is the central event management system
 type Manager struct {
-	registry       *HookRegistry
-	dispatcher     *Dispatcher
-	subscriptions  map[string]*subscription
-	deadLetter     *DeadLetterQueue
-	logger         *slog.Logger
-	stats          *ManagerStats
-	mu             sync.RWMutex
-	started        atomic.Bool
-	ctx            context.Context
-	cancel         context.CancelFunc
+	registry      *HookRegistry
+	dispatcher    *Dispatcher
+	subscriptions map[string]*subscription
+	deadLetter    *DeadLetterQueue
+	logger        *slog.Logger
+	stats         *ManagerStats
+	mu            sync.RWMutex
+	started       atomic.Bool
+	ctx           context.Context
+	cancel        context.CancelFunc
 }
 
 // subscription represents an event subscription
@@ -37,20 +37,20 @@ type subscription struct {
 
 // ManagerStats tracks manager statistics
 type ManagerStats struct {
-	StartTime        time.Time
-	TotalPublished   atomic.Int64
-	TotalSubscribed  atomic.Int64
+	StartTime           time.Time
+	TotalPublished      atomic.Int64
+	TotalSubscribed     atomic.Int64
 	ActiveSubscriptions atomic.Int32
-	TotalErrors      atomic.Int64
-	EventRate        *RateCalculator
+	TotalErrors         atomic.Int64
+	EventRate           *RateCalculator
 }
 
 // ManagerConfig configures the event manager
 type ManagerConfig struct {
-	QueueSize        int
-	Workers          int
-	DeadLetterSize   int
-	Logger           *slog.Logger
+	QueueSize      int
+	Workers        int
+	DeadLetterSize int
+	Logger         *slog.Logger
 }
 
 // DefaultManagerConfig returns default configuration
@@ -506,9 +506,9 @@ func (s *subscription) Cancel() error {
 
 // RateCalculator calculates event rates
 type RateCalculator struct {
-	window   time.Duration
-	samples  []rateSample
-	mu       sync.Mutex
+	window  time.Duration
+	samples []rateSample
+	mu      sync.Mutex
 }
 
 type rateSample struct {

@@ -62,63 +62,63 @@ func TestGenerateStandardActions(t *testing.T) {
 // TestGenerateCustomAction tests custom action generation
 func TestGenerateCustomAction(t *testing.T) {
 	tests := []struct {
-		name              string
-		entityName        string
-		tableName         string
-		methodName        string
-		methodDoc         string
-		expectedScope     ActionScope
-		expectedMethod    string
+		name               string
+		entityName         string
+		tableName          string
+		methodName         string
+		methodDoc          string
+		expectedScope      ActionScope
+		expectedMethod     string
 		expectConfirmation bool
 	}{
 		{
-			name:              "approve action",
-			entityName:        "Post",
-			tableName:         "posts",
-			methodName:        "Approve",
-			methodDoc:         "Approve a post",
-			expectedScope:     ScopeSingle,
-			expectedMethod:    "POST",
+			name:               "approve action",
+			entityName:         "Post",
+			tableName:          "posts",
+			methodName:         "Approve",
+			methodDoc:          "Approve a post",
+			expectedScope:      ScopeSingle,
+			expectedMethod:     "POST",
 			expectConfirmation: false,
 		},
 		{
-			name:              "delete action",
-			entityName:        "User",
-			tableName:         "users",
-			methodName:        "SoftDelete",
-			methodDoc:         "Soft delete a user",
-			expectedScope:     ScopeSingle,
-			expectedMethod:    "POST",
+			name:               "delete action",
+			entityName:         "User",
+			tableName:          "users",
+			methodName:         "SoftDelete",
+			methodDoc:          "Soft delete a user",
+			expectedScope:      ScopeSingle,
+			expectedMethod:     "POST",
 			expectConfirmation: true,
 		},
 		{
-			name:              "bulk action",
-			entityName:        "Post",
-			tableName:         "posts",
-			methodName:        "BulkPublish",
-			methodDoc:         "Publish multiple posts",
-			expectedScope:     ScopeBulk,
-			expectedMethod:    "POST",
+			name:               "bulk action",
+			entityName:         "Post",
+			tableName:          "posts",
+			methodName:         "BulkPublish",
+			methodDoc:          "Publish multiple posts",
+			expectedScope:      ScopeBulk,
+			expectedMethod:     "POST",
 			expectConfirmation: false,
 		},
 		{
-			name:              "export action",
-			entityName:        "User",
-			tableName:         "users",
-			methodName:        "ExportUsers",
-			methodDoc:         "Export all users",
-			expectedScope:     ScopeGlobal,
-			expectedMethod:    "POST",
+			name:               "export action",
+			entityName:         "User",
+			tableName:          "users",
+			methodName:         "ExportUsers",
+			methodDoc:          "Export all users",
+			expectedScope:      ScopeGlobal,
+			expectedMethod:     "POST",
 			expectConfirmation: false,
 		},
 		{
-			name:              "get action",
-			entityName:        "Report",
-			tableName:         "reports",
-			methodName:        "GetStatistics",
-			methodDoc:         "Get report statistics",
-			expectedScope:     ScopeSingle,
-			expectedMethod:    "GET",
+			name:               "get action",
+			entityName:         "Report",
+			tableName:          "reports",
+			methodName:         "GetStatistics",
+			methodDoc:          "Get report statistics",
+			expectedScope:      ScopeSingle,
+			expectedMethod:     "GET",
 			expectConfirmation: false,
 		},
 	}

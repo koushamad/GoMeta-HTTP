@@ -121,10 +121,10 @@ func (gp *GeneratorPlugin) handleGenerate(ctx context.Context, input *plugin.Plu
 
 	// Create output
 	outputData := map[string]interface{}{
-		"code":       generatedCode,
-		"lines":      10,
-		"template":   generateInput.Template,
-		"timestamp":  time.Now().Unix(),
+		"code":      generatedCode,
+		"lines":     10,
+		"template":  generateInput.Template,
+		"timestamp": time.Now().Unix(),
 	}
 
 	outputJSON, err := json.Marshal(outputData)
@@ -156,7 +156,7 @@ func (gp *GeneratorPlugin) handleGenerate(ctx context.Context, input *plugin.Plu
 func (gp *GeneratorPlugin) handleValidate(ctx context.Context, input *plugin.PluginInput, metrics *plugin.ExecutionMetrics) (*plugin.PluginOutput, error) {
 	// Parse input data
 	var validateInput struct {
-		Code  string `json:"code"`
+		Code  string   `json:"code"`
 		Rules []string `json:"rules"`
 	}
 
@@ -175,10 +175,10 @@ func (gp *GeneratorPlugin) handleValidate(ctx context.Context, input *plugin.Plu
 
 	// Create output
 	outputData := map[string]interface{}{
-		"valid":      len(warnings) == 0,
-		"warnings":   warnings,
-		"lines":      len(validateInput.Code) / 80, // Rough estimate
-		"timestamp":  time.Now().Unix(),
+		"valid":     len(warnings) == 0,
+		"warnings":  warnings,
+		"lines":     len(validateInput.Code) / 80, // Rough estimate
+		"timestamp": time.Now().Unix(),
 	}
 
 	outputJSON, err := json.Marshal(outputData)
@@ -222,9 +222,9 @@ func (gp *GeneratorPlugin) handleTransform(ctx context.Context, input *plugin.Pl
 
 	// Create output
 	outputData := map[string]interface{}{
-		"output":     transformed,
-		"transform":  transformInput.Transform,
-		"timestamp":  time.Now().Unix(),
+		"output":    transformed,
+		"transform": transformInput.Transform,
+		"timestamp": time.Now().Unix(),
 	}
 
 	outputJSON, err := json.Marshal(outputData)
@@ -292,12 +292,12 @@ func (gp *GeneratorPlugin) ProtocolVersion() int {
 // Metadata returns the plugin's metadata
 func (gp *GeneratorPlugin) Metadata() *plugin.PluginMetadata {
 	return &plugin.PluginMetadata{
-		Name:        "test-generator",
-		Version:     "1.0.0",
-		Author:      "GoMeta Test Suite",
-		Description: "Test plugin for integration testing RPC communication",
+		Name:         "test-generator",
+		Version:      "1.0.0",
+		Author:       "GoMeta Test Suite",
+		Description:  "Test plugin for integration testing RPC communication",
 		Capabilities: []string{"generate", "validate", "transform"},
-		EntryPoint:  "testplugin",
+		EntryPoint:   "testplugin",
 	}
 }
 

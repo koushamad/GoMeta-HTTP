@@ -14,11 +14,11 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-plugin"
+	pluginpkg "github.com/kousha/gometa/modules/plugin"
 	"github.com/kousha/gometa/plugins/examples/validator/config"
 	"github.com/kousha/gometa/plugins/examples/validator/reporters"
 	"github.com/kousha/gometa/plugins/examples/validator/rules"
 	"github.com/kousha/gometa/plugins/examples/validator/validators"
-	pluginpkg "github.com/kousha/gometa/modules/plugin"
 	"github.com/kousha/gometa/plugins/shared"
 	sdkplugin "github.com/kousha/gometa/sdk/plugin"
 )
@@ -28,12 +28,12 @@ import (
 // rules engine, and multiple report formats.
 type ValidatorPlugin struct {
 	sdkplugin.Base                         // Embed SDK base functionality
-	config     *config.ValidatorConfig      // Plugin configuration
-	registry   *validators.Registry         // Validator registry
-	engine     *rules.Engine                // Rules engine
-	reporter   reporters.Reporter           // Report generator
-	metrics    *MetricsCollector            // Performance metrics
-	logger     *sdkplugin.Logger            // Structured logger
+	config         *config.ValidatorConfig // Plugin configuration
+	registry       *validators.Registry    // Validator registry
+	engine         *rules.Engine           // Rules engine
+	reporter       reporters.Reporter      // Report generator
+	metrics        *MetricsCollector       // Performance metrics
+	logger         *sdkplugin.Logger       // Structured logger
 }
 
 // MetricsCollector tracks validation performance metrics
@@ -460,14 +460,14 @@ type ValidationRequest struct {
 
 // ValidationReport represents validation results
 type ValidationReport struct {
-	Valid          bool                         `json:"valid"`
-	Timestamp      time.Time                    `json:"timestamp"`
-	Target         string                       `json:"target"`
-	ItemsValidated int                          `json:"items_validated"`
-	RulesApplied   int                          `json:"rules_applied,omitempty"`
-	Errors         []validators.ValidationError `json:"errors,omitempty"`
+	Valid          bool                           `json:"valid"`
+	Timestamp      time.Time                      `json:"timestamp"`
+	Target         string                         `json:"target"`
+	ItemsValidated int                            `json:"items_validated"`
+	RulesApplied   int                            `json:"rules_applied,omitempty"`
+	Errors         []validators.ValidationError   `json:"errors,omitempty"`
 	Warnings       []validators.ValidationWarning `json:"warnings,omitempty"`
-	Summary        map[string]interface{}       `json:"summary,omitempty"`
+	Summary        map[string]interface{}         `json:"summary,omitempty"`
 }
 
 func main() {

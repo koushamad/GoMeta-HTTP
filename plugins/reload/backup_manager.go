@@ -14,10 +14,10 @@ import (
 
 // BackupManager manages plugin backups for rollback capability
 type BackupManager struct {
-	mu             sync.RWMutex
-	backupDir      string
-	maxBackups     int
-	backups        map[string][]*BackupInfo
+	mu                 sync.RWMutex
+	backupDir          string
+	maxBackups         int
+	backups            map[string][]*BackupInfo
 	compressionEnabled bool
 }
 

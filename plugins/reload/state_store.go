@@ -60,10 +60,10 @@ type DefaultPluginState struct {
 
 // FileStateStore implements StateStore using file system
 type FileStateStore struct {
-	mu        sync.RWMutex
-	basePath  string
-	states    map[string]PluginState
-	maxSize   int64 // Maximum file size in bytes
+	mu       sync.RWMutex
+	basePath string
+	states   map[string]PluginState
+	maxSize  int64 // Maximum file size in bytes
 }
 
 // MemoryStateStore implements StateStore using memory

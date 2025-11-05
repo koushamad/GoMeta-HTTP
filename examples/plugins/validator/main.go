@@ -12,19 +12,19 @@ import (
 
 // ValidatorPlugin implements the Plugin interface for validation functionality
 type ValidatorPlugin struct {
-	config        *pluginpkg.PluginConfig
+	config          *pluginpkg.PluginConfig
 	validationCount int
-	rules         map[string]*ValidationRule
+	rules           map[string]*ValidationRule
 }
 
 // ValidationRule represents a validation rule
 type ValidationRule struct {
-	Field    string      `json:"field"`
-	Type     string      `json:"type"`     // required, email, regex, minLength, maxLength, range
-	Pattern  string      `json:"pattern,omitempty"`
-	Min      interface{} `json:"min,omitempty"`
-	Max      interface{} `json:"max,omitempty"`
-	Message  string      `json:"message,omitempty"`
+	Field   string      `json:"field"`
+	Type    string      `json:"type"` // required, email, regex, minLength, maxLength, range
+	Pattern string      `json:"pattern,omitempty"`
+	Min     interface{} `json:"min,omitempty"`
+	Max     interface{} `json:"max,omitempty"`
+	Message string      `json:"message,omitempty"`
 }
 
 // ValidationRequest represents input for validation
@@ -35,8 +35,8 @@ type ValidationRequest struct {
 
 // ValidationError represents a validation failure
 type ValidationError struct {
-	Field   string `json:"field"`
-	Message string `json:"message"`
+	Field   string      `json:"field"`
+	Message string      `json:"message"`
 	Value   interface{} `json:"value,omitempty"`
 }
 

@@ -156,11 +156,11 @@ func TestVersionManager_IsVersionCompatible_WithConstraints(t *testing.T) {
 		version    string
 		compatible bool
 	}{
-		{"0.9.0", false},  // Below min
-		{"1.0.0", true},   // Exact min
-		{"1.5.0", true},   // Within range
-		{"2.0.0", false},  // Exact max - but no major upgrade allowed
-		{"2.1.0", false},  // Above max
+		{"0.9.0", false},       // Below min
+		{"1.0.0", true},        // Exact min
+		{"1.5.0", true},        // Within range
+		{"2.0.0", false},       // Exact max - but no major upgrade allowed
+		{"2.1.0", false},       // Above max
 		{"1.0.0-alpha", false}, // Prerelease not allowed
 	}
 
@@ -249,51 +249,51 @@ func TestVersionManager_CalculateVersionDiff(t *testing.T) {
 	vm := NewVersionManager()
 
 	tests := []struct {
-		name     string
-		v1       string
-		v2       string
-		diffType VersionDiffType
-		upgrade  bool
+		name      string
+		v1        string
+		v2        string
+		diffType  VersionDiffType
+		upgrade   bool
 		downgrade bool
 	}{
 		{
-			name:     "same version",
-			v1:       "1.0.0",
-			v2:       "1.0.0",
-			diffType: VersionDiffNone,
-			upgrade:  false,
+			name:      "same version",
+			v1:        "1.0.0",
+			v2:        "1.0.0",
+			diffType:  VersionDiffNone,
+			upgrade:   false,
 			downgrade: false,
 		},
 		{
-			name:     "major upgrade",
-			v1:       "1.0.0",
-			v2:       "2.0.0",
-			diffType: VersionDiffMajor,
-			upgrade:  true,
+			name:      "major upgrade",
+			v1:        "1.0.0",
+			v2:        "2.0.0",
+			diffType:  VersionDiffMajor,
+			upgrade:   true,
 			downgrade: false,
 		},
 		{
-			name:     "minor upgrade",
-			v1:       "1.0.0",
-			v2:       "1.1.0",
-			diffType: VersionDiffMinor,
-			upgrade:  true,
+			name:      "minor upgrade",
+			v1:        "1.0.0",
+			v2:        "1.1.0",
+			diffType:  VersionDiffMinor,
+			upgrade:   true,
 			downgrade: false,
 		},
 		{
-			name:     "patch upgrade",
-			v1:       "1.0.0",
-			v2:       "1.0.1",
-			diffType: VersionDiffPatch,
-			upgrade:  true,
+			name:      "patch upgrade",
+			v1:        "1.0.0",
+			v2:        "1.0.1",
+			diffType:  VersionDiffPatch,
+			upgrade:   true,
 			downgrade: false,
 		},
 		{
-			name:     "downgrade",
-			v1:       "2.0.0",
-			v2:       "1.0.0",
-			diffType: VersionDiffDowngrade,
-			upgrade:  false,
+			name:      "downgrade",
+			v1:        "2.0.0",
+			v2:        "1.0.0",
+			diffType:  VersionDiffDowngrade,
+			upgrade:   false,
 			downgrade: true,
 		},
 	}

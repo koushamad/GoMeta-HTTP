@@ -232,12 +232,12 @@ func (vm *VersionManager) GetMigrationHistory() *MigrationHistory {
 	defer vm.mu.RUnlock()
 
 	history := &MigrationHistory{
-		TotalMigrations:    len(vm.appliedVersions),
-		AppliedMigrations:  0,
-		FailedMigrations:   0,
+		TotalMigrations:      len(vm.appliedVersions),
+		AppliedMigrations:    0,
+		FailedMigrations:     0,
 		RolledBackMigrations: 0,
-		CurrentVersion:     vm.GetCurrentVersion(),
-		Records:            vm.GetAllRecords(),
+		CurrentVersion:       vm.GetCurrentVersion(),
+		Records:              vm.GetAllRecords(),
 	}
 
 	for _, record := range vm.appliedVersions {

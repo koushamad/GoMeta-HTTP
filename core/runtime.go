@@ -7,10 +7,10 @@ import (
 
 // Runtime controls the full lifecycle of the framework
 type Runtime struct {
-	registry      *Registry
-	context       *Context
-	stageManager  *StageManager
-	useStages     bool // Flag to enable/disable stage-based execution
+	registry     *Registry
+	context      *Context
+	stageManager *StageManager
+	useStages    bool // Flag to enable/disable stage-based execution
 }
 
 // RuntimeMode determines how the runtime executes modules

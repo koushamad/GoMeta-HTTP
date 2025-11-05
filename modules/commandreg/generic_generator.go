@@ -3,7 +3,6 @@ package commandreg
 import (
 	"fmt"
 	"strings"
-
 )
 
 // GenericGenerator generates framework-agnostic CLI code

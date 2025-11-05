@@ -1,3 +1,4 @@
+//go:build integration
 // +build integration
 
 package integration
@@ -106,13 +107,16 @@ type Comment struct {
 	// Track module execution order and events
 	executionOrder := []string{}
 	eventLog := []string{}
+	var eventLogMutex sync.Mutex
 
 	// Subscribe to all module events
 	moduleNames := []string{"parser", "template", "generator", "migration", "policy", "admin", "cli", "builder", "compiler"}
 	for _, moduleName := range moduleNames {
 		eventName := moduleName + ".complete"
 		ctx.EventBus.Subscribe(eventName, func(event core.Event) {
+			eventLogMutex.Lock()
 			eventLog = append(eventLog, event.Source)
+			eventLogMutex.Unlock()
 			t.Logf("Event: %s from %s", eventName, event.Source)
 		})
 	}
@@ -246,8 +250,8 @@ type Comment struct {
 
 	// Verify files were created in correct locations
 	verifications := []struct {
-		name    string
-		pattern string
+		name     string
+		pattern  string
 		minFiles int
 	}{
 		{"generated files", filepath.Join(dirs["generated"], "*.go"), 0},
@@ -324,9 +328,9 @@ type Simple struct {
 	}
 
 	// Execute modules
-	modules := []struct{
+	modules := []struct {
 		name string
-		mod core.Module
+		mod  core.Module
 	}{
 		{"parser", parser.NewParser()},
 		{"template", template.NewTemplateModule()},

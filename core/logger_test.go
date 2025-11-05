@@ -353,7 +353,6 @@ func TestLoggerIntegrationWithConfig(t *testing.T) {
 	}
 }
 
-
 // ============================================================================
 // DEV-2025-10-29-003: Comprehensive Logger Test Suite (80%+ Coverage)
 // ============================================================================
@@ -479,9 +478,9 @@ func TestNewLogger_AllCombinations(t *testing.T) {
 // TestLogLevelFiltering tests that log level filtering works correctly
 func TestLogLevelFiltering(t *testing.T) {
 	tests := []struct {
-		name          string
-		configLevel   string
-		testLevel     slog.Level
+		name           string
+		configLevel    string
+		testLevel      slog.Level
 		shouldBeLogged bool
 	}{
 		{"debug allows debug", "debug", slog.LevelDebug, true},

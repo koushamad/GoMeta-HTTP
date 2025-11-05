@@ -143,10 +143,10 @@ func TestLoggerPluginInit(t *testing.T) {
 // TestLoggerPluginProcess tests the main processing logic
 func TestLoggerPluginProcess(t *testing.T) {
 	tests := []struct {
-		name       string
-		inputData  json.RawMessage
-		config     string
-		wantError  bool
+		name      string
+		inputData json.RawMessage
+		config    string
+		wantError bool
 	}{
 		{
 			name: "basic log entry",
@@ -524,9 +524,9 @@ func TestConcurrentLogging(t *testing.T) {
 // TestLogLevelFiltering tests log level filtering
 func TestLogLevelFiltering(t *testing.T) {
 	tests := []struct {
-		minLevel   string
-		logLevel   string
-		shouldLog  bool
+		minLevel  string
+		logLevel  string
+		shouldLog bool
 	}{
 		{"debug", "debug", true},
 		{"debug", "info", true},
@@ -758,8 +758,8 @@ func (o *MemoryOutput) Write(entry *LogEntry) error {
 	return nil
 }
 
-func (o *MemoryOutput) Close() error { return nil }
-func (o *MemoryOutput) Type() string { return "memory" }
+func (o *MemoryOutput) Close() error   { return nil }
+func (o *MemoryOutput) Type() string   { return "memory" }
 func (o *MemoryOutput) Format() string { return "memory" }
 
 // TestPluginWithMemoryOutput tests plugin with custom memory output

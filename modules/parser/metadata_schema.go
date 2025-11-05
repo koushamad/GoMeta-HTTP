@@ -77,8 +77,8 @@ type FieldSchema struct {
 	Cardinality        string `json:"cardinality"`
 
 	// Tags (parsed)
-	Tags        map[string]string    `json:"tags"`
-	TagInfo     map[string]*TagInfo  `json:"tag_info,omitempty"`
+	Tags    map[string]string   `json:"tags"`
+	TagInfo map[string]*TagInfo `json:"tag_info,omitempty"`
 
 	// Documentation
 	Comments []string `json:"comments"`
@@ -168,13 +168,13 @@ type ValidationRule struct {
 
 // SchemaStatistics contains parsing statistics
 type SchemaStatistics struct {
-	TotalStructs      int            `json:"total_structs"`
-	TotalFields       int            `json:"total_fields"`
-	TotalRelationships int           `json:"total_relationships"`
-	FilesParsed       int            `json:"files_parsed"`
-	ParsingDuration   time.Duration  `json:"parsing_duration_ms"`
-	AnnotationCounts  map[string]int `json:"annotation_counts"`
-	TypeCounts        map[string]int `json:"type_counts"`
+	TotalStructs       int            `json:"total_structs"`
+	TotalFields        int            `json:"total_fields"`
+	TotalRelationships int            `json:"total_relationships"`
+	FilesParsed        int            `json:"files_parsed"`
+	ParsingDuration    time.Duration  `json:"parsing_duration_ms"`
+	AnnotationCounts   map[string]int `json:"annotation_counts"`
+	TypeCounts         map[string]int `json:"type_counts"`
 }
 
 // NewMetadataSchema creates a new metadata schema
@@ -186,7 +186,7 @@ func NewMetadataSchema(sourcePackage string) *MetadataSchema {
 		SourceFiles:   make([]string, 0),
 		Structs:       make([]*StructSchema, 0),
 		Relationships: make([]*RelationshipSchema, 0),
-		Statistics:    &SchemaStatistics{
+		Statistics: &SchemaStatistics{
 			AnnotationCounts: make(map[string]int),
 			TypeCounts:       make(map[string]int),
 		},
@@ -386,8 +386,8 @@ func convertRelationshipToSchema(rel *Relationship) *RelationshipSchema {
 // calculateStructTypeInfo calculates type information for struct
 func calculateStructTypeInfo(enriched *EnrichedStruct) *StructTypeInfo {
 	info := &StructTypeInfo{
-		FieldCount:    len(enriched.Fields),
-		CustomTypes:   make([]string, 0),
+		FieldCount:  len(enriched.Fields),
+		CustomTypes: make([]string, 0),
 	}
 
 	for _, field := range enriched.EnrichedFields {

@@ -390,12 +390,12 @@ func (sm *StageManager) Summary() map[string]interface{} {
 		}
 
 		stageMetrics = append(stageMetrics, map[string]interface{}{
-			"name":              metrics.Name,
-			"status":            string(metrics.Status),
-			"duration_ms":       metrics.Duration.Milliseconds(),
-			"modules_executed":  metrics.ModulesExecuted,
-			"modules_failed":    metrics.ModulesFailed,
-			"modules_total":     metrics.ModuleCount,
+			"name":             metrics.Name,
+			"status":           string(metrics.Status),
+			"duration_ms":      metrics.Duration.Milliseconds(),
+			"modules_executed": metrics.ModulesExecuted,
+			"modules_failed":   metrics.ModulesFailed,
+			"modules_total":    metrics.ModuleCount,
 		})
 	}
 

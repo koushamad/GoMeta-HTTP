@@ -212,9 +212,9 @@ func TestEnrichContextMapAddition(t *testing.T) {
 	err := NewFileSystem("read", "/path/file", "permission denied")
 
 	enrichedCtx := map[string]interface{}{
-		"retry_count":  3,
-		"retry_at":     "2024-01-01T00:00:00Z",
-		"backoff_ms":   1000,
+		"retry_count": 3,
+		"retry_at":    "2024-01-01T00:00:00Z",
+		"backoff_ms":  1000,
 	}
 
 	enriched := EnrichContextMap(err, enrichedCtx)
@@ -298,4 +298,3 @@ func TestCodeExtractionFromChain(t *testing.T) {
 		t.Errorf("unwrapped level should return file system")
 	}
 }
-

@@ -67,12 +67,12 @@ func validateConfig(config *PluginConfig) error {
 // generateSimplePlugin generates a simple plugin
 func generateSimplePlugin(config *PluginConfig) error {
 	files := map[string]string{
-		"main.go":      simplePluginMain,
-		"plugin.go":    simplePlugin,
+		"main.go":        simplePluginMain,
+		"plugin.go":      simplePlugin,
 		"plugin_test.go": simplePluginTest,
-		"README.md":    readmeTemplate,
-		"Makefile":     makefileTemplate,
-		"go.mod":       goModTemplate,
+		"README.md":      readmeTemplate,
+		"Makefile":       makefileTemplate,
+		"go.mod":         goModTemplate,
 	}
 
 	return generateFiles(config, files)
@@ -99,12 +99,12 @@ func generateAdvancedPlugin(config *PluginConfig) error {
 // generateProcessorPlugin generates a data processor plugin
 func generateProcessorPlugin(config *PluginConfig) error {
 	files := map[string]string{
-		"main.go":          processorPluginMain,
-		"processor.go":     processorPlugin,
+		"main.go":           processorPluginMain,
+		"processor.go":      processorPlugin,
 		"processor_test.go": processorPluginTest,
-		"README.md":        processorReadme,
-		"Makefile":         makefileTemplate,
-		"go.mod":           goModTemplate,
+		"README.md":         processorReadme,
+		"Makefile":          makefileTemplate,
+		"go.mod":            goModTemplate,
 	}
 
 	return generateFiles(config, files)
@@ -113,13 +113,13 @@ func generateProcessorPlugin(config *PluginConfig) error {
 // generateGeneratorPlugin generates a code generator plugin
 func generateGeneratorPlugin(config *PluginConfig) error {
 	files := map[string]string{
-		"main.go":          generatorPluginMain,
-		"generator.go":     generatorPlugin,
-		"templates.go":     generatorTemplates,
+		"main.go":           generatorPluginMain,
+		"generator.go":      generatorPlugin,
+		"templates.go":      generatorTemplates,
 		"generator_test.go": generatorPluginTest,
-		"README.md":        generatorReadme,
-		"Makefile":         makefileTemplate,
-		"go.mod":           goModTemplate,
+		"README.md":         generatorReadme,
+		"Makefile":          makefileTemplate,
+		"go.mod":            goModTemplate,
 	}
 
 	return generateFiles(config, files)

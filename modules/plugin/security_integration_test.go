@@ -26,12 +26,12 @@ func TestSecuritySandboxIntegration(t *testing.T) {
 
 	// Create test plugin metadata with security policy
 	metadata := &PluginMetadata{
-		Name:        "test-secure-plugin",
-		Version:     "1.0.0",
-		Author:      "Test",
-		Description: "Test plugin with security restrictions",
+		Name:         "test-secure-plugin",
+		Version:      "1.0.0",
+		Author:       "Test",
+		Description:  "Test plugin with security restrictions",
 		Capabilities: []string{"generator"},
-		EntryPoint:  filepath.Join(pluginDir, "test-plugin"),
+		EntryPoint:   filepath.Join(pluginDir, "test-plugin"),
 		SecurityPolicy: &SecurityPolicy{
 			MaxMemoryMB:   128,
 			MaxCPUPercent: 25,
@@ -61,11 +61,11 @@ func TestSecuritySandboxIntegration(t *testing.T) {
 
 	// Create manager with security enabled
 	config := &ManagerConfig{
-		PluginDirs:      []string{pluginDir},
-		Enabled:         true,
-		MaxPlugins:      10,
-		LoadTimeout:     10 * time.Second,
-		SecurityEnabled: true,
+		PluginDirs:            []string{pluginDir},
+		Enabled:               true,
+		MaxPlugins:            10,
+		LoadTimeout:           10 * time.Second,
+		SecurityEnabled:       true,
 		DefaultSecurityPolicy: DefaultSecurityPolicy(),
 	}
 
@@ -295,9 +295,9 @@ func TestSecurityWrapper(t *testing.T) {
 
 // mockGoMetaPlugin implements GoMetaPlugin for testing
 type mockGoMetaPlugin struct {
-	info         *PluginInfo
-	executeDelay time.Duration
-	initCalled   bool
+	info           *PluginInfo
+	executeDelay   time.Duration
+	initCalled     bool
 	shutdownCalled bool
 }
 
@@ -389,7 +389,7 @@ func TestSecurityPolicyMerging(t *testing.T) {
 	defaultPolicy.NetworkEnabled = false
 
 	pluginPolicy := &SecurityPolicy{
-		MaxMemoryMB:    512, // Override
+		MaxMemoryMB:    512,  // Override
 		NetworkEnabled: true, // Override
 		// Other fields should inherit from default
 	}

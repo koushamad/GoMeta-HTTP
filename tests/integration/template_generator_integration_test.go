@@ -1,3 +1,4 @@
+//go:build integration
 // +build integration
 
 package integration
@@ -223,8 +224,8 @@ type Item struct {
 // TestGeneratorErrorHandling tests generator error scenarios
 func TestGeneratorErrorHandling(t *testing.T) {
 	tests := []struct {
-		name string
-		setup func(*testing.T) *core.Context
+		name        string
+		setup       func(*testing.T) *core.Context
 		expectError bool
 	}{
 		{

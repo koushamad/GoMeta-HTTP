@@ -148,18 +148,18 @@ func (c *CompilerConfig) validateTarget(target PlatformTarget) error {
 	}
 
 	validArch := map[string]bool{
-		"amd64": true,
-		"386":   true,
-		"arm":   true,
-		"arm64": true,
-		"ppc64": true,
-		"ppc64le": true,
-		"mips":   true,
-		"mipsle": true,
-		"mips64": true,
+		"amd64":    true,
+		"386":      true,
+		"arm":      true,
+		"arm64":    true,
+		"ppc64":    true,
+		"ppc64le":  true,
+		"mips":     true,
+		"mipsle":   true,
+		"mips64":   true,
 		"mips64le": true,
-		"s390x": true,
-		"riscv64": true,
+		"s390x":    true,
+		"riscv64":  true,
 	}
 
 	if !validOS[target.OS] {

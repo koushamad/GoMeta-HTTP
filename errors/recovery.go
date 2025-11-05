@@ -227,13 +227,13 @@ type RecoveryStrategy interface {
 
 // RetryStrategy implements automatic retry with exponential backoff
 type RetryStrategy struct {
-	MaxAttempts        int
-	InitialBackoff     time.Duration
-	MaxBackoff         time.Duration
-	BackoffMultiplier  float64
-	RetryableChecker   func(err error) bool
-	EnableJitter       bool
-	logger             *slog.Logger
+	MaxAttempts       int
+	InitialBackoff    time.Duration
+	MaxBackoff        time.Duration
+	BackoffMultiplier float64
+	RetryableChecker  func(err error) bool
+	EnableJitter      bool
+	logger            *slog.Logger
 }
 
 // RetryStrategyOption configures RetryStrategy
@@ -512,23 +512,23 @@ const (
 
 // CircuitBreakerStats provides metrics about circuit breaker state
 type CircuitBreakerStats struct {
-	State                string
-	ConsecutiveFailures  int
-	TotalAttempts        int
-	TotalFailures        int
-	TotalSuccesses       int
-	LastFailureTime      *time.Time
-	StateChangedTime     time.Time
-	HalfOpenAttempts     int
+	State               string
+	ConsecutiveFailures int
+	TotalAttempts       int
+	TotalFailures       int
+	TotalSuccesses      int
+	LastFailureTime     *time.Time
+	StateChangedTime    time.Time
+	HalfOpenAttempts    int
 }
 
 // CircuitBreaker implements the circuit breaker pattern to prevent cascading failures
 type CircuitBreaker struct {
-	name               string
-	FailureThreshold   int
-	ResetTimeout       time.Duration
-	HalfOpenMaxCalls   int
-	logger             *slog.Logger
+	name             string
+	FailureThreshold int
+	ResetTimeout     time.Duration
+	HalfOpenMaxCalls int
+	logger           *slog.Logger
 
 	// State tracking
 	mu                  sync.RWMutex
@@ -583,12 +583,12 @@ func WithCBLogger(logger *slog.Logger) CircuitBreakerOption {
 func NewCircuitBreaker(name string, opts ...CircuitBreakerOption) *CircuitBreaker {
 	now := time.Now()
 	cb := &CircuitBreaker{
-		name:              name,
-		FailureThreshold:  5,
-		ResetTimeout:      1 * time.Minute,
-		HalfOpenMaxCalls:  3,
-		state:             StateClosed,
-		stateChangedTime:  now,
+		name:             name,
+		FailureThreshold: 5,
+		ResetTimeout:     1 * time.Minute,
+		HalfOpenMaxCalls: 3,
+		state:            StateClosed,
+		stateChangedTime: now,
 	}
 
 	for _, opt := range opts {
@@ -741,14 +741,14 @@ func (cb *CircuitBreaker) Stats() CircuitBreakerStats {
 	}
 
 	return CircuitBreakerStats{
-		State:              string(cb.state),
+		State:               string(cb.state),
 		ConsecutiveFailures: cb.consecutiveFailures,
-		TotalAttempts:      cb.totalAttempts,
-		TotalFailures:      cb.totalFailures,
-		TotalSuccesses:     cb.totalSuccesses,
-		LastFailureTime:    lastFailure,
-		StateChangedTime:   cb.stateChangedTime,
-		HalfOpenAttempts:   cb.halfOpenAttempts,
+		TotalAttempts:       cb.totalAttempts,
+		TotalFailures:       cb.totalFailures,
+		TotalSuccesses:      cb.totalSuccesses,
+		LastFailureTime:     lastFailure,
+		StateChangedTime:    cb.stateChangedTime,
+		HalfOpenAttempts:    cb.halfOpenAttempts,
 	}
 }
 

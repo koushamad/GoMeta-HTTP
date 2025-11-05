@@ -39,34 +39,34 @@ type PathPermission struct {
 
 // SecurityViolation represents a security policy violation
 type SecurityViolation struct {
-	Type      string    `json:"type"`
-	Message   string    `json:"message"`
-	Timestamp time.Time `json:"timestamp"`
-	PluginID  string    `json:"plugin_id"`
+	Type      string                 `json:"type"`
+	Message   string                 `json:"message"`
+	Timestamp time.Time              `json:"timestamp"`
+	PluginID  string                 `json:"plugin_id"`
 	Details   map[string]interface{} `json:"details,omitempty"`
 }
 
 // SecuritySandbox manages plugin security enforcement
 type SecuritySandbox struct {
-	policy        *SecurityPolicy
-	violations    []SecurityViolation
-	violationsMu  sync.Mutex // Separate mutex for violations to avoid deadlock
-	mu            sync.RWMutex
-	monitors      map[string]*ResourceMonitor
-	auditLog      *SecurityAuditLog
+	policy       *SecurityPolicy
+	violations   []SecurityViolation
+	violationsMu sync.Mutex // Separate mutex for violations to avoid deadlock
+	mu           sync.RWMutex
+	monitors     map[string]*ResourceMonitor
+	auditLog     *SecurityAuditLog
 }
 
 // ResourceMonitor tracks resource usage for a plugin
 type ResourceMonitor struct {
-	pluginID      string
-	startTime     time.Time
-	memoryUsage   uint64
-	cpuUsage      float64
+	pluginID       string
+	startTime      time.Time
+	memoryUsage    uint64
+	cpuUsage       float64
 	goroutineCount int
-	lastCheck     time.Time
-	ctx           context.Context
-	cancel        context.CancelFunc
-	mu            sync.RWMutex
+	lastCheck      time.Time
+	ctx            context.Context
+	cancel         context.CancelFunc
+	mu             sync.RWMutex
 }
 
 // SecurityAuditLog manages security event logging
@@ -104,9 +104,9 @@ func NewSecuritySandbox(policy *SecurityPolicy) *SecuritySandbox {
 // DefaultSecurityPolicy returns a restrictive default security policy
 func DefaultSecurityPolicy() *SecurityPolicy {
 	return &SecurityPolicy{
-		MaxMemoryMB:   256,  // 256MB default
-		MaxCPUPercent: 50,   // 50% of one core
-		MaxGoroutines: 100,  // 100 goroutines max
+		MaxMemoryMB:   256, // 256MB default
+		MaxCPUPercent: 50,  // 50% of one core
+		MaxGoroutines: 100, // 100 goroutines max
 		Timeout:       30 * time.Second,
 
 		// By default, only allow access to plugin's own directory

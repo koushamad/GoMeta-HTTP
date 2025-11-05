@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"text/template"
-
 )
 
 // CobraGenerator generates spf13/cobra code

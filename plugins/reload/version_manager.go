@@ -12,11 +12,11 @@ import (
 
 // VersionManager manages plugin versions and version history
 type VersionManager struct {
-	mu              sync.RWMutex
-	versions        map[string]*VersionInfo
-	history         map[string][]*VersionHistoryEntry
-	constraints     map[string]*VersionConstraints
-	maxHistorySize  int
+	mu             sync.RWMutex
+	versions       map[string]*VersionInfo
+	history        map[string][]*VersionHistoryEntry
+	constraints    map[string]*VersionConstraints
+	maxHistorySize int
 }
 
 // VersionInfo contains information about a plugin version
@@ -111,9 +111,9 @@ func (vm *VersionManager) RecordVersion(pluginName, version string) error {
 	info, exists := vm.versions[pluginName]
 	if !exists {
 		info = &VersionInfo{
-			PluginName:         pluginName,
-			AvailableVersions:  []string{},
-			Metadata:           make(map[string]string),
+			PluginName:        pluginName,
+			AvailableVersions: []string{},
+			Metadata:          make(map[string]string),
 		}
 		vm.versions[pluginName] = info
 	}

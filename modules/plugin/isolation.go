@@ -14,11 +14,11 @@ import (
 // ProcessIsolator provides process-level isolation for plugins
 type ProcessIsolator struct {
 	// Configuration
-	enabled       bool
-	uid           int    // User ID to run as
-	gid           int    // Group ID to run as
-	workDir       string // Working directory for plugin
-	chrootDir     string // Chroot jail directory (if supported)
+	enabled   bool
+	uid       int    // User ID to run as
+	gid       int    // Group ID to run as
+	workDir   string // Working directory for plugin
+	chrootDir string // Chroot jail directory (if supported)
 
 	// Platform-specific options
 	useNamespaces bool     // Linux: use namespaces
@@ -51,12 +51,12 @@ type isolatedProcess struct {
 
 // ProcessMonitor monitors an isolated process
 type ProcessMonitor struct {
-	pid          int
-	cpuUsage     float64
-	memoryUsage  uint64
-	lastCheck    time.Time
-	ctx          context.Context
-	cancel       context.CancelFunc
+	pid         int
+	cpuUsage    float64
+	memoryUsage uint64
+	lastCheck   time.Time
+	ctx         context.Context
+	cancel      context.CancelFunc
 }
 
 // IsolationConfig configures process isolation
@@ -409,14 +409,14 @@ func (i *ProcessIsolator) GetProcessInfo(pluginID string) (map[string]interface{
 	defer proc.mu.Unlock()
 
 	return map[string]interface{}{
-		"plugin_id":     proc.pluginID,
-		"pid":           proc.pid,
-		"running":       proc.running,
-		"start_time":    proc.startTime,
+		"plugin_id":      proc.pluginID,
+		"pid":            proc.pid,
+		"running":        proc.running,
+		"start_time":     proc.startTime,
 		"uptime_seconds": time.Since(proc.startTime).Seconds(),
-		"cpu_usage":     proc.monitor.cpuUsage,
-		"memory_usage":  proc.monitor.memoryUsage,
-		"last_check":    proc.monitor.lastCheck,
+		"cpu_usage":      proc.monitor.cpuUsage,
+		"memory_usage":   proc.monitor.memoryUsage,
+		"last_check":     proc.monitor.lastCheck,
 	}, nil
 }
 
