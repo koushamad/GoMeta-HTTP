@@ -1,3 +1,4 @@
+//go:build e2e
 // +build e2e
 
 package plugin_test
@@ -40,8 +41,8 @@ func TestE2E_Plugin_Discovery(t *testing.T) {
 
 	// Create test plugins with metadata
 	testPlugins := []struct {
-		name string
-		dir  string
+		name     string
+		dir      string
 		metadata plugin.PluginMetadata
 	}{
 		{
