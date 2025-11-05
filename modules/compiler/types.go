@@ -130,12 +130,20 @@ type VersionInfo struct {
 
 // PackageNode represents a Go package in the dependency graph
 type PackageNode struct {
+	// ImportPath is the package import path (primary identifier)
+	ImportPath string
 	// Name is the package name
 	Name string
-	// Path is the import path
+	// Path is the import path (alias for ImportPath)
 	Path string
-	// Dependencies are the package dependencies
+	// Package contains the full package information
+	Package *PackageInfo
+	// Dependencies are the package dependencies (packages this depends on)
 	Dependencies []string
+	// Dependents are packages that depend on this package
+	Dependents []string
+	// Level is the dependency level (0 = no deps, higher = more nested)
+	Level int
 	// BuildOrder is the topological order for building
 	BuildOrder int
 	// IsMain indicates if this is a main package
