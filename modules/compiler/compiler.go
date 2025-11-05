@@ -201,7 +201,7 @@ func (m *CompilerModule) compilePackage(ctx *core.Context, pkg string, target Pl
 		BuildFlags: m.config.BuildFlags,
 		LDFlags:    m.prepareLDFlags(target),
 		Env:        m.prepareEnv(target),
-		WorkDir:    "",  // Will use current directory
+		WorkDir:    "", // Will use current directory
 	}
 
 	// Execute build

@@ -14,26 +14,26 @@ import (
 
 // GeneratorPlugin implements the Plugin interface for code generation
 type GeneratorPlugin struct {
-	config         *pluginpkg.PluginConfig
+	config          *pluginpkg.PluginConfig
 	generationCount int
-	templates      map[string]*template.Template
-	outputDir      string
+	templates       map[string]*template.Template
+	outputDir       string
 }
 
 // GenerationRequest represents input for code generation
 type GenerationRequest struct {
-	Template string                 `json:"template"`  // Template name or inline template
-	Data     map[string]interface{} `json:"data"`      // Data for template rendering
-	Output   string                 `json:"output"`    // Output file path
+	Template string                 `json:"template"`         // Template name or inline template
+	Data     map[string]interface{} `json:"data"`             // Data for template rendering
+	Output   string                 `json:"output"`           // Output file path
 	Format   string                 `json:"format,omitempty"` // Output format (go, json, yaml)
 }
 
 // GenerationResult represents generation output
 type GenerationResult struct {
-	Success    bool     `json:"success"`
-	FilesCreated []string `json:"files_created"`
-	LinesGenerated int   `json:"lines_generated"`
-	Count      int      `json:"generation_count"`
+	Success        bool     `json:"success"`
+	FilesCreated   []string `json:"files_created"`
+	LinesGenerated int      `json:"lines_generated"`
+	Count          int      `json:"generation_count"`
 }
 
 // Built-in templates
@@ -150,10 +150,10 @@ func (p *GeneratorPlugin) Execute(ctx context.Context, input *pluginpkg.PluginIn
 // generate performs the actual code generation
 func (p *GeneratorPlugin) generate(req *GenerationRequest) (*GenerationResult, error) {
 	result := &GenerationResult{
-		Success:    true,
-		FilesCreated: []string{},
+		Success:        true,
+		FilesCreated:   []string{},
 		LinesGenerated: 0,
-		Count:      p.generationCount + 1,
+		Count:          p.generationCount + 1,
 	}
 
 	// Get or parse template

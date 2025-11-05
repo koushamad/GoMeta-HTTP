@@ -1,55 +1,16 @@
 ---
-title: "GoMeta CLI Module"
-type: "module-readme"
-description: "CLI command metadata generator for GoMeta that extracts command definitions, flags, and action mappings from Go struct annotations with support for Cobra, urfave/cli, and Kingpin frameworks"
+title: "CLI Module"
+type: "Guide"
+description: "The CLI Module generates CLI command metadata from Go struct annotations. It extracts CLI command definitions, flags, and action mappings for downstre"
 status: "published"
-created: "2025-11-03"
+created: "2025-10-01"
 updated: "2025-11-04"
 tags:
-  - "cli"
-  - "command-line"
-  - "metadata"
-  - "annotations"
-  - "flags"
-  - "module"
-  - "gometa"
-  - "cobra"
+  - "modules"
 audience:
   - "developers"
-  - "module-authors"
-structure:
-  has_toc: true
-  has_code_examples: true
-  has_tables: true
-  sections:
-    - "Overview"
-    - "Features"
-    - "Annotation Syntax"
-    - "Usage"
-    - "Configuration"
-    - "Context Keys"
-    - "Events"
-    - "Type Reference"
-    - "Examples"
-    - "Validation Rules"
-    - "Testing"
-    - "Performance"
-    - "Integration"
-    - "Troubleshooting"
-coverage: "Complete CLI metadata extraction with command hierarchy, flag definitions, type inference, and framework support"
-language: "go"
+  - "contributors"
 complexity: "intermediate"
-dependencies:
-  - "parser"
-related_documents: []
-module_info:
-  name: "cli"
-  priority: "P2"
-  depends_on:
-    - "parser"
-  test_coverage: "90.5%"
-version: "1.0.0"
-last_updated: "2025-11-04"
 ---
 
 # CLI Module

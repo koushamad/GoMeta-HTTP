@@ -107,11 +107,11 @@ func testSecureWrapperValidation(t *testing.T) {
 				{Path: "/tmp/test", ReadOnly: false},
 				{Path: "/usr/share", ReadOnly: true},
 			},
-			DeniedPaths: []string{"/etc", "/sys", "/proc"},
-			NetworkEnabled: true,
-			AllowedDomains: []string{"localhost", "*.test.com", "*.example.org"},
+			DeniedPaths:      []string{"/etc", "/sys", "/proc"},
+			NetworkEnabled:   true,
+			AllowedDomains:   []string{"localhost", "*.test.com", "*.example.org"},
 			AllowedProtocols: []string{"https", "grpc"},
-			Capabilities: []string{"read", "write", "execute"},
+			Capabilities:     []string{"read", "write", "execute"},
 		},
 		IsolationConfig: DefaultIsolationConfig(),
 		ResourceConfig:  DefaultResourceLimiterConfig(),
@@ -139,17 +139,17 @@ func testSecureWrapperValidation(t *testing.T) {
 
 	// Test file access validation
 	testCases := []struct {
-		path      string
-		write     bool
+		path        string
+		write       bool
 		shouldAllow bool
 	}{
 		{"/tmp/test/file.txt", false, true},
 		{"/tmp/test/file.txt", true, true},
 		{"/usr/share/doc.txt", false, true},
 		{"/usr/share/doc.txt", true, false}, // Read-only
-		{"/etc/passwd", false, false},        // Denied path
-		{"/sys/kernel", false, false},        // Denied path
-		{"/home/user/file", false, false},    // Not in allowed list
+		{"/etc/passwd", false, false},       // Denied path
+		{"/sys/kernel", false, false},       // Denied path
+		{"/home/user/file", false, false},   // Not in allowed list
 	}
 
 	for _, tc := range testCases {
@@ -166,8 +166,8 @@ func testSecureWrapperValidation(t *testing.T) {
 
 	// Test network access validation
 	networkTests := []struct {
-		domain    string
-		protocol  string
+		domain      string
+		protocol    string
 		shouldAllow bool
 	}{
 		{"api.test.com", "https", true},

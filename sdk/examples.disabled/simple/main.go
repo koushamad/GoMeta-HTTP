@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/kousha/gometa/sdk/plugin"
 	gometaplugin "github.com/kousha/gometa/modules/plugin"
+	"github.com/kousha/gometa/sdk/plugin"
 )
 
 // TextTransformer is a simple plugin that transforms text
@@ -66,8 +66,8 @@ func (p *TextTransformer) Process(ctx *gometaplugin.Context) error {
 
 	// Emit completion event
 	plugin.EmitCompleted(ctx, p.Name(), map[string]interface{}{
-		"operation": operation,
-		"input_length": len(text),
+		"operation":     operation,
+		"input_length":  len(text),
 		"output_length": len(result),
 	})
 

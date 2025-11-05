@@ -13,10 +13,10 @@ type EventType string
 
 const (
 	// System event types
-	EventTypeSystem      EventType = "system"
-	EventTypeLifecycle   EventType = "lifecycle"
-	EventTypePipeline    EventType = "pipeline"
-	EventTypeResource    EventType = "resource"
+	EventTypeSystem    EventType = "system"
+	EventTypeLifecycle EventType = "lifecycle"
+	EventTypePipeline  EventType = "pipeline"
+	EventTypeResource  EventType = "resource"
 
 	// Plugin event types
 	EventTypePlugin       EventType = "plugin"
@@ -25,9 +25,9 @@ const (
 	EventTypeCustom       EventType = "custom"
 
 	// Hook event types
-	EventTypePreHook     EventType = "pre_hook"
-	EventTypePostHook    EventType = "post_hook"
-	EventTypeHookError   EventType = "hook_error"
+	EventTypePreHook   EventType = "pre_hook"
+	EventTypePostHook  EventType = "post_hook"
+	EventTypeHookError EventType = "hook_error"
 )
 
 // EventPriority defines the priority level for event handling
@@ -191,18 +191,18 @@ type PreHookEvent struct {
 // PostHookEvent fired after successful hook execution
 type PostHookEvent struct {
 	HookEvent
-	InputEvent  Event         `json:"input_event"`
-	Result      interface{}   `json:"result,omitempty"`
-	ExecutionMs int64         `json:"execution_ms"`
+	InputEvent  Event       `json:"input_event"`
+	Result      interface{} `json:"result,omitempty"`
+	ExecutionMs int64       `json:"execution_ms"`
 }
 
 // HookErrorEvent fired when hook execution fails
 type HookErrorEvent struct {
 	HookEvent
-	InputEvent  Event  `json:"input_event"`
-	Error       string `json:"error"`
-	Retryable   bool   `json:"retryable"`
-	RetryCount  int    `json:"retry_count,omitempty"`
+	InputEvent Event  `json:"input_event"`
+	Error      string `json:"error"`
+	Retryable  bool   `json:"retryable"`
+	RetryCount int    `json:"retry_count,omitempty"`
 }
 
 // EventHandler processes events
@@ -268,17 +268,17 @@ type EventManager interface {
 
 // EventStats contains event manager statistics
 type EventStats struct {
-	TotalEvents      int64                    `json:"total_events"`
-	EventsPerSecond  float64                  `json:"events_per_second"`
-	ActiveHooks      int                      `json:"active_hooks"`
-	TotalHooks       int                      `json:"total_hooks"`
-	FailedEvents     int64                    `json:"failed_events"`
-	AverageLatencyMs float64                  `json:"average_latency_ms"`
-	EventCounts      map[EventType]int64      `json:"event_counts"`
-	HookCounts       map[string]int64         `json:"hook_counts"`
-	ErrorCounts      map[string]int64         `json:"error_counts"`
-	QueueSize        int                      `json:"queue_size,omitempty"`
-	WorkerCount      int                      `json:"worker_count,omitempty"`
+	TotalEvents      int64               `json:"total_events"`
+	EventsPerSecond  float64             `json:"events_per_second"`
+	ActiveHooks      int                 `json:"active_hooks"`
+	TotalHooks       int                 `json:"total_hooks"`
+	FailedEvents     int64               `json:"failed_events"`
+	AverageLatencyMs float64             `json:"average_latency_ms"`
+	EventCounts      map[EventType]int64 `json:"event_counts"`
+	HookCounts       map[string]int64    `json:"hook_counts"`
+	ErrorCounts      map[string]int64    `json:"error_counts"`
+	QueueSize        int                 `json:"queue_size,omitempty"`
+	WorkerCount      int                 `json:"worker_count,omitempty"`
 }
 
 // HookRegistration defines a hook registration
@@ -336,9 +336,9 @@ type EventResult struct {
 type CircuitBreakerState string
 
 const (
-	CircuitClosed    CircuitBreakerState = "closed"    // Normal operation
-	CircuitOpen      CircuitBreakerState = "open"      // Failing, rejecting requests
-	CircuitHalfOpen  CircuitBreakerState = "half_open" // Testing recovery
+	CircuitClosed   CircuitBreakerState = "closed"    // Normal operation
+	CircuitOpen     CircuitBreakerState = "open"      // Failing, rejecting requests
+	CircuitHalfOpen CircuitBreakerState = "half_open" // Testing recovery
 )
 
 // CircuitBreaker configuration for hook execution
@@ -355,7 +355,7 @@ type CircuitBreaker struct {
 
 // RetryPolicy defines retry behavior for failed hooks
 type RetryPolicy struct {
-	MaxAttempts int           `json:"max_attempts"`
+	MaxAttempts  int           `json:"max_attempts"`
 	InitialDelay time.Duration `json:"initial_delay"`
 	MaxDelay     time.Duration `json:"max_delay"`
 	Multiplier   float64       `json:"multiplier"`

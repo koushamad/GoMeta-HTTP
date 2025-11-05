@@ -365,10 +365,10 @@ func TestRegistryLoadFromDirectory(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	templates := map[string]string{
-		"test1.tmpl":  "Template 1",
-		"test2.tmpl":  "Template 2",
+		"test1.tmpl":   "Template 1",
+		"test2.tmpl":   "Template 2",
 		"test3.gotmpl": "Template 3",
-		"readme.md":   "Not a template",
+		"readme.md":    "Not a template",
 	}
 
 	for name, content := range templates {

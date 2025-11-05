@@ -420,7 +420,7 @@ func TestRetryStrategyExhaustesAttempts(t *testing.T) {
 func TestRetryStrategyExponentialBackoff(t *testing.T) {
 	strategy := NewRetryStrategy(
 		WithMaxAttempts(3),
-		WithInitialBackoff(10 * time.Millisecond),
+		WithInitialBackoff(10*time.Millisecond),
 		WithBackoffMultiplier(2.0),
 	)
 
@@ -717,7 +717,7 @@ func TestCircuitBreakerHalfOpenTransition(t *testing.T) {
 	breaker := NewCircuitBreaker(
 		"test-breaker",
 		WithCBFailureThreshold(1),
-		WithCBResetTimeout(50 * time.Millisecond),
+		WithCBResetTimeout(50*time.Millisecond),
 	)
 
 	// Open the circuit
@@ -757,7 +757,7 @@ func TestCircuitBreakerClosesAfterSuccess(t *testing.T) {
 	breaker := NewCircuitBreaker(
 		"test-breaker",
 		WithCBFailureThreshold(1),
-		WithCBResetTimeout(50 * time.Millisecond),
+		WithCBResetTimeout(50*time.Millisecond),
 		WithCBHalfOpenMaxCalls(2),
 	)
 
@@ -795,7 +795,7 @@ func TestCircuitBreakerReopensOnHalfOpenFailure(t *testing.T) {
 	breaker := NewCircuitBreaker(
 		"test-breaker",
 		WithCBFailureThreshold(1),
-		WithCBResetTimeout(50 * time.Millisecond),
+		WithCBResetTimeout(50*time.Millisecond),
 	)
 
 	// Open the circuit
@@ -828,9 +828,9 @@ func TestCircuitBreakerStats(t *testing.T) {
 	)
 
 	// Make some calls
-	breaker.Recover(func() error { return nil })                              // success
-	breaker.Recover(func() error { return NewDatabase("q", "t") })           // failure
-	breaker.Recover(func() error { return NewDatabase("q", "t") })           // failure (opens)
+	breaker.Recover(func() error { return nil })                   // success
+	breaker.Recover(func() error { return NewDatabase("q", "t") }) // failure
+	breaker.Recover(func() error { return NewDatabase("q", "t") }) // failure (opens)
 
 	stats := breaker.Stats()
 
@@ -969,7 +969,7 @@ func TestRetryStrategyWithLogger(t *testing.T) {
 func TestRetryStrategyWithJitter(t *testing.T) {
 	strategy := NewRetryStrategy(
 		WithMaxAttempts(2),
-		WithInitialBackoff(10 * time.Millisecond),
+		WithInitialBackoff(10*time.Millisecond),
 		WithJitter(true),
 	)
 
@@ -986,8 +986,8 @@ func TestRetryStrategyWithJitter(t *testing.T) {
 func TestRetryStrategyMaxBackoff(t *testing.T) {
 	strategy := NewRetryStrategy(
 		WithMaxAttempts(5),
-		WithInitialBackoff(100 * time.Millisecond),
-		WithMaxBackoff(200 * time.Millisecond),
+		WithInitialBackoff(100*time.Millisecond),
+		WithMaxBackoff(200*time.Millisecond),
 		WithBackoffMultiplier(3.0),
 	)
 
@@ -1058,7 +1058,7 @@ func TestCircuitBreakerMaxBackoffCap(t *testing.T) {
 	breaker := NewCircuitBreaker(
 		"test-breaker",
 		WithCBFailureThreshold(1),
-		WithCBResetTimeout(200 * time.Millisecond),
+		WithCBResetTimeout(200*time.Millisecond),
 	)
 
 	// Open the circuit

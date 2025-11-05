@@ -12,9 +12,9 @@ import (
 // ResourceLimiter enforces resource limits on plugins
 type ResourceLimiter struct {
 	// CPU Limits
-	cpuQuota      int64 // CPU time in microseconds per period
-	cpuPeriod     int64 // CPU period in microseconds (default 100000)
-	cpuShares     int   // CPU shares (relative weight, 1024 = normal)
+	cpuQuota  int64 // CPU time in microseconds per period
+	cpuPeriod int64 // CPU period in microseconds (default 100000)
+	cpuShares int   // CPU shares (relative weight, 1024 = normal)
 
 	// Memory Limits
 	memoryLimit    int64 // Maximum memory in bytes
@@ -55,16 +55,16 @@ type ResourceEnforcer interface {
 
 // ResourceUsage represents current resource usage
 type ResourceUsage struct {
-	CPUPercent    float64
-	MemoryBytes   uint64
-	MemoryPercent float64
-	DiskReadBytes uint64
-	DiskWriteBytes uint64
-	NetworkInBytes uint64
+	CPUPercent      float64
+	MemoryBytes     uint64
+	MemoryPercent   float64
+	DiskReadBytes   uint64
+	DiskWriteBytes  uint64
+	NetworkInBytes  uint64
 	NetworkOutBytes uint64
-	NumThreads    int
-	NumFDs        int
-	Timestamp     time.Time
+	NumThreads      int
+	NumFDs          int
+	Timestamp       time.Time
 }
 
 // ResourceLimiterConfig configures resource limits
@@ -103,16 +103,16 @@ func NewResourceLimiter(config *ResourceLimiterConfig) (*ResourceLimiter, error)
 	limiter := &ResourceLimiter{
 		// Convert percentages and MB to appropriate units
 		cpuQuota:  int64(config.CPUPercent * 1000), // Convert to microseconds (100% = 100000)
-		cpuPeriod: 100000,                           // 100ms period
-		cpuShares: 1024 * config.CPUPercent / 100,   // Normal = 1024
+		cpuPeriod: 100000,                          // 100ms period
+		cpuShares: 1024 * config.CPUPercent / 100,  // Normal = 1024
 
 		memoryLimit: int64(config.MemoryMB) * 1024 * 1024,
 		memorySwap:  int64(config.MemoryMB) * 1024 * 1024 * 2, // 2x memory for swap
 
 		diskReadBPS:   int64(config.DiskReadMBPS) * 1024 * 1024,
 		diskWriteBPS:  int64(config.DiskWriteMBPS) * 1024 * 1024,
-		diskReadIOPS:  1000,  // Default IOPS limit
-		diskWriteIOPS: 1000,  // Default IOPS limit
+		diskReadIOPS:  1000, // Default IOPS limit
+		diskWriteIOPS: 1000, // Default IOPS limit
 
 		maxProcesses: config.MaxProcesses,
 		maxOpenFiles: config.MaxOpenFiles,
@@ -130,15 +130,15 @@ func NewResourceLimiter(config *ResourceLimiterConfig) (*ResourceLimiter, error)
 // DefaultResourceLimiterConfig returns default resource limits
 func DefaultResourceLimiterConfig() *ResourceLimiterConfig {
 	return &ResourceLimiterConfig{
-		CPUPercent:     25,   // 25% of one CPU core
-		MemoryMB:       128,  // 128MB RAM
-		DiskReadMBPS:   10,   // 10MB/s read
-		DiskWriteMBPS:  10,   // 10MB/s write
-		MaxProcesses:   10,   // 10 processes
-		MaxOpenFiles:   100,  // 100 file descriptors
-		MaxThreads:     50,   // 50 threads
-		NetworkInMBPS:  5,    // 5MB/s ingress
-		NetworkOutMBPS: 5,    // 5MB/s egress
+		CPUPercent:     25,  // 25% of one CPU core
+		MemoryMB:       128, // 128MB RAM
+		DiskReadMBPS:   10,  // 10MB/s read
+		DiskWriteMBPS:  10,  // 10MB/s write
+		MaxProcesses:   10,  // 10 processes
+		MaxOpenFiles:   100, // 100 file descriptors
+		MaxThreads:     50,  // 50 threads
+		NetworkInMBPS:  5,   // 5MB/s ingress
+		NetworkOutMBPS: 5,   // 5MB/s egress
 	}
 }
 
@@ -368,14 +368,14 @@ func (l *ResourceLimiter) GetLimits() map[string]interface{} {
 	defer l.mu.RUnlock()
 
 	return map[string]interface{}{
-		"cpu_percent":       l.cpuQuota / 1000,
-		"memory_mb":         l.memoryLimit / 1024 / 1024,
-		"disk_read_mbps":    l.diskReadBPS / 1024 / 1024,
-		"disk_write_mbps":   l.diskWriteBPS / 1024 / 1024,
-		"max_processes":     l.maxProcesses,
-		"max_open_files":    l.maxOpenFiles,
-		"max_threads":       l.maxThreads,
-		"network_in_mbps":   l.netInBPS / 1024 / 1024,
-		"network_out_mbps":  l.netOutBPS / 1024 / 1024,
+		"cpu_percent":      l.cpuQuota / 1000,
+		"memory_mb":        l.memoryLimit / 1024 / 1024,
+		"disk_read_mbps":   l.diskReadBPS / 1024 / 1024,
+		"disk_write_mbps":  l.diskWriteBPS / 1024 / 1024,
+		"max_processes":    l.maxProcesses,
+		"max_open_files":   l.maxOpenFiles,
+		"max_threads":      l.maxThreads,
+		"network_in_mbps":  l.netInBPS / 1024 / 1024,
+		"network_out_mbps": l.netOutBPS / 1024 / 1024,
 	}
 }

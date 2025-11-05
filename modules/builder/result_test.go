@@ -118,10 +118,10 @@ func TestNewBuildReport(t *testing.T) {
 
 func TestBuildReportSuccessRate(t *testing.T) {
 	tests := []struct {
-		name          string
-		results       []*BuildResult
-		expectedRate  float64
-		tolerance     float64
+		name         string
+		results      []*BuildResult
+		expectedRate float64
+		tolerance    float64
 	}{
 		{
 			name:         "no builds",

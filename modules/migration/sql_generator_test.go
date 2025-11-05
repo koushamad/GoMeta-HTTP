@@ -511,12 +511,12 @@ func TestGenerateMigrationFromStructVariousTypes(t *testing.T) {
 
 	// Verify type mappings
 	typeChecks := []string{
-		"VARCHAR(255)",     // string
-		"BIGINT",           // int64
-		"DOUBLE PRECISION", // float64
-		"BOOLEAN",          // bool
+		"VARCHAR(255)",             // string
+		"BIGINT",                   // int64
+		"DOUBLE PRECISION",         // float64
+		"BOOLEAN",                  // bool
 		"TIMESTAMP WITH TIME ZONE", // time.Time
-		"TEXT",             // unknown_type
+		"TEXT",                     // unknown_type
 	}
 
 	for _, typeCheck := range typeChecks {

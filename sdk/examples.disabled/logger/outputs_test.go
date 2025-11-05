@@ -248,7 +248,7 @@ func TestFormatterEdgeCases(t *testing.T) {
 			},
 		},
 		{
-			name: "JSON with special characters",
+			name:      "JSON with special characters",
 			formatter: &JSONFormatter{},
 			entry: LogEntry{
 				Timestamp: time.Now(),
@@ -257,7 +257,7 @@ func TestFormatterEdgeCases(t *testing.T) {
 			},
 		},
 		{
-			name: "Text with very long message",
+			name:      "Text with very long message",
 			formatter: &TextFormatter{},
 			entry: LogEntry{
 				Timestamp: time.Now(),
@@ -266,7 +266,7 @@ func TestFormatterEdgeCases(t *testing.T) {
 			},
 		},
 		{
-			name: "Structured with many fields",
+			name:      "Structured with many fields",
 			formatter: &StructuredFormatter{},
 			entry: LogEntry{
 				Timestamp: time.Now(),

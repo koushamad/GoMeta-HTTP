@@ -12,7 +12,7 @@ import (
 // Registry manages a collection of templates with categorization
 type Registry struct {
 	mu         sync.RWMutex
-	templates  map[string]string // name -> content
+	templates  map[string]string   // name -> content
 	categories map[string][]string // category -> template names
 	engine     *Engine
 }

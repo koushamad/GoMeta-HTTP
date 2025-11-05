@@ -271,8 +271,8 @@ func (pp *PluginProcess) Restart() error {
 
 	// Create new process config
 	cfg := &PluginProcessConfig{
-		Path:         path,
-		PluginConfig: config,
+		Path:           path,
+		PluginConfig:   config,
 		StartupTimeout: 30 * time.Second,
 	}
 

@@ -1,27 +1,16 @@
 ---
 title: "testgen - Automated Integration Test Generator"
-type: "tool-readme"
-description: "Command-line tool that analyzes Pull Requests, identifies modules missing integration test coverage, and automatically generates comprehensive integration tests"
+type: "Guide"
+description: "`testgen` is a command-line tool that analyzes Pull Requests, identifies modules missing integration test coverage, and automatically generates compre"
 status: "published"
 created: "2025-10-01"
 updated: "2025-11-04"
 tags:
-  - "testing"
-  - "automation"
-  - "integration-tests"
-  - "code-generation"
-  - "tool"
+  - "documentation"
 audience:
   - "developers"
-  - "qa-engineers"
-structure:
-  has_toc: true
-  has_code_examples: true
-coverage: "Complete documentation for automated test generator with PR analysis, module detection, and test generation"
-language: "go"
+  - "contributors"
 complexity: "intermediate"
-version: "1.0"
-last_updated: "2025-11-04"
 ---
 
 # testgen - Automated Integration Test Generator

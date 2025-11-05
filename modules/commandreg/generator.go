@@ -2,7 +2,6 @@ package commandreg
 
 import (
 	"fmt"
-
 )
 
 // Generator generates framework-specific CLI code

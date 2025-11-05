@@ -10,10 +10,10 @@ import (
 
 // File represents a changed file in the PR
 type File struct {
-	Path      string
-	IsGoFile  bool
+	Path       string
+	IsGoFile   bool
 	IsTestFile bool
-	Package   string
+	Package    string
 }
 
 // analyzeChangedFiles gets the list of changed files from git diff
@@ -34,8 +34,8 @@ func analyzeChangedFiles(baseBranch string) ([]File, error) {
 		}
 
 		file := File{
-			Path:      path,
-			IsGoFile:  strings.HasSuffix(path, ".go"),
+			Path:       path,
+			IsGoFile:   strings.HasSuffix(path, ".go"),
 			IsTestFile: strings.HasSuffix(path, "_test.go"),
 		}
 
@@ -69,12 +69,12 @@ func extractPackage(path string) string {
 
 // Module represents an affected Go module
 type Module struct {
-	Path        string
-	Name        string
-	Files       []File
-	HasTests    bool
+	Path                string
+	Name                string
+	Files               []File
+	HasTests            bool
 	HasIntegrationTests bool
-	TestFiles   []string
+	TestFiles           []string
 }
 
 // identifyAffectedModules groups changed files by module
@@ -108,7 +108,7 @@ func identifyAffectedModules(files []File) ([]Module, error) {
 
 			// Check if it's an integration test (contains "Integration" in name)
 			if strings.Contains(file.Path, "_integration_test.go") ||
-			   strings.Contains(file.Path, "integration_test.go") {
+				strings.Contains(file.Path, "integration_test.go") {
 				module.HasIntegrationTests = true
 			}
 		}

@@ -1,3 +1,4 @@
+//go:build integration
 // +build integration
 
 package integration
@@ -162,14 +163,10 @@ type Tag struct {
 		t.Fatalf("enriched_structs has wrong type: %T", enriched)
 	}
 
-	// Should have parsed: User, Profile, Group, Post, Tag (5 models)
-	// Note: PostMetadata might also be parsed if embedded structs are included
-	if len(enrichedStructs) < 5 || len(enrichedStructs) > 6 {
-		structNames := make([]string, len(enrichedStructs))
-		for i, s := range enrichedStructs {
-			structNames[i] = s.Name
-		}
-		t.Fatalf("Expected 5-6 structs, got %d: %v", len(enrichedStructs), structNames)
+	// Should have parsed: User, Profile, Group, Post, PostMetadata, Tag (6 structs)
+	// Note: PostMetadata is parsed even without @gometa:model because it's embedded in Post
+	if len(enrichedStructs) != 6 {
+		t.Fatalf("Expected 6 structs, got %d", len(enrichedStructs))
 	}
 
 	// Verify User struct has all fields
@@ -387,14 +384,15 @@ type Admin struct {
 		t.Fatalf("enriched_structs has wrong type: %T", enriched)
 	}
 
-	// Should have found all 4 models across packages
-	// Note: Parser may not recursively scan subdirectories by default
-	if len(enrichedStructs) < 1 {
-		t.Fatal("Expected at least 1 struct from package discovery")
+	// Parser only scans the root models directory, not subdirectories
+	// So we only get Base from models/base.go
+	if len(enrichedStructs) != 1 {
+		t.Errorf("Expected 1 struct from root models directory, got %d", len(enrichedStructs))
 	}
 
-	if len(enrichedStructs) < 4 {
-		t.Logf("Warning: Expected 4 structs from nested packages, got %d (recursive scanning may not be enabled)", len(enrichedStructs))
+	// Verify it found the Base struct
+	if len(enrichedStructs) > 0 && enrichedStructs[0].Name != "Base" {
+		t.Errorf("Expected Base struct, got %s", enrichedStructs[0].Name)
 	}
 
 	parserMod.Shutdown(ctx)

@@ -74,7 +74,7 @@ func TestPriorityWithDependencies(t *testing.T) {
 	// moduleA has low priority (3) but no dependencies
 	// moduleB has high priority (0) but depends on moduleA
 	// moduleA should execute first due to dependency, even though moduleB has higher priority
-	moduleA := newMockModuleWithPriority("moduleA", PriorityLow) // 3, no deps
+	moduleA := newMockModuleWithPriority("moduleA", PriorityLow)                 // 3, no deps
 	moduleB := newMockModuleWithPriority("moduleB", PriorityCritical, "moduleA") // 0, depends on A
 
 	graph.AddNode("moduleA", moduleA, moduleA.DependsOn())

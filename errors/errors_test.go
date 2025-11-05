@@ -146,8 +146,8 @@ func TestEnrichContext(t *testing.T) {
 func TestEnrichContextMap(t *testing.T) {
 	err := NewModuleNotFound("parser")
 	enriched := EnrichContextMap(err, map[string]interface{}{
-		"attempt":   1,
-		"retry_at":  "2024-01-01T00:00:00Z",
+		"attempt":  1,
+		"retry_at": "2024-01-01T00:00:00Z",
 	})
 
 	if GetContextValue(enriched, "attempt") != 1 {
@@ -349,8 +349,8 @@ func TestAllErrorTypes(t *testing.T) {
 // TestRecoverableStatus tests recoverable flag on different error types
 func TestRecoverableStatus(t *testing.T) {
 	tests := []struct {
-		name     string
-		err      error
+		name        string
+		err         error
 		recoverable bool
 	}{
 		{"InvalidConfig", NewInvalidConfig("test"), false},

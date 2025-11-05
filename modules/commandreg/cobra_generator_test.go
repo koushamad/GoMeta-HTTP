@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 )
 
 func TestCobraGenerator_GenerateCommand(t *testing.T) {

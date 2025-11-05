@@ -803,4 +803,3 @@ func TestRollbackToVersionWithNoMigrationsToRollback(t *testing.T) {
 		t.Errorf("Unexpected error message: %s", err.Error())
 	}
 }
-

@@ -19,21 +19,21 @@ import (
 
 // HotReloadManager manages hot reload capabilities for plugins
 type HotReloadManager struct {
-	mu                 sync.RWMutex
-	manager            *manager.Manager
-	versionManager     *VersionManager
-	stateStore         StateStore
-	watcher            *fsnotify.Watcher
-	reloadStrategy     ReloadStrategy
-	watchPaths         map[string]WatchConfig
-	activeReloads      map[string]*ReloadContext
-	config             *HotReloadConfig
-	ctx                context.Context
-	cancel             context.CancelFunc
-	reloadHistory      []ReloadEvent
-	maxHistorySize     int
-	rollbackEnabled    bool
-	metricsCollector   *ReloadMetrics
+	mu               sync.RWMutex
+	manager          *manager.Manager
+	versionManager   *VersionManager
+	stateStore       StateStore
+	watcher          *fsnotify.Watcher
+	reloadStrategy   ReloadStrategy
+	watchPaths       map[string]WatchConfig
+	activeReloads    map[string]*ReloadContext
+	config           *HotReloadConfig
+	ctx              context.Context
+	cancel           context.CancelFunc
+	reloadHistory    []ReloadEvent
+	maxHistorySize   int
+	rollbackEnabled  bool
+	metricsCollector *ReloadMetrics
 }
 
 // HotReloadConfig contains configuration for hot reload
@@ -158,11 +158,11 @@ type ReloadStrategy interface {
 
 // DefaultReloadStrategy implements the default reload strategy
 type DefaultReloadStrategy struct {
-	manager      *manager.Manager
-	stateStore   StateStore
-	versionMgr   *VersionManager
-	backupMgr    *BackupManager
-	healthCheck  HealthChecker
+	manager     *manager.Manager
+	stateStore  StateStore
+	versionMgr  *VersionManager
+	backupMgr   *BackupManager
+	healthCheck HealthChecker
 }
 
 // NewHotReloadManager creates a new hot reload manager

@@ -14,10 +14,10 @@ import (
 // TestProcessIsolator tests process isolation functionality
 func TestProcessIsolator(t *testing.T) {
 	tests := []struct {
-		name      string
-		config    *IsolationConfig
-		testFunc  func(*testing.T, *ProcessIsolator)
-		skipOnCI  bool
+		name     string
+		config   *IsolationConfig
+		testFunc func(*testing.T, *ProcessIsolator)
+		skipOnCI bool
 	}{
 		{
 			name: "basic_isolation",
@@ -744,8 +744,8 @@ func testFileAccessControl(t *testing.T, wrapper *SecurePluginWrapper) {
 		{"/tmp/test-plugin/file.txt", true, true},
 		{"/usr/lib/test.so", false, true},
 		{"/usr/lib/test.so", true, false}, // Read-only
-		{"/etc/passwd", false, false},      // Denied path
-		{"/home/user/file", false, false},  // Denied path
+		{"/etc/passwd", false, false},     // Denied path
+		{"/home/user/file", false, false}, // Denied path
 	}
 
 	for _, tt := range tests {

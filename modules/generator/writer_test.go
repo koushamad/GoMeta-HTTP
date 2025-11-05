@@ -280,12 +280,12 @@ func TestFileWriterConflictStrategies(t *testing.T) {
 	}
 
 	tests := []struct {
-		name             string
-		strategy         ConflictStrategy
-		expectAction     WriteAction
-		expectBackup     bool
-		expectOverwrite  bool
-		expectSkip       bool
+		name            string
+		strategy        ConflictStrategy
+		expectAction    WriteAction
+		expectBackup    bool
+		expectOverwrite bool
+		expectSkip      bool
 	}{
 		{
 			name:            "overwrite strategy",

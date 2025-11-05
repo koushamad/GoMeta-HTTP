@@ -54,20 +54,20 @@ type BuilderConfig struct {
 // DefaultBuilderConfig returns a BuilderConfig with sensible defaults
 func DefaultBuilderConfig() *BuilderConfig {
 	return &BuilderConfig{
-		ValidationLevel:  ValidationVet,
-		BuildStrategy:    StrategyPerTarget,
-		OutputPath:       "build",
-		ArtifactDir:      "artifacts",
-		BuildTargets:     []BuildTarget{},
-		EnableCaching:    true,
-		ContinueOnError:  true,
-		CleanBefore:      false,
-		Verbose:          false,
-		GoFlags:          []string{},
-		VetFlags:         []string{},
-		TestFlags:        []string{"-v"},
-		Timeout:          300, // 5 minutes
-		Parallel:         4,
+		ValidationLevel: ValidationVet,
+		BuildStrategy:   StrategyPerTarget,
+		OutputPath:      "build",
+		ArtifactDir:     "artifacts",
+		BuildTargets:    []BuildTarget{},
+		EnableCaching:   true,
+		ContinueOnError: true,
+		CleanBefore:     false,
+		Verbose:         false,
+		GoFlags:         []string{},
+		VetFlags:        []string{},
+		TestFlags:       []string{"-v"},
+		Timeout:         300, // 5 minutes
+		Parallel:        4,
 	}
 }
 
@@ -310,20 +310,20 @@ func (c *BuilderConfig) CleanBuildOutputs() error {
 // Clone creates a deep copy of the configuration
 func (c *BuilderConfig) Clone() *BuilderConfig {
 	clone := &BuilderConfig{
-		ValidationLevel:  c.ValidationLevel,
-		BuildStrategy:    c.BuildStrategy,
-		OutputPath:       c.OutputPath,
-		ArtifactDir:      c.ArtifactDir,
-		EnableCaching:    c.EnableCaching,
-		ContinueOnError:  c.ContinueOnError,
-		CleanBefore:      c.CleanBefore,
-		Verbose:          c.Verbose,
-		Timeout:          c.Timeout,
-		Parallel:         c.Parallel,
-		BuildTargets:     make([]BuildTarget, len(c.BuildTargets)),
-		GoFlags:          make([]string, len(c.GoFlags)),
-		VetFlags:         make([]string, len(c.VetFlags)),
-		TestFlags:        make([]string, len(c.TestFlags)),
+		ValidationLevel: c.ValidationLevel,
+		BuildStrategy:   c.BuildStrategy,
+		OutputPath:      c.OutputPath,
+		ArtifactDir:     c.ArtifactDir,
+		EnableCaching:   c.EnableCaching,
+		ContinueOnError: c.ContinueOnError,
+		CleanBefore:     c.CleanBefore,
+		Verbose:         c.Verbose,
+		Timeout:         c.Timeout,
+		Parallel:        c.Parallel,
+		BuildTargets:    make([]BuildTarget, len(c.BuildTargets)),
+		GoFlags:         make([]string, len(c.GoFlags)),
+		VetFlags:        make([]string, len(c.VetFlags)),
+		TestFlags:       make([]string, len(c.TestFlags)),
 	}
 
 	copy(clone.BuildTargets, c.BuildTargets)

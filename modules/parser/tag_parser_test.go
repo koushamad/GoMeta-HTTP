@@ -93,14 +93,14 @@ func TestParseTagString(t *testing.T) {
 
 func TestParseSingleTag(t *testing.T) {
 	tests := []struct {
-		name           string
-		key            string
-		value          string
-		expectError    bool
-		expectPrimary  string
-		expectFlags    int
-		checkFlag      string
-		expectFlagSet  bool
+		name          string
+		key           string
+		value         string
+		expectError   bool
+		expectPrimary string
+		expectFlags   int
+		checkFlag     string
+		expectFlagSet bool
 	}{
 		{
 			name:          "empty value",

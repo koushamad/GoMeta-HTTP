@@ -97,9 +97,9 @@ type ResolvedField struct {
 
 // ResolvedMethod contains method information
 type ResolvedMethod struct {
-	Name     string
+	Name      string
 	Signature string
-	Exported bool
+	Exported  bool
 }
 
 // ResolveType resolves a type string to its complete definition
