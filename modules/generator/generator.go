@@ -56,7 +56,7 @@ func (g *GeneratorModule) Init(ctx *core.Context) error {
 		"output_dir", g.config.OutputDir,
 		"targets", len(g.config.Targets))
 
-	// Load migrations path from context config
+	// Load configuration from context config (only if not already set)
 	if ctx.Config != nil {
 		// Set migrations path from generator module config
 		if migrationsPath, ok := ctx.Config.Modules.Generator.Config["migrations_path"].(string); ok && migrationsPath != "" {
@@ -64,8 +64,8 @@ func (g *GeneratorModule) Init(ctx *core.Context) error {
 			ctx.Logger.Info("Using custom migrations path", "path", migrationsPath)
 		}
 
-		// Set output dir from paths.generated
-		if ctx.Config.Paths.Generated != "" {
+		// Set output dir from paths.generated (only if not already set)
+		if g.config.OutputDir == "" && ctx.Config.Paths.Generated != "" {
 			g.config.OutputDir = ctx.Config.Paths.Generated
 		}
 

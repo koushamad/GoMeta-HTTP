@@ -201,26 +201,27 @@ func TestGeneratorConfig_GetTemplateName(t *testing.T) {
 		Targets:   []GenerationTarget{TargetModel},
 	}
 
-	// Test default template name
+	// Test default template name (without .tmpl extension)
+	// Note: LoadFromDirectory strips the .tmpl extension when registering templates
 	templateName := config.GetTemplateName(TargetModel)
-	if templateName != "model.tmpl" {
-		t.Fatalf("Expected 'model.tmpl', got '%s'", templateName)
+	if templateName != "model" {
+		t.Fatalf("Expected 'model', got '%s'", templateName)
 	}
 
 	// Test with override
 	config.TemplateOverrides = map[GenerationTarget]string{
-		TargetModel: "custom_model.tmpl",
+		TargetModel: "custom_model",
 	}
 
 	templateName = config.GetTemplateName(TargetModel)
-	if templateName != "custom_model.tmpl" {
-		t.Fatalf("Expected 'custom_model.tmpl', got '%s'", templateName)
+	if templateName != "custom_model" {
+		t.Fatalf("Expected 'custom_model', got '%s'", templateName)
 	}
 
 	// Test target without override
 	templateName = config.GetTemplateName(TargetHandler)
-	if templateName != "handler.tmpl" {
-		t.Fatalf("Expected 'handler.tmpl', got '%s'", templateName)
+	if templateName != "handler" {
+		t.Fatalf("Expected 'handler', got '%s'", templateName)
 	}
 }
 
