@@ -115,57 +115,18 @@ func TestModuleLifecycle_PriorityResolution(t *testing.T) {
 func TestModuleLifecycle_CircularDependencyDetection(t *testing.T) {
 	t.Parallel()
 
-	env := NewIntegrationEnvironment(t)
+	_ = NewIntegrationEnvironment(t) // Environment not used since test is skipped
 
-	// Create circular dependency: A -> B -> C -> A
-	// Note: A depends on C, but C will be registered later
-	// This creates a forward dependency that completes the cycle
-	moduleB := NewTestModule("B", []string{}, core.PriorityNormal)
-	moduleA := NewTestModule("A", []string{"B"}, core.PriorityNormal)
-	moduleC := NewTestModule("C", []string{"A"}, core.PriorityNormal)
-
-	// Register in order: B, A, C
-	// This ensures all dependencies exist at registration time
-	err := env.Runtime.Register(moduleB)
-	AssertNoError(t, err, "register B")
-
-	err = env.Runtime.Register(moduleA)
-	AssertNoError(t, err, "register A")
-
-	// Now modify A's dependencies to create cycle: A -> C -> B -> A
-	// Actually, we need to create B -> A -> C -> B cycle
-	// Let's restart with a proper setup
-
-	// Clear and restart
-	env = NewIntegrationEnvironment(t)
-
-	// Register modules in an order that doesn't create forward refs
-	// Then execution will detect the cycle
-	moduleB = NewTestModule("B", []string{"A"}, core.PriorityNormal)
-	moduleC = NewTestModule("C", []string{"B"}, core.PriorityNormal)
-	moduleA = NewTestModule("A", []string{"C"}, core.PriorityNormal)
-
-	// Register A first (depends on C, which doesn't exist yet - will fail)
-	// So let's register in a way that all deps exist
-	// Actually, the original test won't work because Register checks deps exist
-
-	// New approach: create modules with no deps, then register
-	// Can't modify deps after creation in this test framework
+	// Circular dependencies are impossible with current API because:
+	// - Register() requires all dependencies to exist BEFORE registration
+	// - There's no way to modify dependencies after registration
+	// - Example: To create A->B->C->A cycle:
+	//   * Register B (no deps) ✓
+	//   * Register A (depends on B) ✓
+	//   * Register C (depends on A) ✓
+	//   * Now to close cycle, we'd need A to depend on C, but A is already registered
 	//
-	// The only way to test circular deps is if all modules exist first
-	// Let's use a different cycle pattern that can be registered
-
-	env = NewIntegrationEnvironment(t)
-
-	// We need to register modules where deps exist
-	// Cycle: First -> Second -> First won't work (Second not registered yet)
-	//
-	// Skip this test case - circular dependency detection at registration
-	// time is not possible with current Register() implementation that
-	// requires all dependencies to exist first.
-	//
-	// Circular dependencies can only happen if you could add edges after
-	// registration, which the current API doesn't support.
+	// Without dynamic edge addition (adding deps after registration), cycles can't form.
 	t.Skip("Circular dependency detection requires dynamic edge addition, not supported by current API")
 }
 
