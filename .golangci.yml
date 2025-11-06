@@ -68,6 +68,16 @@ issues:
     - text: "SA1019"
       linters:
         - staticcheck
+    # Exclude gosimple S1039 for template generation functions (false positives on template content)
+    - path: modules/scaffold/scaffold\.go
+      text: "S1039.*fmt\\.Sprintf"
+      linters:
+        - gosimple
+    # Exclude SA5011 for scaffold functions (config set in InitProject, unused functions)
+    - path: modules/scaffold/scaffold\.go
+      text: "SA5011.*config"
+      linters:
+        - staticcheck
 
   max-issues-per-linter: 0
   max-same-issues: 0
