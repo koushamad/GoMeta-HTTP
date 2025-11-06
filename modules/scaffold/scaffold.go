@@ -422,8 +422,9 @@ func Initialize() func() {
 	return os.WriteFile(path, []byte(content), 0644)
 }
 
-//nolint:unused,gosimple // TODO: Implement iraven CLI generation in future PR. gosimple false positive on template string content
 // generateIravenCLI creates the CLI command structure
+//
+//nolint:unused,gosimple // TODO: Implement iraven CLI generation in future PR. gosimple false positive on template string content
 func (s *Scaffolder) generateIravenCLI() error {
 	content := fmt.Sprintf(`package cli
 
