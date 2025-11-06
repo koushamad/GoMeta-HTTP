@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 
+	"github.com/kousha/gometa/core"
 	"github.com/kousha/gometa/modules/scaffold"
 	"github.com/spf13/cobra"
 )
@@ -44,6 +45,11 @@ func init() {
 func runInit(cmd *cobra.Command, args []string) error {
 	projectName := args[0]
 
+	// Initialize CLI output with logger
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	cli := core.NewCLIOutput(logger)
+
 	// Default output directory to project name
 	if outputDir == "" {
 		outputDir = "./" + projectName
@@ -52,7 +58,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 	// Default module name if not provided
 	if moduleName == "" {
 		moduleName = "github.com/user/" + projectName
-		fmt.Printf("No module name provided, using: %s\n", moduleName)
+		cli.Info("No module name provided, using: %s", moduleName)
 	}
 
 	// Create scaffold config
@@ -69,19 +75,21 @@ func runInit(cmd *cobra.Command, args []string) error {
 	scaffolder := scaffold.New()
 
 	// Initialize project
-	fmt.Printf("Initializing project '%s'...\n", projectName)
+	cli.Info("Initializing project '%s'...", projectName)
 	if err := scaffolder.InitProject(config); err != nil {
 		return fmt.Errorf("failed to initialize project: %w", err)
 	}
 
-	fmt.Printf("\n✓ Project '%s' created successfully!\n\n", projectName)
-	fmt.Println("Next steps:")
-	fmt.Printf("  1. cd %s\n", projectName)
-	fmt.Println("  2. Run 'go mod tidy' to install dependencies")
-	fmt.Println("  3. Run 'gometa create <app-name>' to create your first application")
-	fmt.Println("  4. Run 'gometa make model <ModelName>' to create models")
-	fmt.Println("  5. Run 'gometa compile' to generate RESTful API code")
-	fmt.Println("  6. Run './bin/<app-name> serve' to start your application")
+	cli.Blank()
+	cli.Success("Project '%s' created successfully!", projectName)
+	cli.Blank()
+	cli.Header("Next steps")
+	cli.List("cd %s", projectName)
+	cli.List("Run 'go mod tidy' to install dependencies")
+	cli.List("Run 'gometa create <app-name>' to create your first application")
+	cli.List("Run 'gometa make model <ModelName>' to create models")
+	cli.List("Run 'gometa compile' to generate RESTful API code")
+	cli.List("Run './bin/<app-name> serve' to start your application")
 
 	return nil
 }
