@@ -3,6 +3,8 @@
 package integration
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/kousha/gometa/core"
@@ -58,8 +60,30 @@ logging:
 	err := env.CreateConfigFile(yamlContent)
 	AssertNoError(t, err, "create config file")
 
+	// Create the custom directories specified in the config
+	err = os.MkdirAll(filepath.Join(env.TempDir, "custom/models"), 0755)
+	AssertNoError(t, err, "create custom models dir")
+	err = os.MkdirAll(filepath.Join(env.TempDir, "custom/output"), 0755)
+	AssertNoError(t, err, "create custom output dir")
+	err = os.MkdirAll(filepath.Join(env.TempDir, "templates"), 0755)
+	AssertNoError(t, err, "create templates dir")
+	err = os.MkdirAll(filepath.Join(env.TempDir, "plugins"), 0755)
+	AssertNoError(t, err, "create plugins dir")
+
+	// Change to temp directory so relative paths in config work
+	originalWD, err := os.Getwd()
+	AssertNoError(t, err, "get working directory")
+	err = os.Chdir(env.TempDir)
+	AssertNoError(t, err, "change to temp directory")
+	defer func() {
+		_ = os.Chdir(originalWD) // Restore original working directory
+	}()
+
 	cfg, err := core.LoadConfig(env.ConfigPath)
 	AssertNoError(t, err, "load config")
+	if cfg == nil {
+		t.Fatal("LoadConfig returned nil config")
+	}
 
 	// Verify custom values
 	if cfg.Project.Name != "custom-project" {
