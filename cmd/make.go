@@ -413,7 +413,7 @@ func runMakeModel(cmd *cobra.Command, args []string) error {
 		fmt.Println("─────────────────────────────────")
 		fmt.Print("Enter field name (or press Enter to finish): ")
 		var fieldName string
-		fmt.Scanln(&fieldName)
+		_, _ = fmt.Scanln(&fieldName) // Error ignored: empty input is valid (ends field entry)
 
 		if fieldName == "" {
 			break
@@ -435,7 +435,7 @@ func runMakeModel(cmd *cobra.Command, args []string) error {
 		fmt.Println("  [6] time.Time")
 		fmt.Print("Enter number [1]: ")
 		var typeChoice int
-		fmt.Scanln(&typeChoice)
+		_, _ = fmt.Scanln(&typeChoice) // Error ignored: zero value (0) is valid, handled below
 		if typeChoice == 0 {
 			typeChoice = 1
 		}
@@ -460,36 +460,36 @@ func runMakeModel(cmd *cobra.Command, args []string) error {
 		// Required?
 		fmt.Print("Is this field required? (y/N): ")
 		var required string
-		fmt.Scanln(&required)
+		_, _ = fmt.Scanln(&required) // Error ignored: empty means "no"
 		field.Required = strings.ToLower(required) == "y" || strings.ToLower(required) == "yes"
 
 		// Read-only?
 		fmt.Print("Is this field read-only? (y/N): ")
 		var readonly string
-		fmt.Scanln(&readonly)
+		_, _ = fmt.Scanln(&readonly) // Error ignored: empty means "no"
 		field.ReadOnly = strings.ToLower(readonly) == "y" || strings.ToLower(readonly) == "yes"
 
 		// Validation
 		if field.Type == "string" && !field.ReadOnly {
 			fmt.Print("Add validation (email/url/phone or leave empty): ")
-			fmt.Scanln(&field.Validation)
+			_, _ = fmt.Scanln(&field.Validation) // Error ignored: empty is valid (no validation)
 		}
 
 		// Database attributes
 		fmt.Print("Should this field be unique? (y/N): ")
 		var unique string
-		fmt.Scanln(&unique)
+		_, _ = fmt.Scanln(&unique) // Error ignored: empty means "no"
 		field.Unique = strings.ToLower(unique) == "y" || strings.ToLower(unique) == "yes"
 
 		fmt.Print("Should this field be indexed? (y/N): ")
 		var index string
-		fmt.Scanln(&index)
+		_, _ = fmt.Scanln(&index) // Error ignored: empty means "no"
 		field.Index = strings.ToLower(index) == "y" || strings.ToLower(index) == "yes"
 
 		// Custom database type
 		if field.Type == "string" {
 			fmt.Print("Custom database type (TEXT/VARCHAR(255) or leave empty for TEXT): ")
-			fmt.Scanln(&field.DBType)
+			_, _ = fmt.Scanln(&field.DBType) // Error ignored: empty is valid (defaults to TEXT)
 			if field.DBType == "" {
 				field.DBType = "TEXT"
 			}
