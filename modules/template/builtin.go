@@ -258,8 +258,9 @@ func (s *{{camelCase .Struct.Name}}ServiceImpl) Delete(c echo.Context, id int64)
 }
 `
 
-//nolint:unused // TODO: Implement REST handler generation in future PR
 // restHandlerTemplate generates REST API handlers
+//
+//nolint:unused // TODO: Implement REST handler generation in future PR
 const restHandlerTemplate = `package handlers
 
 import (
@@ -312,8 +313,9 @@ func (h *{{pascalCase .Struct.Name}}RESTHandler) handleDelete(w http.ResponseWri
 }
 `
 
-//nolint:unused // TODO: Implement REST route generation in future PR
 // restRoutesTemplate generates REST route definitions
+//
+//nolint:unused // TODO: Implement REST route generation in future PR
 const restRoutesTemplate = `package routes
 
 import (

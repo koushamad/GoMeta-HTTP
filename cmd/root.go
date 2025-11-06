@@ -34,8 +34,9 @@ func init() {
 	rootCmd.PersistentFlags().StringVarP(&cfgFile, "config", "c", "gometa.yaml", "config file")
 }
 
-//nolint:unused // TODO: Use in command error handlers in future PR
 // exitError prints the error message and exits with code 1
+//
+//nolint:unused // TODO: Use in command error handlers in future PR
 func exitError(err error) {
 	_, _ = fmt.Fprintf(os.Stderr, "Error: %v\n", err) // Error ignored: about to exit anyway
 	os.Exit(1)
