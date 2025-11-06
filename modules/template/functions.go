@@ -646,15 +646,15 @@ func matchCase(original, replacement string) string {
 // These fields are automatically added by GoMeta and should be excluded from custom field lists
 func IsStandardField(fieldName string) bool {
 	standardFields := map[string]bool{
-		"ID":        true,
-		"id":        true,
-		"Id":        true,
-		"CreatedAt": true,
+		"ID":         true,
+		"id":         true,
+		"Id":         true,
+		"CreatedAt":  true,
 		"created_at": true,
-		"Createdat": true,
-		"UpdatedAt": true,
+		"Createdat":  true,
+		"UpdatedAt":  true,
 		"updated_at": true,
-		"Updatedat": true,
+		"Updatedat":  true,
 	}
 	return standardFields[fieldName]
 }
