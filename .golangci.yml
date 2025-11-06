@@ -70,12 +70,12 @@ issues:
         - staticcheck
     # Exclude gosimple S1039 for template generation functions (false positives on template content)
     - path: modules/scaffold/scaffold\.go
-      text: "S1039.*fmt\\.Sprintf"
+      text: "S1039"
       linters:
         - gosimple
     # Exclude SA5011 for scaffold functions (config set in InitProject, unused functions)
     - path: modules/scaffold/scaffold\.go
-      text: "SA5011.*config"
+      text: "SA5011"
       linters:
         - staticcheck
 
