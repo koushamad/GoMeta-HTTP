@@ -14,7 +14,10 @@ func TestTransaction_AtomicCommit(t *testing.T) {
 	env := NewIntegrationEnvironment(t)
 
 	// Start transaction
-	tx := env.Context.BeginTransaction()
+	tx, err := env.Context.BeginTransaction()
+	if err != nil {
+		t.Fatalf("failed to begin transaction: %v", err)
+	}
 
 	// Add multiple values
 	tx.Set("key1", "value1")
@@ -50,7 +53,10 @@ func TestTransaction_Rollback(t *testing.T) {
 	env.Context.Set("existing", "original")
 
 	// Start transaction
-	tx := env.Context.BeginTransaction()
+	tx, err := env.Context.BeginTransaction()
+	if err != nil {
+		t.Fatalf("failed to begin transaction: %v", err)
+	}
 	tx.Set("existing", "modified")
 	tx.Set("new", "value")
 
@@ -78,11 +84,17 @@ func TestTransaction_IsolationBetweenTransactions(t *testing.T) {
 	env := NewIntegrationEnvironment(t)
 
 	// Transaction 1
-	tx1 := env.Context.BeginTransaction()
+	tx1, err := env.Context.BeginTransaction()
+	if err != nil {
+		t.Fatalf("failed to begin transaction 1: %v", err)
+	}
 	tx1.Set("shared", "tx1-value")
 
 	// Transaction 2 (concurrent)
-	tx2 := env.Context.BeginTransaction()
+	tx2, err := env.Context.BeginTransaction()
+	if err != nil {
+		t.Fatalf("failed to begin transaction 2: %v", err)
+	}
 	tx2.Set("shared", "tx2-value")
 
 	// Commit tx1
@@ -110,11 +122,17 @@ func TestTransaction_NestedTransactions(t *testing.T) {
 	env := NewIntegrationEnvironment(t)
 
 	// Outer transaction
-	tx1 := env.Context.BeginTransaction()
+	tx1, err := env.Context.BeginTransaction()
+	if err != nil {
+		t.Fatalf("failed to begin outer transaction: %v", err)
+	}
 	tx1.Set("level1", "outer")
 
 	// Inner transaction
-	tx2 := env.Context.BeginTransaction()
+	tx2, err := env.Context.BeginTransaction()
+	if err != nil {
+		t.Fatalf("failed to begin inner transaction: %v", err)
+	}
 	tx2.Set("level2", "inner")
 
 	// Commit inner
@@ -154,7 +172,11 @@ func TestTransaction_ConcurrentTransactions(t *testing.T) {
 		go func(id int) {
 			defer wg.Done()
 
-			tx := env.Context.BeginTransaction()
+			tx, err := env.Context.BeginTransaction()
+			if err != nil {
+				t.Errorf("transaction %d: failed to begin: %v", id, err)
+				return
+			}
 
 			// Write unique values
 			key := fmt.Sprintf("concurrent_%d", id)

@@ -66,7 +66,11 @@ func TestConcurrency_TransactionIsolation(t *testing.T) {
 		go func(id int) {
 			defer wg.Done()
 
-			tx := env.Context.BeginTransaction()
+			tx, err := env.Context.BeginTransaction()
+			if err != nil {
+				t.Errorf("failed to begin transaction: %v", err)
+				return
+			}
 
 			// Write transaction-specific data
 			for j := 0; j < 10; j++ {
@@ -123,7 +127,7 @@ func TestConcurrency_ParallelModuleExecution(t *testing.T) {
 func TestConcurrency_RaceConditionDetection(t *testing.T) {
 	t.Parallel()
 
-	env := NewIntegrationEnvironment(t)
+	_ = NewIntegrationEnvironment(t)
 
 	// This test should pass with -race flag
 	shared := 0

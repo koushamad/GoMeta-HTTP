@@ -39,7 +39,10 @@ func TestErrorHandling_TransactionRollback(t *testing.T) {
 	env := NewIntegrationEnvironment(t)
 
 	// Start transaction
-	tx := env.Context.BeginTransaction()
+	tx, err := env.Context.BeginTransaction()
+	if err != nil {
+		t.Fatalf("failed to begin transaction: %v", err)
+	}
 	tx.Set("key1", "value1")
 	tx.Set("key2", "value2")
 

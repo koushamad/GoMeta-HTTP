@@ -131,8 +131,8 @@ func TestModuleLifecycle_CircularDependencyDetection(t *testing.T) {
 	err = env.Runtime.Register(moduleC)
 	AssertNoError(t, err, "register C")
 
-	// Validation should detect cycle
-	err = env.Runtime.Validate()
+	// Execution should detect cycle
+	err = ExecutePipeline(t, env)
 	AssertError(t, err, "circular dependency validation")
 	AssertErrorContains(t, err, "cycle")
 }
@@ -148,8 +148,8 @@ func TestModuleLifecycle_SelfDependencyDetection(t *testing.T) {
 	err := env.Runtime.Register(module)
 	AssertNoError(t, err, "register module")
 
-	// Validation should detect self-reference
-	err = env.Runtime.Validate()
+	// Execution should detect self-reference
+	err = ExecutePipeline(t, env)
 	AssertError(t, err, "self-dependency validation")
 	AssertErrorContains(t, err, "self")
 }
