@@ -31,28 +31,48 @@ func NewCLIOutputWithWriter(writer io.Writer, logger *slog.Logger) *CLIOutput {
 
 // Success prints a success message to stdout and logs it
 func (c *CLIOutput) Success(format string, args ...interface{}) {
-	message := fmt.Sprintf(format, args...)
+	var message string
+	if len(args) > 0 {
+		message = fmt.Sprintf(format, args...)
+	} else {
+		message = format
+	}
 	_, _ = fmt.Fprintf(c.writer, "✓ %s\n", message) // Error ignored: CLI output
 	c.logger.Info("CLI success", "message", message)
 }
 
 // Info prints an informational message to stdout and logs it
 func (c *CLIOutput) Info(format string, args ...interface{}) {
-	message := fmt.Sprintf(format, args...)
+	var message string
+	if len(args) > 0 {
+		message = fmt.Sprintf(format, args...)
+	} else {
+		message = format
+	}
 	_, _ = fmt.Fprintf(c.writer, "%s\n", message) // Error ignored: CLI output
 	c.logger.Info("CLI info", "message", message)
 }
 
 // Warning prints a warning message to stdout and logs it
 func (c *CLIOutput) Warning(format string, args ...interface{}) {
-	message := fmt.Sprintf(format, args...)
+	var message string
+	if len(args) > 0 {
+		message = fmt.Sprintf(format, args...)
+	} else {
+		message = format
+	}
 	_, _ = fmt.Fprintf(c.writer, "⚠ %s\n", message) // Error ignored: CLI output
 	c.logger.Warn("CLI warning", "message", message)
 }
 
 // Error prints an error message to stderr and logs it
 func (c *CLIOutput) Error(format string, args ...interface{}) {
-	message := fmt.Sprintf(format, args...)
+	var message string
+	if len(args) > 0 {
+		message = fmt.Sprintf(format, args...)
+	} else {
+		message = format
+	}
 	_, _ = fmt.Fprintf(os.Stderr, "✗ %s\n", message) // Error ignored: CLI output
 	c.logger.Error("CLI error", "message", message)
 }
