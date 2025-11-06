@@ -132,6 +132,7 @@ func (g *RouteGenerator) generateAppRoutes(ctx *core.Context, appName string, st
 	return nil
 }
 
+//nolint:unused // TODO: Implement full route file generation in future PR
 // generateRoutesFile generates the complete routes.go content
 func (g *RouteGenerator) generateRoutesFile(moduleName, appName string, structs []*parser.EnrichedStruct) string {
 	var sb strings.Builder
@@ -180,6 +181,7 @@ func (g *RouteGenerator) generateRoutesFile(moduleName, appName string, structs 
 	return sb.String()
 }
 
+//nolint:unused // TODO: Implement domain route function generation in future PR
 // generateDomainRouteFunction generates route registration for a single domain
 func (g *RouteGenerator) generateDomainRouteFunction(s *parser.EnrichedStruct) string {
 	var sb strings.Builder

@@ -288,6 +288,7 @@ func Close() {
 	return os.WriteFile(dbPath, []byte(content), 0644)
 }
 
+//nolint:unused // TODO: Implement iraven layout main.go generation in future PR
 // generateMainGo creates the initial main.go file
 func (s *Scaffolder) generateMainGo() error {
 	// For iraven layout, main.go goes in cmd/{projectName}/
@@ -318,6 +319,7 @@ func main() {
 	return os.WriteFile(path, []byte(content), 0644)
 }
 
+//nolint:unused // TODO: Implement example model generation in future PR
 // generateExampleModel creates an example model file (not currently used - keeping for reference)
 func (s *Scaffolder) generateExampleModel() error {
 	content := `package model
@@ -379,6 +381,7 @@ Thumbs.db
 	return os.WriteFile(path, []byte(content), 0644)
 }
 
+//nolint:unused // TODO: Implement iraven provider generation in future PR
 // generateIravenProvider creates the provider initialization file
 func (s *Scaffolder) generateIravenProvider() error {
 	content := fmt.Sprintf(`package provider
@@ -416,6 +419,7 @@ func Initialize() func() {
 	return os.WriteFile(path, []byte(content), 0644)
 }
 
+//nolint:unused // TODO: Implement iraven CLI generation in future PR
 // generateIravenCLI creates the CLI command structure
 func (s *Scaffolder) generateIravenCLI() error {
 	content := fmt.Sprintf(`package cli
