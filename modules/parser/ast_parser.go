@@ -60,8 +60,15 @@ func (p *ASTParser) ParsePackage(dir string) ([]*ast.File, error) {
 
 	var files []*ast.File
 	for _, entry := range entries {
-		// Skip directories
+		// Recursively parse subdirectories (for DDD structure with models in domains)
 		if entry.IsDir() {
+			subDir := filepath.Join(dir, entry.Name())
+			subFiles, err := p.ParsePackage(subDir)
+			if err != nil {
+				// Just continue on error for subdirectories, don't fail
+				continue
+			}
+			files = append(files, subFiles...)
 			continue
 		}
 

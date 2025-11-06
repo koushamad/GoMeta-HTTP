@@ -105,17 +105,17 @@ func TestFunctionsValidationTag(t *testing.T) {
 func TestFunctionsStructTag(t *testing.T) {
 	tests := []struct {
 		name     string
-		tags     map[string]string
+		tags     map[string]interface{}
 		expected string
 	}{
 		{
 			name:     "single tag",
-			tags:     map[string]string{"json": "name"},
+			tags:     map[string]interface{}{"json": "name"},
 			expected: "`json:\"name\"`",
 		},
 		{
 			name:     "empty tags",
-			tags:     map[string]string{},
+			tags:     map[string]interface{}{},
 			expected: "",
 		},
 	}

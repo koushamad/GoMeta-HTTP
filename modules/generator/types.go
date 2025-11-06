@@ -84,6 +84,12 @@ type GeneratorConfig struct {
 
 	// Overwrite controls whether to overwrite existing files
 	Overwrite bool
+
+	// Layout specifies the project layout style (standard, iraven)
+	Layout string
+
+	// MigrationsPath is the custom path for migration files
+	MigrationsPath string
 }
 
 // DefaultGeneratorConfig returns a config with sensible defaults
@@ -141,8 +147,9 @@ func (c *GeneratorConfig) GetTemplateName(target GenerationTarget) string {
 		}
 	}
 
-	// Default template naming convention: "target.tmpl"
-	return string(target) + ".tmpl"
+	// Default template naming convention: target name without extension
+	// (LoadFromDirectory strips the .tmpl extension when registering templates)
+	return string(target)
 }
 
 // GenerationResult represents the result of generating code for a single struct

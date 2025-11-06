@@ -1,0 +1,25 @@
+package {{.DomainName}}
+
+import (
+	"database/sql"
+
+	"github.com/labstack/echo/v4"
+	baseprovider "{{.ModuleName}}/app/pkg/provider"
+)
+
+// ServiceProvider implements the provider.ServiceProvider interface
+type ServiceProvider struct {
+	*baseprovider.BaseServiceProvider
+}
+
+// NewServiceProvider creates a new service provider for the {{.DomainName}} domain
+func NewServiceProvider() *ServiceProvider {
+	return &ServiceProvider{
+		BaseServiceProvider: baseprovider.NewBaseServiceProvider("{{.DomainName}}"),
+	}
+}
+
+// RegisterRoutes registers all routes for the {{.DomainName}} domain
+func (p *ServiceProvider) RegisterRoutes(group *echo.Group, db *sql.DB) error {
+	return RegisterRoutes(group, db)
+}

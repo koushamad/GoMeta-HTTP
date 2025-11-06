@@ -41,12 +41,17 @@ func DefaultFunctions() template.FuncMap {
 		"toInt":    ToInt,
 
 		// Code generation helpers
-		"goType":         GoType,
-		"jsonTag":        JSONTag,
-		"dbTag":          DBTag,
-		"validationTag":  ValidationTag,
-		"structTag":      StructTag,
-		"goDefaultValue": GoDefaultValue,
+		"goType":            GoType,
+		"sqlType":           SQLType,
+		"sqlTypeForDialect": SQLTypeForDialect,
+		"sqlPlaceholder":    SQLPlaceholder,
+		"sqlPrimaryKey":     SQLPrimaryKey,
+		"sqlTimestampType":  SQLTimestampType,
+		"jsonTag":           JSONTag,
+		"dbTag":             DBTag,
+		"validationTag":     ValidationTag,
+		"structTag":         StructTag,
+		"goDefaultValue":    GoDefaultValue,
 
 		// Formatting
 		"indent":      Indent,
@@ -64,6 +69,9 @@ func DefaultFunctions() template.FuncMap {
 
 		// Map/dict helpers
 		"dict": Dict,
+
+		// Field filtering
+		"isStandardField": IsStandardField,
 	}
 }
 
@@ -272,6 +280,145 @@ func GoType(typeStr string) string {
 	return typeStr
 }
 
+// SQLType converts Go types to SQL types (uses postgres as default for backward compatibility)
+func SQLType(typeStr string) string {
+	return SQLTypeForDialect(typeStr, "postgres")
+}
+
+// SQLTypeForDialect converts Go types to SQL types for a specific database dialect
+func SQLTypeForDialect(typeStr string, dialect string) string {
+	// Normalize dialect
+	if dialect == "" {
+		dialect = "sqlite"
+	}
+
+	var typeMap map[string]string
+
+	switch dialect {
+	case "sqlite":
+		typeMap = map[string]string{
+			"string":    "TEXT",
+			"int":       "INTEGER",
+			"int64":     "INTEGER",
+			"float":     "REAL",
+			"float64":   "REAL",
+			"bool":      "INTEGER", // SQLite uses INTEGER for boolean (0 or 1)
+			"time.Time": "TEXT",    // SQLite stores timestamps as TEXT
+			"[]string":  "TEXT",    // SQLite doesn't have native array, store as JSON
+			"[]int":     "TEXT",
+			"map":       "TEXT", // SQLite stores JSON as TEXT
+			"uuid":      "TEXT",
+			"json":      "TEXT",
+		}
+	case "postgres", "postgresql":
+		typeMap = map[string]string{
+			"string":    "VARCHAR(255)",
+			"int":       "INTEGER",
+			"int64":     "BIGINT",
+			"float":     "DECIMAL(10,2)",
+			"float64":   "DECIMAL(10,2)",
+			"bool":      "BOOLEAN",
+			"time.Time": "TIMESTAMP",
+			"[]string":  "TEXT[]",
+			"[]int":     "INTEGER[]",
+			"map":       "JSONB",
+			"uuid":      "UUID",
+			"json":      "JSONB",
+		}
+	case "mysql":
+		typeMap = map[string]string{
+			"string":    "VARCHAR(255)",
+			"int":       "INT",
+			"int64":     "BIGINT",
+			"float":     "DECIMAL(10,2)",
+			"float64":   "DECIMAL(10,2)",
+			"bool":      "BOOLEAN",
+			"time.Time": "TIMESTAMP",
+			"[]string":  "JSON",
+			"[]int":     "JSON",
+			"map":       "JSON",
+			"uuid":      "VARCHAR(36)",
+			"json":      "JSON",
+		}
+	default:
+		// Default to postgres
+		return SQLTypeForDialect(typeStr, "postgres")
+	}
+
+	// Check if it's an array type
+	if strings.HasPrefix(typeStr, "[]") {
+		elemType := strings.TrimPrefix(typeStr, "[]")
+		if sqlType, ok := typeMap["[]"+elemType]; ok {
+			return sqlType
+		}
+		// Dialect-specific default for arrays
+		if dialect == "sqlite" || dialect == "mysql" {
+			return "TEXT"
+		}
+		return "TEXT[]"
+	}
+
+	if sqlType, ok := typeMap[typeStr]; ok {
+		return sqlType
+	}
+
+	// Default to TEXT for unknown types
+	return "TEXT"
+}
+
+// SQLPlaceholder returns the SQL placeholder for the given dialect and position
+// SQLite uses ?, PostgreSQL uses $1, $2, etc., MySQL uses ?
+func SQLPlaceholder(dialect string, position int) string {
+	switch dialect {
+	case "postgres", "postgresql":
+		return fmt.Sprintf("$%d", position)
+	case "sqlite", "mysql":
+		return "?"
+	default:
+		return "?"
+	}
+}
+
+// SQLPrimaryKey returns the primary key definition for the given dialect
+func SQLPrimaryKey(dialect string) string {
+	switch dialect {
+	case "sqlite":
+		return "INTEGER PRIMARY KEY AUTOINCREMENT"
+	case "postgres", "postgresql":
+		return "BIGSERIAL PRIMARY KEY"
+	case "mysql":
+		return "BIGINT AUTO_INCREMENT PRIMARY KEY"
+	default:
+		return "INTEGER PRIMARY KEY AUTOINCREMENT"
+	}
+}
+
+// SQLTimestampType returns the timestamp type and default value for the given dialect
+func SQLTimestampType(dialect string, withDefault bool) string {
+	switch dialect {
+	case "sqlite":
+		if withDefault {
+			return "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP"
+		}
+		return "TEXT NOT NULL"
+	case "postgres", "postgresql":
+		if withDefault {
+			return "TIMESTAMP NOT NULL DEFAULT NOW()"
+		}
+		return "TIMESTAMP NOT NULL"
+	case "mysql":
+		if withDefault {
+			return "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+		}
+		return "TIMESTAMP NOT NULL"
+	default:
+		if withDefault {
+			return "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP"
+		}
+		return "TEXT NOT NULL"
+	}
+}
+
 // JSONTag creates a JSON struct tag
 func JSONTag(fieldName string, omitempty bool) string {
 	tag := ToSnakeCase(fieldName)
@@ -295,14 +442,14 @@ func ValidationTag(rules string) string {
 }
 
 // StructTag creates a complete struct tag
-func StructTag(tags map[string]string) string {
+func StructTag(tags map[string]interface{}) string {
 	if len(tags) == 0 {
 		return ""
 	}
 
 	parts := make([]string, 0, len(tags))
 	for key, value := range tags {
-		parts = append(parts, fmt.Sprintf("%s:\"%s\"", key, value))
+		parts = append(parts, fmt.Sprintf("%s:\"%v\"", key, value))
 	}
 
 	return "`" + strings.Join(parts, " ") + "`"
@@ -493,4 +640,21 @@ func matchCase(original, replacement string) string {
 	}
 
 	return replacement
+}
+
+// IsStandardField checks if a field name is a standard model field (ID, CreatedAt, UpdatedAt)
+// These fields are automatically added by GoMeta and should be excluded from custom field lists
+func IsStandardField(fieldName string) bool {
+	standardFields := map[string]bool{
+		"ID":        true,
+		"id":        true,
+		"Id":        true,
+		"CreatedAt": true,
+		"created_at": true,
+		"Createdat": true,
+		"UpdatedAt": true,
+		"updated_at": true,
+		"Updatedat": true,
+	}
+	return standardFields[fieldName]
 }

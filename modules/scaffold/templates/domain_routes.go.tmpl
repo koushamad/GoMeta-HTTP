@@ -1,0 +1,24 @@
+package {{.DomainName}}
+
+import (
+	"database/sql"
+
+	"github.com/labstack/echo/v4"
+)
+
+// RegisterRoutes registers all routes for the {{.DomainName}} domain
+func RegisterRoutes(group *echo.Group, db *sql.DB) error {
+	// Initialize repository, service, and handler
+	repo := New{{.DomainNameTitle}}Repository(db)
+	service := New{{.DomainNameTitle}}Service(repo)
+	handler := New{{.DomainNameTitle}}Handler(service)
+
+	// Register CRUD routes
+	group.GET("", handler.List)
+	group.GET("/:id", handler.Get)
+	group.POST("", handler.Create)
+	group.PUT("/:id", handler.Update)
+	group.DELETE("/:id", handler.Delete)
+
+	return nil
+}

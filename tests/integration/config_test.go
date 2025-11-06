@@ -1,0 +1,133 @@
+//go:build integration
+
+package integration
+
+import (
+	"testing"
+
+	"github.com/kousha/gometa/core"
+)
+
+func TestConfig_DefaultValues(t *testing.T) {
+	t.Parallel()
+
+	cfg := core.DefaultConfig()
+
+	// Verify default project config
+	if cfg.Project.Name == "" {
+		t.Error("expected default project name")
+	}
+	if cfg.Project.Module == "" {
+		t.Error("expected default project module")
+	}
+
+	// Verify default paths
+	if cfg.Paths.Models == "" {
+		t.Error("expected default models path")
+	}
+	if cfg.Paths.Generated == "" {
+		t.Error("expected default generated path")
+	}
+
+	// Verify default logging
+	if cfg.Logging.Level != "info" {
+		t.Errorf("expected log level info, got %s", cfg.Logging.Level)
+	}
+}
+
+func TestConfig_CustomYAMLOverride(t *testing.T) {
+	t.Parallel()
+
+	env := NewIntegrationEnvironment(t)
+
+	yamlContent := `
+project:
+  name: "custom-project"
+  module: "github.com/custom/project"
+  root: "."
+
+paths:
+  models: "custom/models"
+  generated: "custom/output"
+
+logging:
+  level: "debug"
+  format: "text"
+`
+
+	err := env.CreateConfigFile(yamlContent)
+	AssertNoError(t, err, "create config file")
+
+	cfg, err := core.LoadConfig(env.ConfigPath)
+	AssertNoError(t, err, "load config")
+
+	// Verify custom values
+	if cfg.Project.Name != "custom-project" {
+		t.Errorf("expected custom-project, got %s", cfg.Project.Name)
+	}
+	if cfg.Project.Module != "github.com/custom/project" {
+		t.Errorf("expected github.com/custom/project, got %s", cfg.Project.Module)
+	}
+	if cfg.Logging.Level != "debug" {
+		t.Errorf("expected debug, got %s", cfg.Logging.Level)
+	}
+}
+
+func TestConfig_InvalidMissingRequiredFields(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		yaml    string
+		wantErr string
+	}{
+		{
+			name: "missing project name",
+			yaml: `
+project:
+  module: "test"
+`,
+			wantErr: "name",
+		},
+		{
+			name: "missing paths",
+			yaml: `
+project:
+  name: "test"
+`,
+			wantErr: "paths",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := NewIntegrationEnvironment(t)
+
+			err := env.CreateConfigFile(tt.yaml)
+			AssertNoError(t, err, "create config file")
+
+			_, err = core.LoadConfig(env.ConfigPath)
+			AssertError(t, err, "load invalid config")
+			AssertErrorContains(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestConfig_InvalidMalformedYAML(t *testing.T) {
+	t.Parallel()
+
+	env := NewIntegrationEnvironment(t)
+
+	malformedYAML := `
+project:
+  name: "test
+  version: 1.0.0
+invalid yaml here
+`
+
+	err := env.CreateConfigFile(malformedYAML)
+	AssertNoError(t, err, "create config file")
+
+	_, err = core.LoadConfig(env.ConfigPath)
+	AssertError(t, err, "load malformed config")
+}

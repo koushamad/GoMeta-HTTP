@@ -1,0 +1,18 @@
+package provider
+
+import (
+	"fmt"
+
+{{range .Domains}}	"{{$.ModuleName}}/app/domain/{{.}}"
+{{end}}	baseprovider "{{.ModuleName}}/app/pkg/provider"
+)
+
+// loadDomainProvider loads a domain's service provider
+func loadDomainProvider(name string, config *baseprovider.DomainConfig) (baseprovider.ServiceProvider, error) {
+	switch name {
+{{range .Domains}}	case "{{.}}":
+		return {{.}}.NewServiceProvider(), nil
+{{end}}	default:
+		return nil, fmt.Errorf("unknown domain: %s", name)
+	}
+}

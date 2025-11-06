@@ -49,6 +49,12 @@ type BuilderConfig struct {
 
 	// Parallel is the maximum number of parallel build operations
 	Parallel int
+
+	// OutputBinary is the path to the output binary (NEW)
+	OutputBinary string
+
+	// MainPackagePath is the path to the main package (NEW)
+	MainPackagePath string
 }
 
 // DefaultBuilderConfig returns a BuilderConfig with sensible defaults
@@ -68,6 +74,8 @@ func DefaultBuilderConfig() *BuilderConfig {
 		TestFlags:       []string{"-v"},
 		Timeout:         300, // 5 minutes
 		Parallel:        4,
+		OutputBinary:    "",
+		MainPackagePath: ".",
 	}
 }
 
@@ -320,6 +328,8 @@ func (c *BuilderConfig) Clone() *BuilderConfig {
 		Verbose:         c.Verbose,
 		Timeout:         c.Timeout,
 		Parallel:        c.Parallel,
+		OutputBinary:    c.OutputBinary,
+		MainPackagePath: c.MainPackagePath,
 		BuildTargets:    make([]BuildTarget, len(c.BuildTargets)),
 		GoFlags:         make([]string, len(c.GoFlags)),
 		VetFlags:        make([]string, len(c.VetFlags)),

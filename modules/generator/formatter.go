@@ -239,12 +239,19 @@ func (f *Formatter) formatSQL(code string) (string, string, error) {
 			continue
 		}
 
-		// Uppercase SQL keywords
+		// Uppercase SQL keywords (word boundary aware)
 		upper := trimmed
 		for _, keyword := range keywords {
-			// Case-insensitive replacement
-			upper = strings.ReplaceAll(upper, strings.ToLower(keyword), keyword)
-			upper = strings.ReplaceAll(upper, strings.ToTitle(keyword), keyword)
+			// Use word boundaries to avoid replacing parts of column names
+			// Split by spaces and only replace whole words
+			words := strings.Fields(upper)
+			for i, word := range words {
+				// Check if word matches keyword (case insensitive)
+				if strings.EqualFold(word, keyword) {
+					words[i] = keyword
+				}
+			}
+			upper = strings.Join(words, " ")
 		}
 
 		formatted = append(formatted, upper)
