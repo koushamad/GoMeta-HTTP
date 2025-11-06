@@ -376,7 +376,7 @@ func runMakeModel(cmd *cobra.Command, args []string) error {
 	}
 
 	fmt.Println("\n🚀 GoMeta Interactive Model Builder")
-	fmt.Println("=====================================\n")
+	fmt.Println("=====================================")
 
 	// Select app
 	var selectedApp string
@@ -405,7 +405,7 @@ func runMakeModel(cmd *cobra.Command, args []string) error {
 
 	// Add fields interactively
 	fmt.Println("📋 Let's add fields to your model")
-	fmt.Println("(Default fields ID, CreatedAt, UpdatedAt are automatically included)\n")
+	fmt.Println("(Default fields ID, CreatedAt, UpdatedAt are automatically included)")
 
 	fields := []ModelField{}
 

@@ -238,7 +238,7 @@ func (l *Logger) Debugf(format string, args ...interface{}) {
 
 // generateDatabase creates the database library
 func (s *Scaffolder) generateDatabase() error {
-	content := fmt.Sprintf(`package database
+	content := `package database
 
 import (
 	"database/sql"
@@ -282,7 +282,7 @@ func Close() {
 		DB.Close()
 	}
 }
-`, s.config.DBDialect, s.config.ProjectName)
+`
 
 	dbPath := filepath.Join(s.config.OutputDir, "app", "lib", "database", "database.go")
 	return os.WriteFile(dbPath, []byte(content), 0644)
