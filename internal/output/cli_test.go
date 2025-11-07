@@ -1,15 +1,16 @@
-package core
+package output
 
 import (
 	"bytes"
+	"log/slog"
+	"os"
 	"strings"
 	"testing"
 )
 
 func TestCLIOutput_Success(t *testing.T) {
 	buf := &bytes.Buffer{}
-	cfg := DefaultConfig()
-	logger := NewLogger(cfg.Logging)
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cli := NewCLIOutputWithWriter(buf, logger)
 
 	cli.Success("Operation completed")
@@ -25,8 +26,7 @@ func TestCLIOutput_Success(t *testing.T) {
 
 func TestCLIOutput_Info(t *testing.T) {
 	buf := &bytes.Buffer{}
-	cfg := DefaultConfig()
-	logger := NewLogger(cfg.Logging)
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cli := NewCLIOutputWithWriter(buf, logger)
 
 	cli.Info("Initializing project '%s'", "my-app")
@@ -39,8 +39,7 @@ func TestCLIOutput_Info(t *testing.T) {
 
 func TestCLIOutput_Warning(t *testing.T) {
 	buf := &bytes.Buffer{}
-	cfg := DefaultConfig()
-	logger := NewLogger(cfg.Logging)
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cli := NewCLIOutputWithWriter(buf, logger)
 
 	cli.Warning("This action may overwrite existing files")
@@ -56,8 +55,7 @@ func TestCLIOutput_Warning(t *testing.T) {
 
 func TestCLIOutput_Step(t *testing.T) {
 	buf := &bytes.Buffer{}
-	cfg := DefaultConfig()
-	logger := NewLogger(cfg.Logging)
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cli := NewCLIOutputWithWriter(buf, logger)
 
 	cli.Step(2, 5, "Creating directories")
@@ -73,8 +71,7 @@ func TestCLIOutput_Step(t *testing.T) {
 
 func TestCLIOutput_Header(t *testing.T) {
 	buf := &bytes.Buffer{}
-	cfg := DefaultConfig()
-	logger := NewLogger(cfg.Logging)
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cli := NewCLIOutputWithWriter(buf, logger)
 
 	cli.Header("Configuration")
@@ -90,8 +87,7 @@ func TestCLIOutput_Header(t *testing.T) {
 
 func TestCLIOutput_List(t *testing.T) {
 	buf := &bytes.Buffer{}
-	cfg := DefaultConfig()
-	logger := NewLogger(cfg.Logging)
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cli := NewCLIOutputWithWriter(buf, logger)
 
 	cli.List("First item")
@@ -108,8 +104,7 @@ func TestCLIOutput_List(t *testing.T) {
 
 func TestCLIOutput_Code(t *testing.T) {
 	buf := &bytes.Buffer{}
-	cfg := DefaultConfig()
-	logger := NewLogger(cfg.Logging)
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cli := NewCLIOutputWithWriter(buf, logger)
 
 	cli.Code("go mod tidy")
@@ -125,8 +120,7 @@ func TestCLIOutput_Code(t *testing.T) {
 
 func TestCLIOutput_Table(t *testing.T) {
 	buf := &bytes.Buffer{}
-	cfg := DefaultConfig()
-	logger := NewLogger(cfg.Logging)
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cli := NewCLIOutputWithWriter(buf, logger)
 
 	rows := map[string]string{
@@ -146,8 +140,7 @@ func TestCLIOutput_Table(t *testing.T) {
 
 func TestCLIOutput_Progress(t *testing.T) {
 	buf := &bytes.Buffer{}
-	cfg := DefaultConfig()
-	logger := NewLogger(cfg.Logging)
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cli := NewCLIOutputWithWriter(buf, logger)
 
 	cli.Progress(50, 100, "Processing files")
@@ -163,8 +156,7 @@ func TestCLIOutput_Progress(t *testing.T) {
 
 func TestCLIOutput_Blank(t *testing.T) {
 	buf := &bytes.Buffer{}
-	cfg := DefaultConfig()
-	logger := NewLogger(cfg.Logging)
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cli := NewCLIOutputWithWriter(buf, logger)
 
 	cli.Blank()
@@ -176,8 +168,7 @@ func TestCLIOutput_Blank(t *testing.T) {
 }
 
 func TestNewCLIOutput(t *testing.T) {
-	cfg := DefaultConfig()
-	logger := NewLogger(cfg.Logging)
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cli := NewCLIOutput(logger)
 
 	if cli == nil {
