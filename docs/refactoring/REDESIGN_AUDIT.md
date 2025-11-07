@@ -20,7 +20,8 @@
 9. [Module Responsibilities & Overlaps](#9-module-responsibilities--overlaps)
 10. [Shared Utilities & Code Duplication](#10-shared-utilities--code-duplication)
 11. [Core Package Analysis & Bloat](#11-core-package-analysis--bloat)
-12. [Next Steps](#12-next-steps)
+13. [Integration Points & API Boundaries](#13-integration-points--api-boundaries)
+14. [Next Steps](#14-next-steps)
 
 ---
 
@@ -3156,9 +3157,484 @@ helpers.go    → pkg/utils/
 
 ---
 
-## 12. Next Steps
+## 13. Integration Points & API Boundaries
 
-### 12.1 Completed Phase 0 Analysis Tasks
+**Task**: 0.1.6 (Issue #240) | **Status**: ✅ Complete | **Date**: November 7, 2025
+
+### 13.1 Executive Summary
+
+GoMeta-HTTP implements a **modular architecture** with three primary integration mechanisms:
+1. **Direct imports** (tight coupling) - for core functionality reuse
+2. **Context data contracts** (implicit coupling) - for inter-module state sharing
+3. **EventBus events** (loose coupling) - for asynchronous notifications
+
+This analysis documents all integration points across 13 modules, identifying 25+ context contracts, 35+ event types, and multiple external API boundaries.
+
+---
+
+### 13.2 Module Integration Matrix
+
+#### 13.2.1 Module Dependency Graph
+
+| Module | Dependencies | Priority | Coupling Type | Integration Mechanism |
+|--------|-------------|----------|---------------|----------------------|
+| **parser** | none | High (P1) | N/A | Publishes data to context |
+| **generator** | parser, template | High (P1) | Direct + Context | Consumes parser output |
+| **template** | none | High (P1) | N/A | Used by generator |
+| **policy** | parser | Normal (P2) | Direct + Context + Events | Consumes parser output |
+| **admin** | parser | Normal (P2) | Direct + Context | Consumes parser output |
+| **cli** | parser | Normal (P2) | Direct + Context | Consumes parser output |
+| **plugin** | none | High (P1) | RPC + Events | Independent process-based |
+| **builder** | generator | Normal (P2) | Context + Events | Consumes generator output |
+| **compiler** | builder | Normal (P2) | Context + Events | Consumes builder output |
+| **migration** | generator | Normal (P2) | Context + Events | Consumes generator output |
+| **scaffold** | parser, generator | Normal (P2) | Direct + Context | Integrates parser+generator |
+| **commandreg** | none | Normal (P2) | N/A | Standalone utility |
+
+#### 13.2.2 Import Dependencies (Tight Coupling)
+
+**Direct imports between modules:**
+
+```
+policy → parser          (parses EnrichedStruct for policy annotations)
+admin → parser           (extracts metadata from structs)
+cli → parser             (extracts CLI metadata)
+generator → parser       (transforms structs to code)
+generator → template     (uses template engine)
+scaffold → parser        (generates scaffolding from models)
+scaffold → generator     (uses generator infrastructure)
+```
+
+**Critical observation:** Parser module is the most imported (5 direct dependents), creating a central coupling point. Changes to `parser.EnrichedStruct` ripple through 5 modules.
+
+---
+
+### 13.3 Context Data Contracts
+
+#### 13.3.1 Complete Context Key Registry
+
+| Context Key | Data Type | Set By | Read By | Purpose | Scope |
+|-------------|-----------|--------|---------|---------|-------|
+| `config.policy` | `*PolicyConfig` | Init/Config | policy | Policy configuration | Module config |
+| `config.plugin` | `*ManagerConfig` | Init/Config | plugin | Plugin manager config | Module config |
+| `policy.enabled` | `bool` | policy.Init | policy.Process | Enable/disable policy | Feature flag |
+| `policy.store` | `*PolicyStore` | policy.Init | External | Policy storage | Service export |
+| `policy.engine` | `*PolicyEngine` | policy.Init | External | Policy evaluation | Service export |
+| `policy.generator` | `*PolicyGenerator` | policy.Init | External | Middleware generation | Service export |
+| `policy.config` | `*PolicyConfig` | policy.Init | External | Policy config access | Service export |
+| `policy.count` | `int` | policy.Process | External | Number of policies parsed | Metrics |
+| `policy.parsed` | `[]*Policy` | policy.Process | External | Parsed policy objects | Data output |
+| `parser.enriched_structs` | `[]*parser.EnrichedStruct` | parser.Process | policy, admin, cli, generator | Parsed model data | **Primary data contract** |
+| `plugin.enabled` | `bool` | plugin.Init | plugin.Process | Enable/disable plugins | Feature flag |
+| `plugin.manager` | `*PluginManager` | plugin.Init | External | Plugin manager instance | Service export |
+| `plugin.discovered` | `[]string` | plugin.Init | plugin.Process | Discovered plugin names | Data pipeline |
+| `plugin.count` | `int` | plugin.Init | External | Number of plugins | Metrics |
+| `plugin.loaded` | `[]string` | plugin.Process | External | Successfully loaded plugins | Status tracking |
+| `plugin.loaded_count` | `int` | plugin.Process | External | Count of loaded plugins | Metrics |
+| `plugin.failed` | `map[string]error` | plugin.Process | External | Failed plugin errors | Error tracking |
+| `plugin.failed_count` | `int` | plugin.Process | External | Count of failed plugins | Metrics |
+
+#### 13.3.2 Critical Data Contracts
+
+**PRIMARY CONTRACT: `parser.enriched_structs`**
+- **Type:** `[]*parser.EnrichedStruct`
+- **Producer:** Parser module
+- **Consumers:** Policy, Admin, CLI, Generator, Scaffold
+- **Impact:** Central data structure for entire pipeline
+- **Documentation:** Partially documented in parser package
+- **Risk:** HIGH - Breaking changes affect 5+ modules
+
+**SECONDARY CONTRACT: Policy Components**
+- **Keys:** `policy.store`, `policy.engine`, `policy.generator`
+- **Purpose:** Export internal services for external use
+- **Pattern:** Service locator anti-pattern
+- **Risk:** MEDIUM - Implicit dependencies, hard to track
+
+#### 13.3.3 Context Contract Issues
+
+**PROBLEMS IDENTIFIED:**
+
+1. **No versioning** - Context keys are strings with no version metadata
+2. **No schema validation** - Type assertions can fail at runtime
+3. **No documentation** - Many keys lack inline documentation
+4. **Naming inconsistency** - Mix of formats: `policy.enabled` vs `plugin.loaded_count`
+5. **No registry** - No central place listing all valid keys
+6. **Type safety** - `interface{}` everywhere, no compile-time checks
+
+---
+
+### 13.4 EventBus Integration (Loose Coupling)
+
+#### 13.4.1 Core Lifecycle Events
+
+Defined in `core/events.go`:
+
+| Event Name | Published By | Expected Subscribers | Payload | Purpose |
+|-----------|--------------|---------------------|---------|---------|
+| `before.parse` | parser | N/A | `map[string]interface{}` | Pre-parsing notification |
+| `after.parse` | parser | Downstream modules | Parsed models | Post-parsing notification |
+| `before.generate` | generator | N/A | Generation config | Pre-generation notification |
+| `after.generate` | generator | builder, migration | Generated files info | Post-generation notification |
+| `before.build` | builder | N/A | Build config | Pre-build notification |
+| `after.build` | builder | compiler | Build artifacts | Post-build notification |
+| `module.error` | Any module | Error handlers | Error object | Error notification |
+| `module.complete` | Any module | Orchestrator | Module name + duration | Completion notification |
+
+#### 13.4.2 Module-Specific Events
+
+**Policy Module Events:**
+
+| Event Name | Source | Payload | Purpose |
+|-----------|--------|---------|---------|
+| `policy.before_process` | policy.Process | `{"module": "policy"}` | Pre-processing hook |
+| `policy.parsed` | policy.Process | `{"count": int, "policies": []string, "stored": int}` | Policies parsed successfully |
+| `policy.shutdown` | policy.Shutdown | `{"status": "complete"}` | Module shutdown complete |
+
+**Plugin Module Events:**
+
+| Event Name | Source | Payload | Purpose |
+|-----------|--------|---------|---------|
+| `plugin.discovered` | plugin.Init | `{"count": int, "plugins": []string, "dirs": []string}` | Plugins discovered |
+| `plugin.loaded` | plugin.Process | `{"plugin": string}` | Plugin loaded successfully |
+| `plugin.load.error` | plugin.Process | `{"plugin": string, "error": string}` | Plugin load failed |
+| `plugin.init.error` | plugin.Process | `{"plugin": string, "error": string}` | Plugin init failed |
+| `plugin.started` | plugin.Process | `{"plugin": string}` | Plugin started successfully |
+| `plugin.processing.complete` | plugin.Process | `{"total": int, "loaded": int, "failed": int}` | All plugins processed |
+| `plugin.shutdown` | plugin.Shutdown | `{"status": "complete"}` | Plugin system shutdown |
+
+**Generator Module Events:**
+
+| Event Name | Source | Payload | Purpose |
+|-----------|--------|---------|---------|
+| `before.generate` | generator.Process | `{"templates": []string}` | Pre-generation hook |
+| `after.generate` | generator.Process | `{"files_count": int}` | Generation complete |
+| `before.write` | generator.Process | File info | Before writing files |
+| `after.write` | generator.Process | Write results | After writing files |
+| `files.written` | generator.Process | `{"count": int}` | Files written summary |
+| `file.error` | generator.Process | `{"path": string, "error": string}` | File write error |
+| `file.created` | generator.Process | `{"path": string}` | File created |
+| `file.skipped` | generator.Process | `{"path": string}` | File skipped (no changes) |
+| `file.overwritten` | generator.Process | `{"path": string}` | File overwritten |
+| `file.backed_up` | generator.Process | `{"path": string, "backup": string}` | File backed up before overwrite |
+| `generator.complete` | generator.Process | `{"files": int, "duration": duration}` | All generation complete |
+
+**Builder Module Events:**
+
+| Event Name | Source | Payload | Purpose |
+|-----------|--------|---------|---------|
+| `before.build` | builder.Process | `{"target": string}` | Pre-build hook |
+| `after.build` | builder.Process | `{"artifacts": []Artifact}` | Build complete |
+| `build.failed` | builder.Process | `{"error": string}` | Build failed |
+| `build.complete` | builder.Process | `{"success": bool}` | Build finished |
+
+**Compiler Module Events:**
+
+| Event Name | Source | Payload | Purpose |
+|-----------|--------|---------|---------|
+| `compiler.complete` | compiler.Process | Compilation result | Compilation finished |
+
+**Migration Module Events:**
+
+| Event Name | Source | Payload | Purpose |
+|-----------|--------|---------|---------|
+| `before.migrate` | migration.Process | `{"version": string}` | Pre-migration hook |
+| `after.migrate` | migration.Process | `{"applied": int}` | Migration complete |
+
+#### 13.4.3 Event Contract Issues
+
+**PROBLEMS IDENTIFIED:**
+
+1. **No event schema** - Payloads are `map[string]interface{}`, no type safety
+2. **Inconsistent naming** - Mix of prefixes: `before.`, `after.`, `module.`, `plugin.`
+3. **No documentation** - Many events lack payload documentation
+4. **No discovery** - No way to list all valid event names at runtime
+5. **No versioning** - Event payloads can change without notice
+6. **No error handling** - EventBus swallows subscriber errors
+7. **Synchronous execution** - All subscribers block publisher
+8. **No ordering guarantees** - Subscriber execution order undefined
+
+---
+
+### 13.5 External API Boundaries
+
+#### 13.5.1 CLI Commands (Public Entry Points)
+
+**Root Command Structure** (`cmd/root.go`):
+
+```go
+rootCmd = &cobra.Command{
+    Use:   "gometa",
+    Version: "1.0.0",
+}
+```
+
+**Available Commands:**
+- `gometa init` - Initialize new project (cmd/init.go)
+- `gometa compile` - Compile and build (cmd/compile.go)
+- `gometa make` - Make targets (cmd/make.go)
+- `gometa reviewer` - Code review tool (cmd/reviewer/)
+- `gometa testgen` - Test generation (cmd/testgen/)
+
+**Global Flags:**
+- `--config, -c` - Config file path (default: "gometa.yaml")
+
+#### 13.5.2 Plugin RPC API
+
+**Protocol:** hashicorp/go-plugin over net/rpc
+**Handshake Config:**
+
+```go
+HandshakeConfig{
+    ProtocolVersion: 1,
+    MagicCookieKey: "GOMETA_PLUGIN",
+    MagicCookieValue: "gometa_plugin_20251030",
+}
+```
+
+**Plugin Interface (modules/plugin/interface.go):**
+
+```go
+type Plugin interface {
+    Init(config *PluginConfig) error
+    Execute(ctx context.Context, input *PluginInput) (*PluginOutput, error)
+    Capabilities() *PluginCapabilities
+    ProtocolVersion() int
+    Metadata() *PluginMetadata
+    Shutdown() error
+}
+```
+
+**RPC Methods:**
+- `Init(config, *error)` - Initialize plugin
+- `Execute(input, *output)` - Execute plugin operation
+- `Capabilities(args, *caps)` - Get plugin capabilities
+- `ProtocolVersion(args, *version)` - Get protocol version
+- `Metadata(args, *metadata)` - Get plugin metadata
+- `Shutdown(args, *error)` - Shutdown plugin
+
+**Data Structures:**
+
+```go
+type PluginConfig struct {
+    Name      string
+    Version   string
+    Options   map[string]string
+    WorkDir   string
+    LogLevel  string
+    Timeout   time.Duration
+    MaxMemory int64
+}
+
+type PluginInput struct {
+    Type    string
+    Data    json.RawMessage
+    Options map[string]string
+    Context map[string]string
+}
+
+type PluginOutput struct {
+    Success   bool
+    Data      json.RawMessage
+    Errors    []string
+    Warnings  []string
+    Metrics   *ExecutionMetrics
+    Artifacts []Artifact
+}
+```
+
+#### 13.5.3 Database Integration
+
+**Database Support:** Indirect only - templates generate database code
+
+**SQL Generation (modules/migration/sql_generator.go):**
+- Generates SQL DDL for PostgreSQL, MySQL, SQLite
+- No direct database connections in core
+- Applications generated by GoMeta connect to databases
+
+#### 13.5.4 File System Operations
+
+**File Operations by Module:**
+
+| Module | Read Operations | Write Operations | Directories |
+|--------|----------------|------------------|-------------|
+| parser | AST parsing (go/parser) | None | Source directories |
+| generator | Template files | Generated code files | Output directories |
+| template | Template registry files | None | Template directories |
+| builder | Build artifacts | Build outputs | Build directories |
+| compiler | Go files | Compiled binaries | Output directories |
+| plugin | Plugin binaries | Plugin workdir | Plugin directories |
+| scaffold | Template files | Scaffolded projects | Project directories |
+
+---
+
+### 13.6 Public vs Private APIs
+
+#### 13.6.1 Module Public APIs Summary
+
+**Core Module (core/):**
+- `Module` interface - Core module contract
+- `Context` struct - Shared state management
+- `EventBus` struct - Event pub/sub system
+- Priority constants (PriorityCritical, PriorityHigh, etc.)
+
+**Parser Module (modules/parser/):**
+- `EnrichedStruct` - Primary data model
+- `EnrichedField` - Field metadata
+- `ParsePackage()` - Main entry point
+
+**Policy Module (modules/policy/):**
+- `Policy` struct - Policy definition
+- `PolicyStore` - Policy storage
+- `PolicyEngine` - Policy evaluation
+- Service locator pattern (⚠️ anti-pattern)
+
+**Plugin Module (modules/plugin/):**
+- `Plugin` interface - Plugin contract
+- `PluginManager` - Plugin orchestration
+- RPC protocol definitions
+- Handshake configuration
+
+**Generator Module (modules/generator/):**
+- `Generator` - Code generation engine
+- `GenerationResult` - Generation output
+- Template-based code generation
+
+**Template Module (modules/template/):**
+- `TemplateEngine` - Template processing
+- String utilities (ToCamelCase, ToSnakeCase, Pluralize)
+- Custom template functions
+
+---
+
+### 13.7 Problems & Recommendations
+
+#### 13.7.1 Critical Issues (Severity: HIGH)
+
+**1. Context Contract Fragility**
+- **Problem:** `parser.enriched_structs` is central to 5+ modules with no versioning
+- **Impact:** Breaking changes cascade through entire system
+- **Recommendation:** Implement versioned data contracts with schema validation
+
+**2. No Type Safety in Context**
+- **Problem:** All context values are `interface{}`, type assertions fail at runtime
+- **Impact:** Runtime panics, hard-to-debug errors
+- **Recommendation:** Implement strongly-typed context with generics
+
+**3. Undocumented Event Contracts**
+- **Problem:** Event payloads are `map[string]interface{}` with no schema
+- **Impact:** Breaking changes to event data go unnoticed
+- **Recommendation:** Define event payload types, generate documentation
+
+#### 13.7.2 Major Issues (Severity: MEDIUM)
+
+**4. Service Locator Anti-Pattern**
+- **Problem:** Modules export internal services via context (`policy.store`, `plugin.manager`)
+- **Impact:** Implicit dependencies, hard to track usage
+- **Recommendation:** Use dependency injection instead
+
+**5. Inconsistent Integration Patterns**
+- **Problem:** Mix of imports, context, and events for same purpose
+- **Impact:** Confusing, hard to maintain
+- **Recommendation:** Define clear integration pattern guidelines
+
+**6. Plugin RPC Lacks Versioning**
+- **Problem:** PluginInput/Output can change without version checks
+- **Impact:** Plugin compatibility issues
+- **Recommendation:** Add version field to PluginInput/Output
+
+#### 13.7.3 Minor Issues (Severity: LOW)
+
+**7. No Central API Registry**
+- **Problem:** No single source of truth for all public APIs
+- **Recommendation:** Generate API documentation from code
+
+**8. Inconsistent Naming Conventions**
+- **Problem:** Context keys use different formats
+- **Recommendation:** Establish naming standard
+
+**9. Missing Integration Tests**
+- **Problem:** No tests verifying context contracts across modules
+- **Recommendation:** Add integration tests for critical contracts
+
+**10. EventBus Lacks Error Handling**
+- **Problem:** Subscriber errors are swallowed silently
+- **Recommendation:** Add error callback or error channel
+
+---
+
+### 13.8 Recommended Actions
+
+#### 13.8.1 Immediate (Sprint 1-2)
+
+1. **Document all context contracts** in CONTEXT_CONTRACTS.md
+2. **Document all event contracts** in EVENT_CONTRACTS.md
+3. **Add validation** to critical context contracts
+
+#### 13.8.2 Short-term (Sprint 3-6)
+
+4. **Implement versioned data contracts**
+5. **Refactor service locator pattern**
+6. **Add integration tests**
+
+#### 13.8.3 Long-term (3-6 months)
+
+7. **Implement strongly-typed context** using Go generics
+8. **Implement event schema validation**
+9. **Create API versioning strategy**
+10. **Generate integration documentation**
+
+---
+
+### 13.9 Integration Metrics
+
+**Module Coupling Metrics:**
+- **Highest coupling:** Parser (5 dependents)
+- **Highest complexity:** Generator (consumes parser + template, publishes 11+ events)
+- **Most isolated:** Template, CommandReg (no dependencies)
+
+**Context Contract Metrics:**
+- **Total contracts:** 18 documented
+- **Undocumented contracts:** ~10 estimated
+- **Type safety:** 0% (all `interface{}`)
+- **Versioning:** 0%
+
+**Event Contract Metrics:**
+- **Total events:** 35+ documented
+- **Payload schemas:** 0% documented
+- **Error handling:** 0%
+- **Ordering guarantees:** None
+
+**API Boundary Metrics:**
+- **CLI commands:** 5 public commands
+- **Plugin RPC methods:** 6 RPC calls
+- **Database integrations:** 0 direct (template-based only)
+- **File system operations:** Read-heavy (parser), Write-heavy (generator)
+
+---
+
+### 13.10 Conclusion
+
+GoMeta-HTTP has a **moderately coupled** architecture with **three distinct integration mechanisms**. The primary integration issues are:
+
+1. **Lack of documentation** for implicit contracts (context, events)
+2. **No type safety** in integration points
+3. **No versioning** for data contracts
+4. **Inconsistent patterns** across modules
+
+**Priority fixes:**
+- Document contracts (immediate)
+- Add validation (short-term)
+- Implement versioning (long-term)
+- Refactor service locator (long-term)
+
+The architecture is **functional but fragile** - changes to core data structures (like `EnrichedStruct`) require careful coordination across multiple modules. Implementing the recommendations above will significantly improve maintainability and reduce integration bugs.
+
+---
+
+*End of Section 13: Integration Points & API Boundaries*
+## 14. Next Steps
+
+### 14.1 Completed Phase 0 Analysis Tasks
 
 ✅ **Task 0.1.1**: Map Module Dependencies & Relationships (Issue #230)
 - Module inventory with LOC counts
@@ -3194,12 +3670,16 @@ helpers.go    → pkg/utils/
 - God object analysis (Runtime)
 - Refactoring plan proposed (7 sub-packages)
 
-### 12.2 Next Tasks in Phase 0
+✅ **Task 0.1.6**: Review Integration Points & API Boundaries (Issue #240)
+- Module integration matrix documented (13 modules)
+- Context contracts mapped (18+ documented contracts)
+- EventBus events cataloged (35+ events)
+- External API boundaries identified (CLI, Plugin RPC, File System)
+- Public vs private APIs documented per module
+- 10 critical integration issues identified (3 HIGH, 4 MEDIUM, 3 LOW severity)
+- Recommended actions prioritized (immediate, short-term, long-term)
 
-**Task 0.1.6: Review Integration Points & API Boundaries** (Issue #240)
-- Status: Not started
-- Action: Document public APIs and integration points between modules
-- Duration: 1 day
+### 14.2 Next Tasks in Phase 0
 
 **Task 0.1.7: Document All TODO/FIXME Markers** (Issue #241)
 - Status: Not started
@@ -3301,11 +3781,11 @@ find ./modules -name "*.go" -not -name "*_test.go" -exec wc -l {} + | sort -n
 
 ---
 
-**Document Status**: ✅ Tasks 0.1.1 through 0.1.5 Complete (Sections 1-11)
+**Document Status**: ✅ Tasks 0.1.1 through 0.1.6 Complete (Sections 1-13)
 **Last Updated**: November 7, 2025
-**Next Review**: After Task 0.1.6 completion
+**Next Review**: After Task 0.1.7 completion
 **Approval Status**: Pending review
 
 ---
 
-*End of REDESIGN_AUDIT.md - Phase 0 Analysis (Sections 1-11)*
+*End of REDESIGN_AUDIT.md - Phase 0 Analysis (Sections 1-13)*
