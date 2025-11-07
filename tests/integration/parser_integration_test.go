@@ -384,15 +384,22 @@ type Admin struct {
 		t.Fatalf("enriched_structs has wrong type: %T", enriched)
 	}
 
-	// Parser only scans the root models directory, not subdirectories
-	// So we only get Base from models/base.go
-	if len(enrichedStructs) != 1 {
-		t.Errorf("Expected 1 struct from root models directory, got %d", len(enrichedStructs))
+	// Parser scans all subdirectories recursively
+	// So we get all 4 structs: Base, User, Post, Admin
+	if len(enrichedStructs) != 4 {
+		t.Errorf("Expected 4 structs from models directory tree, got %d", len(enrichedStructs))
 	}
 
-	// Verify it found the Base struct
-	if len(enrichedStructs) > 0 && enrichedStructs[0].Name != "Base" {
-		t.Errorf("Expected Base struct, got %s", enrichedStructs[0].Name)
+	// Verify structs were found (order may vary)
+	foundNames := make(map[string]bool)
+	for _, s := range enrichedStructs {
+		foundNames[s.Name] = true
+	}
+	expected := []string{"Base", "User", "Post", "Admin"}
+	for _, name := range expected {
+		if !foundNames[name] {
+			t.Errorf("Expected to find struct %s", name)
+		}
 	}
 
 	parserMod.Shutdown(ctx)
