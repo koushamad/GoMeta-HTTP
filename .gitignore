@@ -28,3 +28,6 @@ generated/
 # OS
 .DS_Store
 Thumbs.db
+
+# Generated test files
+modules/generator/generated/
