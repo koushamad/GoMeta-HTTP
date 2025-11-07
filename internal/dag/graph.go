@@ -12,19 +12,19 @@ import (
 // concurrent access with RWMutex optimization for read-heavy workloads.
 type Graph struct {
 	mu           sync.RWMutex
-	nodes        map[string]*Node // name → node metadata
-	dependencies map[string][]string   // node → its dependencies (forward edges)
-	dependents   map[string][]string   // node → nodes that depend on it (reverse edges)
-	sorted       []string              // cached topologically sorted order
-	sortedValid  bool                  // true if cached sort is still valid
+	nodes        map[string]*Node    // name → node metadata
+	dependencies map[string][]string // node → its dependencies (forward edges)
+	dependents   map[string][]string // node → nodes that depend on it (reverse edges)
+	sorted       []string            // cached topologically sorted order
+	sortedValid  bool                // true if cached sort is still valid
 }
 
 // Node represents a node in the dependency graph with metadata.
 type Node struct {
-	Name      string   // Node name
-	Data      interface{}   // Node data (typically a Module)
-	DependsOn []string // Direct dependencies
-	Level     int      // Execution level (0 = no dependencies)
+	Name      string      // Node name
+	Data      interface{} // Node data (typically a Module)
+	DependsOn []string    // Direct dependencies
+	Level     int         // Execution level (0 = no dependencies)
 }
 
 // NewGraph creates a new empty dependency graph.
