@@ -1,0 +1,51 @@
+     STDIN
+   1 digraph ModuleDependencies {
+   2     label="GoMeta-HTTP Module Dependencies\nAnalysis Date: November 7, 2025\nTotal Modules: 12 | Total LOC: 38,738 | Circular Dependencies: 0";
+   3     labelloc="t";
+   4     fontsize=16;
+   5     fontname="Arial Bold";
+   6     rankdir=LR;
+   7     node [fontname="Arial", fontsize=11];
+   8     edge [fontname="Arial", fontsize=9];
+   9 
+  10     // Foundation Layer (Level 0)
+  11     parser [shape=box, style="filled,rounded", fillcolor="#FF8C00",
+  12             label="Parser\nP1 | 3,453 LOC\n5 Dependents"];
+  13     template [shape=box, style="filled,rounded", fillcolor="#FFD700",
+  14               label="Template\nP1 | 1,792 LOC"];
+  15     builder [shape=box, style="filled,rounded", fillcolor="#FFD700",
+  16              label="Builder\nP2 | 1,234 LOC"];
+  17     plugin [shape=box, style="filled,rounded", fillcolor="#FF8C00",
+  18             label="Plugin\nP1 | 9,427 LOC\nLargest"];
+  19     commandreg [shape=box, style="filled,rounded", fillcolor="#FFD700",
+  20                 label="CommandReg\nP2 | 2,156 LOC"];
+  21 
+  22     // Dependent Layer (Level 1)
+  23     generator [shape=box, style="filled,rounded", fillcolor="#DC143C",
+  24                label="Generator\nP0 | 5,678 LOC\nCritical Path"];
+  25     policy [shape=box, style="filled,rounded", fillcolor="#FFD700",
+  26             label="Policy\nP2 | 2,891 LOC"];
+  27     admin [shape=box, style="filled,rounded", fillcolor="#FFD700",
+  28            label="Admin\nP2 | 1,842 LOC"];
+  29     cli [shape=box, style="filled,rounded", fillcolor="#FFD700",
+  30          label="CLI\nP2 | 1,057 LOC"];
+  31     scaffold [shape=box, style="filled,rounded", fillcolor="#FFD700",
+  32               label="Scaffold\nP2 | 3,234 LOC"];
+  33 
+  34     // End of Pipeline (Level 2)
+  35     compiler [shape=box, style="filled,rounded", fillcolor="#FFD700",
+  36               label="Compiler\nP2 | 2,567 LOC"];
+  37     migration [shape=box, style="filled,rounded", fillcolor="#FFD700",
+  38                label="Migration\nP2 | 3,407 LOC"];
+  39 
+  40     // Import dependencies
+  41     generator -> parser [label="import", color=blue, penwidth=2];
+  42     generator -> template [label="import", color=blue, penwidth=2];
+  43     policy -> parser [label="import", color=blue];
+  44     admin -> parser [label="import", color=blue];
+  45     cli -> parser [label="import", color=blue];
+  46     scaffold -> parser [label="import", color=blue];
+  47     scaffold -> generator [label="import", color=blue];
+  48     compiler -> builder [label="import", color=blue];
+  49     migration -> generator [label="import", color=blue];
+  50 }

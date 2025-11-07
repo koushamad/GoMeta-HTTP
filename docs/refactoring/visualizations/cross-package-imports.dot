@@ -1,0 +1,80 @@
+     STDIN
+   1 digraph CrossPackageImports {
+   2     label="GoMeta-HTTP Cross-Package Import Graph\nAnalysis Date: November 7, 2025\nPackages: 8 Major Groups";
+   3     labelloc="t";
+   4     fontsize=16;
+   5     rankdir=TB;
+   6     node [fontname="Arial", fontsize=11, shape=folder];
+   7     edge [fontname="Arial", fontsize=9];
+   8 
+   9     // Layer 0 - Foundation
+  10     subgraph cluster_layer0 {
+  11         label="Layer 0: Foundation";
+  12         style=filled;
+  13         fillcolor=lightgray;
+  14 
+  15         core [label="core/\n16 files, 3,153 LOC\nModule interface, Context, EventBus", fillcolor=lightblue, style=filled];
+  16     }
+  17 
+  18     // Layer 1 - Base Modules
+  19     subgraph cluster_layer1 {
+  20         label="Layer 1: Base Modules";
+  21         style=filled;
+  22         fillcolor="#F0F0F0";
+  23 
+  24         modules_parser [label="modules/parser/\n12 files, 3,453 LOC\nHub module (Ca=5)", fillcolor=orange, style=filled];
+  25         modules_template [label="modules/template/\n6 files, 1,792 LOC", fillcolor=yellow, style=filled];
+  26         modules_builder [label="modules/builder/\n4 files, 1,234 LOC", fillcolor=yellow, style=filled];
+  27         modules_plugin [label="modules/plugin/\n22 files, 9,427 LOC\nLargest, Isolated", fillcolor=orange, style=filled];
+  28     }
+  29 
+  30     // Layer 2 - Dependent Modules
+  31     subgraph cluster_layer2 {
+  32         label="Layer 2: Dependent Modules";
+  33         style=filled;
+  34         fillcolor="#E0E0E0";
+  35 
+  36         modules_generator [label="modules/generator/\n18 files, 5,678 LOC\nCritical Path", fillcolor=red, style=filled];
+  37         modules_others [label="modules/policy, admin,\ncli, scaffold, commandreg\n7 modules, 15,439 LOC", fillcolor=yellow, style=filled];
+  38     }
+  39 
+  40     // Layer 3 - Pipeline End
+  41     subgraph cluster_layer3 {
+  42         label="Layer 3: Pipeline End";
+  43         style=filled;
+  44         fillcolor="#D0D0D0";
+  45 
+  46         modules_compiler [label="modules/compiler/\n8 files, 2,567 LOC", fillcolor=yellow, style=filled];
+  47         modules_migration [label="modules/migration/\n12 files, 3,407 LOC", fillcolor=yellow, style=filled];
+  48     }
+  49 
+  50     // Layer 4 - CLI and SDK
+  51     subgraph cluster_layer4 {
+  52         label="Layer 4: Entry Points";
+  53         style=filled;
+  54         fillcolor="#C0C0C0";
+  55 
+  56         cmd [label="cmd/\nCLI commands\nEntry points", fillcolor=lightgreen, style=filled];
+  57         sdk [label="sdk/\nPlugin SDK\nGenerator tools", fillcolor=lightgreen, style=filled];
+  58     }
+  59 
+  60     // Dependencies
+  61     modules_parser -> core [label="depends", color=blue, penwidth=2];
+  62     modules_template -> core [color=blue, penwidth=2];
+  63     modules_builder -> core [color=blue, penwidth=2];
+  64     modules_plugin -> core [color=blue, penwidth=2];
+  65 
+  66     modules_generator -> modules_parser [label="tight", color=red, penwidth=2];
+  67     modules_generator -> modules_template [color=red, penwidth=2];
+  68     modules_generator -> core [color=blue];
+  69 
+  70     modules_others -> modules_parser [label="tight", color=red, penwidth=2];
+  71     modules_others -> core [color=blue];
+  72 
+  73     modules_compiler -> modules_builder [color=blue];
+  74     modules_migration -> modules_generator [color=blue];
+  75 
+  76     cmd -> modules_generator [color=green];
+  77     cmd -> core [color=green];
+  78     sdk -> core [color=green];
+  79 }

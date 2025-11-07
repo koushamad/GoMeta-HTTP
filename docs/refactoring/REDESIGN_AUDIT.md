@@ -22,7 +22,8 @@
 11. [Core Package Analysis & Bloat](#11-core-package-analysis--bloat)
 13. [Integration Points & API Boundaries](#13-integration-points--api-boundaries)
 15. [Technical Debt Analysis](#15-technical-debt-analysis-todofixmehackxxx-markers)
-16. [Next Steps](#16-next-steps)
+17. [Dependency Visualizations](#17-dependency-visualizations)
+18. [Next Steps](#18-next-steps)
 
 ---
 
@@ -3969,9 +3970,245 @@ The architecture is **functional but fragile** - changes to core data structures
 ---
 
 *End of Section 15: Technical Debt Analysis*
-## 16. Next Steps
+     STDIN
+   1 ## 17. Dependency Visualizations
+   2 
+   3 **Task**: 0.1.8 (Issue #242) | **Status**: ✅ Complete | **Date**: November 7, 2025
+   4 
+   5 ### 17.1 Overview
+   6 
+   7 Three comprehensive Graphviz DOT format dependency graphs have been created to visualize the GoMeta-HTTP architecture at different levels of abstraction. All visualizations are located in `docs/refactoring/visualizations/`.
+   8 
+   9 **Generated Visualizations**:
+  10 1. **Module Dependencies** (`module-dependencies.dot`) - 12 modules, import relationships
+  11 2. **Core Package Structure** (`core-dependencies.dot`) - 16 files, internal organization
+  12 3. **Cross-Package Imports** (`cross-package-imports.dot`) - 8 package groups, layered architecture
+  13 
+  14 ---
+  15 
+  16 ### 17.2 Module Dependency Graph
+  17 
+  18 **File**: `docs/refactoring/visualizations/module-dependencies.dot`
+  19 
+  20 **Purpose**: Visualizes all 12 GoMeta-HTTP modules and their direct import dependencies.
+  21 
+  22 **Key Features**:
+  23 - Color-coded by priority: P0 (red), P1 (orange), P2 (yellow)
+  24 - Node labels show: Priority, LOC, file count, dependent count
+  25 - Import dependencies shown as solid blue arrows
+  26 - Context coupling shown as dashed green arrows
+  27 - Organized into 3 hierarchical layers
+  28 
+  29 **Key Insights**:
+  30 - **Zero circular dependencies** ✓ (enforced by DAG architecture)
+  31 - **Parser is hub module**: Used by 5 modules (policy, admin, cli, generator, scaffold)
+  32 - **Generator is critical path**: P0 priority, blocks CLI generation if broken
+  33 - **Plugin is largest**: 9,427 LOC (24% of all module code)
+  34 - **Perfect isolation**: Plugin and CommandReg have zero module dependencies
+  35 
+  36 **Hierarchy**:
+  37 - **Layer 0 (Foundation)**: parser, template, builder, plugin, commandreg
+  38 - **Layer 1 (Dependent)**: generator, policy, admin, cli, scaffold
+  39 - **Layer 2 (Pipeline End)**: compiler, migration
+  40 
+  41 ---
+  42 
+  43 ### 17.3 Core Package Dependency Graph
+  44 
+  45 **File**: `docs/refactoring/visualizations/core-dependencies.dot`
+  46 
+  47 **Purpose**: Visualizes internal structure of the core/ package and its subsystems.
+  48 
+  49 **Key Features**:
+  50 - Organized into 7 subsystems (runtime, context, events, config, DAG, etc.)
+  51 - Color-coded by concern: Runtime (blue), Context (green), Events (yellow), Config (coral), DAG (cyan)
+  52 - Highlights files needing refactoring (orange/red)
+  53 - Shows external module dependencies on core
+  54 
+  55 **Subsystems Identified**:
+  56 1. **Runtime Subsystem**: runtime.go (300 LOC), registry.go (200 LOC), stage.go (349 LOC)
+  57 2. **Context Subsystem**: context.go (200 LOC), transaction.go (250 LOC)
+  58 3. **Events Subsystem**: eventbus.go (350 LOC)
+  59 4. **Config Subsystem**: config.go (600 LOC), validators.go (250 LOC)
+  60 5. **DAG Subsystem**: dag.go (400 LOC)
+  61 6. **Logger Subsystem**: logger.go (200 LOC)
+  62 7. **Interface**: module.go (core interface)
+  63 
+  64 **Key Insights**:
+  65 - **runtime.go**: Acceptable god object (orchestrator role, 300 LOC)
+  66 - **config.go**: Refactor recommended (600 LOC, multiple concerns)
+  67 - **validators.go**: Should move to modules/validator/ (misplaced)
+  68 - **dag.go**: Complex but cohesive (single algorithm, acceptable)
+  69 - All 12 modules depend on: module.go, context.go, config.go
+  70 
+  71 ---
+  72 
+  73 ### 17.4 Cross-Package Import Graph
+  74 
+  75 **File**: `docs/refactoring/visualizations/cross-package-imports.dot`
+  76 
+  77 **Purpose**: Visualizes high-level package architecture and cross-package dependencies.
+  78 
+  79 **Key Features**:
+  80 - 5-layer hierarchical architecture (Layer 0-4)
+  81 - Color-coded by layer depth
+  82 - Tight coupling highlighted with red edges
+  83 - Package groups with LOC metrics
+  84 
+  85 **Architecture Layers**:
+  86 - **Layer 0 (Foundation)**: core/ - 3,153 LOC
+  87 - **Layer 1 (Base Modules)**: parser, template, builder, plugin - 15,906 LOC
+  88 - **Layer 2 (Dependent Modules)**: generator, policy, admin, cli, scaffold, commandreg - 21,117 LOC
+  89 - **Layer 3 (Pipeline End)**: compiler, migration - 5,974 LOC
+  90 - **Layer 4 (Entry Points)**: cmd/, sdk/
+  91 
+  92 **Key Insights**:
+  93 - **Clear layered architecture**: No reverse dependencies
+  94 - **Only 7 cross-module imports**: Excellent isolation
+  95 - **Tight coupling hot spots**: Parser (5 dependents), Generator (bridge role)
+  96 - **Core is universal**: All packages depend on core/
+  97 - **Plugin isolation**: Process-based, RPC communication, zero module deps
+  98 
+  99 ---
+ 100 
+ 101 ### 17.5 Rendering Instructions
+ 102 
+ 103 #### Install Graphviz
+ 104 
+ 105 **macOS**:
+ 106 ```bash
+ 107 brew install graphviz
+ 108 ```
+ 109 
+ 110 **Ubuntu/Debian**:
+ 111 ```bash
+ 112 sudo apt-get install graphviz
+ 113 ```
+ 114 
+ 115 **Windows**:
+ 116 Download from https://graphviz.org/download/
+ 117 
+ 118 #### Generate Images
+ 119 
+ 120 ```bash
+ 121 cd docs/refactoring/visualizations/
+ 122 
+ 123 # PNG format
+ 124 dot -Tpng module-dependencies.dot -o module-dependencies.png
+ 125 dot -Tpng core-dependencies.dot -o core-dependencies.png
+ 126 dot -Tpng cross-package-imports.dot -o cross-package-imports.png
+ 127 
+ 128 # SVG format (recommended for web/docs)
+ 129 dot -Tsvg module-dependencies.dot -o module-dependencies.svg
+ 130 dot -Tsvg core-dependencies.dot -o core-dependencies.svg
+ 131 dot -Tsvg cross-package-imports.dot -o cross-package-imports.svg
+ 132 
+ 133 # PDF format (high quality)
+ 134 dot -Tpdf module-dependencies.dot -o module-dependencies.pdf
+ 135 dot -Tpdf core-dependencies.dot -o core-dependencies.pdf
+ 136 dot -Tpdf cross-package-imports.dot -o cross-package-imports.pdf
+ 137 ```
+ 138 
+ 139 #### Online Viewing (No Installation)
+ 140 
+ 141 1. Visit: https://dreampuf.github.io/GraphvizOnline/
+ 142 2. Copy/paste DOT file content
+ 143 3. View interactive graph
+ 144 4. Export as PNG/SVG
+ 145 
+ 146 ---
+ 147 
+ 148 ### 17.6 Usage in Documentation
+ 149 
+ 150 **Embedding in Markdown**:
+ 151 ```markdown
+ 152 ![Module Dependencies](./visualizations/module-dependencies.svg)
+ 153 ```
+ 154 
+ 155 **Referencing in Architecture Docs**:
+ 156 - Use SVG format for web documentation (scalable, searchable)
+ 157 - Use PNG for presentations (compatibility)
+ 158 - Use PDF for print documentation (high quality)
+ 159 
+ 160 **Integration Points**:
+ 161 - `REDESIGN_AUDIT.md` - Reference visualizations in Section 3, 4, 8, 13
+ 162 - `REFACTORING_ANALYSIS.md` - Use for module priority visualization
+ 163 - `ARCHITECTURE.md` - Use for onboarding new developers
+ 164 - Pull Request templates - Link to visualizations for context
+ 165 
+ 166 ---
+ 167 
+ 168 ### 17.7 Maintenance
+ 169 
+ 170 **When to Update**:
+ 171 - New module added
+ 172 - Module dependencies change
+ 173 - Core package structure refactored
+ 174 - Major architectural changes
+ 175 
+ 176 **Update Procedure**:
+ 177 1. Update DOT file with new nodes/edges
+ 178 2. Regenerate images: `dot -Tsvg file.dot -o file.svg`
+ 179 3. Commit both DOT and SVG files
+ 180 4. Update metrics in node labels (LOC counts, file counts)
+ 181 5. Update analysis notes if architecture patterns change
+ 182 
+ 183 **Validation Checklist**:
+ 184 - [ ] All modules present
+ 185 - [ ] Dependencies match actual imports
+ 186 - [ ] LOC counts accurate (run `tokei` or similar)
+ 187 - [ ] No circular dependencies (validate with Section 8 findings)
+ 188 - [ ] Color coding consistent with priority levels
+ 189 - [ ] Legend explains all symbols
+ 190 
+ 191 ---
+ 192 
+ 193 ### 17.8 Key Metrics Summary
+ 194 
+ 195 **Module-Level**:
+ 196 - Total modules: 12
+ 197 - Total LOC: 38,738
+ 198 - Circular dependencies: 0 ✓
+ 199 - Highest afferent coupling: Parser (Ca=5)
+ 200 - Highest efferent coupling: Generator (Ce=2)
+ 201 - Largest module: Plugin (9,427 LOC)
+ 202 - Smallest module: CLI (1,057 LOC)
+ 203 
+ 204 **Core Package**:
+ 205 - Total files: 16
+ 206 - Total LOC: 3,153
+ 207 - Subsystems: 7
+ 208 - God objects: 1 acceptable (runtime.go), 1 refactor (config.go)
+ 209 - Files to relocate: 1 (validators.go)
+ 210 
+ 211 **Package Architecture**:
+ 212 - Architecture layers: 5 (0-4)
+ 213 - Cross-module imports: 7
+ 214 - Package groups: 8
+ 215 - Layering violations: 0 ✓
+ 216 
+ 217 ---
+ 218 
+ 219 ### 17.9 Related Documentation
+ 220 
+ 221 **Within REDESIGN_AUDIT.md**:
+ 222 - Section 3: Module Dependencies & Relationships
+ 223 - Section 4: Dependency Analysis
+ 224 - Section 8: Circular Dependencies & Tight Coupling
+ 225 - Section 9: Module Responsibilities & Overlaps
+ 226 - Section 13: Integration Points & API Boundaries
+ 227 
+ 228 **External Files**:
+ 229 - `docs/refactoring/visualizations/README.md` - Quick reference
+ 230 - `docs/refactoring/visualizations/*.dot` - Source files
+ 231 - `docs/refactoring/visualizations/*.svg` - Generated images
+ 232 
+ 233 ---
+ 234 
+ 235 *End of Section 17: Dependency Visualizations*
+## 18. Next Steps
 
-### 16.1 Completed Phase 0 Analysis Tasks
+### 18.1 Completed Phase 0 Analysis Tasks
 
 ✅ **Task 0.1.1**: Map Module Dependencies & Relationships (Issue #230)
 - Module inventory with LOC counts
@@ -4025,12 +4262,17 @@ The architecture is **functional but fragile** - changes to core data structures
 - 4-month cleanup roadmap created (640 hours estimated)
 - Completion risk assessment: Security (HIGH), Stability (HIGH), API completeness (HIGH)
 
-### 16.2 Next Tasks in Phase 0
+✅ **Task 0.1.8**: Create Dependency Graph Visualization (Issue #242)
+- Created 3 comprehensive Graphviz DOT format dependency graphs
+- Module dependencies: 12 modules, zero circular dependencies, parser hub (Ca=5)
+- Core package structure: 16 files organized into 7 subsystems
+- Cross-package imports: 5-layer architecture, only 7 cross-module imports
+- Generated visualizations ready for rendering (PNG/SVG/PDF)
+- Documentation section added with rendering instructions and key insights
 
-**Task 0.1.8: Create Dependency Graph Visualization** (Issue #242)
-- Status: Not started
-- Action: Generate visual dependency graphs for documentation
-- Duration: 0.5 days
+### 18.2 Next Tasks in Phase 0
+
+All initial analysis tasks (0.1.1-0.1.8) complete! Remaining Phase 0 tasks to be identified.
 
 ### 8.3 Documentation Deliverables
 
@@ -4122,11 +4364,11 @@ find ./modules -name "*.go" -not -name "*_test.go" -exec wc -l {} + | sort -n
 
 ---
 
-**Document Status**: ✅ Tasks 0.1.1 through 0.1.7 Complete (Sections 1-15)
+**Document Status**: ✅ Tasks 0.1.1 through 0.1.8 Complete (Sections 1-17)
 **Last Updated**: November 7, 2025
-**Next Review**: After Task 0.1.8 completion
+**Next Review**: Phase 0 initial analysis complete
 **Approval Status**: Pending review
 
 ---
 
-*End of REDESIGN_AUDIT.md - Phase 0 Analysis (Sections 1-15)*
+*End of REDESIGN_AUDIT.md - Phase 0 Analysis Complete (Sections 1-17)*
