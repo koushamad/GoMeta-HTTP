@@ -21,7 +21,8 @@
 10. [Shared Utilities & Code Duplication](#10-shared-utilities--code-duplication)
 11. [Core Package Analysis & Bloat](#11-core-package-analysis--bloat)
 13. [Integration Points & API Boundaries](#13-integration-points--api-boundaries)
-14. [Next Steps](#14-next-steps)
+15. [Technical Debt Analysis](#15-technical-debt-analysis-todofixmehackxxx-markers)
+16. [Next Steps](#16-next-steps)
 
 ---
 
@@ -3632,9 +3633,345 @@ The architecture is **functional but fragile** - changes to core data structures
 ---
 
 *End of Section 13: Integration Points & API Boundaries*
-## 14. Next Steps
+## 15. Technical Debt Analysis (TODO/FIXME/HACK/XXX Markers)
 
-### 14.1 Completed Phase 0 Analysis Tasks
+**Task**: 0.1.7 (Issue #241) | **Status**: ✅ Complete | **Date**: November 7, 2025
+
+### 15.1 Executive Summary
+
+**Total Technical Debt Markers: 92 across 30 files**
+
+#### Breakdown by Type
+- **TODO**: 90 markers (97.8%)
+- **FIXME**: 2 markers (2.2%)
+- **HACK**: 0 markers
+- **XXX**: 1 marker (reference in comment, not debt marker)
+
+#### Severity Distribution
+- **CRITICAL**: 5 markers (5.4%) - Race conditions, test blockers, security concerns
+- **HIGH**: 23 markers (25.0%) - Missing core implementations, API gaps
+- **MEDIUM**: 52 markers (56.5%) - Code generation TODOs, placeholder implementations
+- **LOW**: 12 markers (13.1%) - Minor enhancements, test placeholders
+
+#### Module Distribution
+| Module | Count | Percentage |
+|--------|-------|------------|
+| modules/scaffold/ | 20 | 21.7% |
+| modules/commandreg/ | 18 | 19.6% |
+| cmd/testgen/ | 7 | 7.6% |
+| sdk/generator/ | 7 | 7.6% |
+| e2e/ | 7 | 7.6% |
+| modules/policy/ | 7 | 7.6% |
+| modules/plugin/ | 3 | 3.3% |
+| plugins/events/ | 3 | 3.3% |
+| modules/template/ | 3 | 3.3% |
+| Other modules | 17 | 18.4% |
+
+---
+
+### 15.2 Critical Priority Markers
+
+| # | File | Line | Type | Context | Issue |
+|---|------|------|------|---------|-------|
+| 1 | modules/plugin/hot_reload_test.go | 258 | TODO | TestHotReload_ParallelPlugins | Race condition in parallel hot reload logic - test skipped |
+| 2 | modules/plugin/manager_integration_test.go | 255 | TODO | TestPluginManagerLoadAndInitialize | Race condition in PluginManager.LoadPlugin - test skipped |
+| 3 | modules/admin/admin_test.go | 271 | FIXME | _TestAdminModule_EventPublishing_DISABLED | Event timing issues in tests - events may be async, test disabled |
+| 4 | tests/integration/pipeline_enhanced_test.go | 72 | TODO | TestPipeline_WithFileSystemValidation | Filesystem validation issues - test skipped |
+| 5 | modules/policy/middleware_templates.go | 63, 284, 476 | TODO | Policy middleware | Audit logging not implemented (security/compliance concern) |
+
+---
+
+### 15.3 High Priority Markers
+
+#### Core Functionality Gaps
+
+| # | File | Line | Type | Context | Issue |
+|---|------|------|------|---------|-------|
+| 6 | core/config.go | 371 | TODO | Config.Watch() | Configuration watching with Viper not implemented |
+| 7 | modules/policy/generator.go | 150-152 | TODO | PolicyMiddleware | User context extraction, policy evaluation, and denial logic missing |
+| 8 | modules/policy/engine.go | 168 | TODO | permissionMatchesAction | Sophisticated permission matching logic needed |
+| 9 | e2e/framework.go | 233 | TODO | executeGoMeta | LoadConfig doesn't accept custom paths |
+| 10 | e2e/framework.go | 331 | TODO | simulateRuntimeExecution | Replace simulation with actual runtime execution (Phase 3) |
+| 11 | sdk/docgen/extractor.go | 280 | TODO | extractConfigFields | Proper nested struct resolution using file TypeDefs |
+| 12 | plugins/events/manager.go | 414 | TODO | GetStats() | Latency tracking not implemented |
+| 13 | plugins/events/registry.go | 299 | TODO | matchesPattern | More sophisticated pattern matching needed |
+| 14 | plugins/events/registry.go | 488 | TODO | classifyError | More sophisticated error classification needed |
+
+#### Code Generation Incomplete
+
+| # | File | Line | Type | Context | Issue |
+|---|------|------|------|---------|-------|
+| 15-20 | modules/commandreg/kingpin_generator.go | 21, 27, 33, 39, 45 | TODO | KingpinGenerator | All methods return placeholders - full kingpin support missing |
+| 21-26 | modules/commandreg/urfave_generator.go | 21, 27, 33, 39, 45 | TODO | UrfaveGenerator | All methods return placeholders - full urfave/cli support missing |
+| 27 | modules/commandreg/generic_generator.go | 30 | TODO | GenerateCommand | Command logic implementation placeholder |
+| 28 | modules/template/builtin.go | 263 | TODO | restHandlerTemplate | REST handler generation not implemented |
+| 29 | modules/template/builtin.go | 318 | TODO | restRouteTemplate | REST route generation not implemented |
+| 30 | modules/template/builtin.go | 774 | TODO | validationTemplate | Validation logic not implemented |
+
+---
+
+### 15.4 Medium Priority Markers
+
+#### Scaffold Module - Field Mapping TODOs
+
+| # | File | Line | Type | Context | Issue |
+|---|------|------|------|---------|-------|
+| 31-41 | modules/scaffold/server.go | 296, 311, 327, 336, 361, 371, 385, 401, 410, 420, 545 | TODO | Various | Field mapping and migration logic placeholders (11 occurrences) |
+
+#### Scaffold Module - Future Features
+
+| # | File | Line | Type | Context | Issue |
+|---|------|------|------|---------|-------|
+| 42-50 | modules/scaffold/scaffold.go, route_generator.go | Various | TODO | Generation | Iraven layout, provider, CLI, database generation (future PRs) |
+
+#### Command Registry - Action Handlers
+
+| # | File | Line | Type | Context | Issue |
+|---|------|------|------|---------|-------|
+| 51-58 | modules/commandreg/action.go | 115, 126, 133, 140, 147, 154, 161, 167 | TODO | CRUD templates | Handler implementation placeholders |
+
+#### SDK Generator - Plugin Scaffolding
+
+| # | File | Line | Type | Context | Issue |
+|---|------|------|------|---------|-------|
+| 59-65 | sdk/generator/scaffold.go | 215, 470, 522, 564, 584, 925, 1132 | TODO | Plugin templates | Processing logic, metrics, batch/stream handling |
+
+#### E2E Test Framework
+
+| # | File | Line | Type | Context | Issue |
+|---|------|------|------|---------|-------|
+| 66-70 | e2e/*.go | Various | TODO | Testing | Benchmarks, validation, execution once features exist |
+
+#### Test Generator
+
+| # | File | Line | Type | Context | Issue |
+|---|------|------|------|---------|-------|
+| 71-77 | cmd/testgen/generator.go | 142, 147, 152, 157, 162, 178, 201 | TODO | Test generation | Various test suite generation placeholders |
+
+---
+
+### 15.5 Low Priority Markers
+
+| # | File | Line | Type | Context | Issue |
+|---|------|------|------|---------|-------|
+| 78 | cmd/root.go | 39 | TODO | formatError | Use in command error handlers (future PR) |
+| 79 | examples/plugins/generator/main.go | 66 | TODO | Process | Implement handler logic |
+| 80-92 | Various | Various | TODO | Minor | Miscellaneous minor enhancements |
+
+---
+
+### 15.6 Categorization by Type
+
+**Bug Fixes Needed (3 markers)**:
+- FIXME modules/admin/admin_test.go:271 - Event timing issues
+- TODO modules/plugin/hot_reload_test.go:258 - Race condition
+- TODO modules/plugin/manager_integration_test.go:255 - Race condition
+
+**Feature Implementation (69 markers)**:
+- CLI framework support (12 markers)
+- Scaffold/code generation (20 markers)
+- Policy/auth system (7 markers)
+- Test generation (7 markers)
+- E2E testing framework (7 markers)
+- SDK generator templates (7 markers)
+- Command action handlers (8 markers)
+- Plugin system enhancements (1 marker)
+
+**Testing Needs (12 markers)**:
+- Test framework improvements (7 in e2e/)
+- Test generation tooling (7 in cmd/testgen/)
+- Skipped tests (3 markers)
+- Disabled tests (1 marker)
+
+**Technical Debt (8 markers)**:
+- Placeholder implementations
+- Missing algorithms (pattern matching, error classification)
+- Configuration watching
+- Nested struct resolution
+
+**Security Concerns (3 markers)**:
+- modules/policy/middleware_templates.go - Audit logging (3 occurrences)
+- Policy evaluation logic incomplete
+
+---
+
+### 15.7 Impact Analysis
+
+#### Public API Impact (5 markers)
+1. `Config.Watch()` - Returns error, API incomplete
+2. `PolicyMiddleware` - Returns placeholder, non-functional
+3. `KingpinGenerator` - All methods return "TODO: Implement"
+4. `UrfaveGenerator` - All methods return "TODO: Implement"
+5. `EventStats.AverageLatencyMs` - Always returns 0
+
+#### Core Functionality Impact (11 markers)
+1. Policy engine - user context, evaluation incomplete
+2. Configuration watching - hot reload not supported
+3. Pattern matching - basic only
+4. Error classification - no sophistication
+5. E2E framework - simulation vs real execution
+6. Field mapping - manual mapping required
+7. Migration system - down migrations missing
+8. Nested struct resolution - limited
+9. Latency tracking - no performance metrics
+10. Plugin hot reload - race conditions
+11. Event system - async timing issues
+
+#### Security Impact (4 markers)
+1. Audit logging not implemented (3 occurrences)
+2. Policy evaluation incomplete
+3. Permission matching - placeholder
+4. User context extraction - not implemented
+
+---
+
+### 15.8 Critical Issues Requiring Immediate Attention
+
+#### 1. Race Conditions in Plugin System (CRITICAL)
+**Files**: modules/plugin/hot_reload_test.go:258, manager_integration_test.go:255
+
+**Impact**: Tests skipped with race detector. Potential data races in production during parallel operations.
+
+**Recommendation**:
+- GitHub Issue: "Race condition in PluginManager parallel operations"
+- Add mutex protection for plugin state transitions
+- Priority: P0 - blocks testing with race detector
+
+#### 2. Policy Engine Incomplete (HIGH SECURITY)
+**Files**: modules/policy/generator.go:150-152, middleware_templates.go:63,284,476, engine.go:168
+
+**Impact**: Authorization middleware non-functional. Security-critical features missing (user context, policy eval, audit logging).
+
+**Recommendation**:
+- GitHub Issue: "Complete policy engine implementation"
+- Implement user context extraction (JWT/headers)
+- Complete policy evaluation engine
+- Add audit logging for compliance
+- Priority: P0 - security critical
+
+#### 3. CLI Framework Support Missing (HIGH)
+**Files**: modules/commandreg/kingpin_generator.go, urfave_generator.go
+
+**Impact**: Advertised CLI framework support completely non-functional. Only cobra supported.
+
+**Recommendation**:
+- GitHub Issues: "Implement kingpin CLI generator", "Implement urfave/cli generator"
+- OR document cobra-only support and remove placeholders
+- Priority: P1 - API completeness
+
+#### 4. Event System Timing Issues (MEDIUM)
+**Files**: modules/admin/admin_test.go:271
+
+**Impact**: Event tests disabled due to async timing. Reliability concerns.
+
+**Recommendation**:
+- GitHub Issue: "Fix event system async timing in tests"
+- Implement synchronous test mode
+- Add event acknowledgment
+- Priority: P2 - testing reliability
+
+#### 5. Field Mapping in Generated Code (MEDIUM)
+**Files**: modules/scaffold/server.go (11 occurrences)
+
+**Impact**: Generated CRUD adapters contain TODO comments. Manual field mapping required.
+
+**Recommendation**:
+- GitHub Issue: "Auto-generate field mapping in CRUD adapters"
+- Use reflection for automatic mapping generation
+- Priority: P2 - code generation quality
+
+---
+
+### 15.9 Cleanup Roadmap
+
+#### Phase 1: Critical Fixes (Weeks 1-2)
+**Goal**: Fix blocking issues preventing proper testing and security
+
+**Tasks**:
+- Fix race conditions in plugin system
+- Complete policy engine security features
+- Resolve CLI framework documentation/implementation
+
+**Success Metrics**:
+- All tests pass with `-race` flag
+- Policy engine has >80% test coverage
+- CLI documentation accurate
+
+#### Phase 2: Code Quality (Weeks 3-6)
+**Goal**: Improve generated code quality and completeness
+
+**Tasks**:
+- Auto-generate field mapping
+- Fix event system timing
+- Implement configuration watching
+
+**Success Metrics**:
+- Generated code requires no manual editing
+- All tests enabled and passing
+- Hot reload working
+
+#### Phase 3: Feature Completion (Weeks 7-12)
+**Goal**: Complete advertised features
+
+**Tasks**:
+- E2E framework with real execution
+- Complete test generation
+- Enhanced pattern matching
+
+**Success Metrics**:
+- E2E tests use actual runtime
+- Test generator creates runnable tests
+- Advanced patterns supported
+
+#### Phase 4: Polish (Weeks 13-16)
+**Goal**: Production readiness
+
+**Tasks**:
+- Performance monitoring (latency tracking)
+- Complete scaffold features
+- SDK generator templates
+
+**Success Metrics**:
+- Performance dashboard available
+- All generators complete
+- Documentation updated
+
+---
+
+### 15.10 Summary Statistics
+
+**Technical Debt Density**: 92 markers / 30 files = 3.07 markers per file
+
+**High-Impact Markers**: 28 (30.4%) - Require immediate attention
+
+**Completion Estimate**:
+- Critical issues: 80 hours (2 weeks)
+- High priority: 160 hours (1 month)
+- Medium priority: 320 hours (2 months)
+- Low priority: 80 hours (2 weeks)
+- **Total**: 640 hours (4 months with 1 developer)
+
+**Risk Assessment**:
+- **Security Risk**: HIGH (policy engine incomplete, audit logging missing)
+- **Stability Risk**: HIGH (race conditions in plugin system)
+- **API Completeness Risk**: HIGH (CLI frameworks advertised but not implemented)
+- **Code Quality Risk**: MEDIUM (generated code requires manual completion)
+- **Testing Risk**: MEDIUM (tests skipped/disabled, async timing issues)
+
+**Recommendation Priority**:
+1. Fix race conditions (P0 - stability)
+2. Complete policy engine (P0 - security)
+3. Fix CLI framework support (P1 - API honesty)
+4. Auto-generate field mapping (P2 - quality)
+5. Fix event timing (P2 - testing)
+6. All other markers (P3 - enhancement)
+
+---
+
+*End of Section 15: Technical Debt Analysis*
+## 16. Next Steps
+
+### 16.1 Completed Phase 0 Analysis Tasks
 
 ✅ **Task 0.1.1**: Map Module Dependencies & Relationships (Issue #230)
 - Module inventory with LOC counts
@@ -3679,12 +4016,16 @@ The architecture is **functional but fragile** - changes to core data structures
 - 10 critical integration issues identified (3 HIGH, 4 MEDIUM, 3 LOW severity)
 - Recommended actions prioritized (immediate, short-term, long-term)
 
-### 14.2 Next Tasks in Phase 0
+✅ **Task 0.1.7**: Document All TODO/FIXME Markers (Issue #241)
+- Total technical debt markers: 92 across 30 files
+- Categorized by type: TODO (90), FIXME (2), HACK (0), XXX (1)
+- Classified by severity: CRITICAL (5), HIGH (23), MEDIUM (52), LOW (12)
+- Module distribution: scaffold (20), commandreg (18), testgen (7), sdk (7), e2e (7), policy (7)
+- 5 critical issues requiring immediate attention (race conditions, security gaps)
+- 4-month cleanup roadmap created (640 hours estimated)
+- Completion risk assessment: Security (HIGH), Stability (HIGH), API completeness (HIGH)
 
-**Task 0.1.7: Document All TODO/FIXME Markers** (Issue #241)
-- Status: Not started
-- Action: Scan codebase for TODO/FIXME comments and categorize
-- Duration: 0.5 days
+### 16.2 Next Tasks in Phase 0
 
 **Task 0.1.8: Create Dependency Graph Visualization** (Issue #242)
 - Status: Not started
@@ -3781,11 +4122,11 @@ find ./modules -name "*.go" -not -name "*_test.go" -exec wc -l {} + | sort -n
 
 ---
 
-**Document Status**: ✅ Tasks 0.1.1 through 0.1.6 Complete (Sections 1-13)
+**Document Status**: ✅ Tasks 0.1.1 through 0.1.7 Complete (Sections 1-15)
 **Last Updated**: November 7, 2025
-**Next Review**: After Task 0.1.7 completion
+**Next Review**: After Task 0.1.8 completion
 **Approval Status**: Pending review
 
 ---
 
-*End of REDESIGN_AUDIT.md - Phase 0 Analysis (Sections 1-13)*
+*End of REDESIGN_AUDIT.md - Phase 0 Analysis (Sections 1-15)*
