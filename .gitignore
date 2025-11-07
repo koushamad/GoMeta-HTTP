@@ -31,3 +31,12 @@ Thumbs.db
 
 # Generated test files
 modules/generator/generated/
+
+# Coverage reports
+coverage.html
+coverage.out
+*.coverprofile
+
+# Phase 1 temporary files
+internal/**/*.tmp
+internal/**/.DS_Store
