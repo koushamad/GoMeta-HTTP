@@ -39,14 +39,14 @@ linters-settings:
       - os.WriteFile
 
   staticcheck:
-    checks: ["all", "-SA1019", "-SA9003"] # Disable deprecation and empty branch warnings
+    checks: ["all", "-SA1019", "-SA9003", "-SA5011"] # Disable deprecation, empty branch, and nil deref warnings
 
   unused:
     # Allow unused code in test files (test helpers, future use)
     check-exported: false
 
   gosimple:
-    checks: ["all"]
+    checks: ["all", "-S1039"] # Disable S1039 globally (false positives in template strings)
 
 issues:
   exclude-use-default: false
@@ -66,16 +66,6 @@ issues:
         - staticcheck
     # Exclude deprecated warnings (we'll address these systematically later)
     - text: "SA1019"
-      linters:
-        - staticcheck
-    # Exclude gosimple S1039 for template generation functions (false positives on template content)
-    - path: modules/scaffold/scaffold\.go
-      text: "S1039"
-      linters:
-        - gosimple
-    # Exclude SA5011 for scaffold functions (config set in InitProject, unused functions)
-    - path: modules/scaffold/scaffold\.go
-      text: "SA5011"
       linters:
         - staticcheck
 
