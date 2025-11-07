@@ -51,6 +51,19 @@ func (m *TemplateModule) Init(ctx *core.Context) error {
 		"count", m.registry.Count(),
 		"categories", m.registry.Categories())
 
+	// Load templates from filesystem if templates path is configured
+	if ctx.Config.Paths.Templates != "" {
+		ctx.Logger.Info("Loading templates from directory", "directory", ctx.Config.Paths.Templates)
+		if err := m.registry.LoadFromDirectory(ctx.Config.Paths.Templates); err != nil {
+			ctx.Logger.Warn("Failed to load templates from directory", "error", err, "directory", ctx.Config.Paths.Templates)
+			// Don't fail - just log warning and continue with built-in templates
+		} else {
+			ctx.Logger.Info("Loaded templates from directory",
+				"directory", ctx.Config.Paths.Templates,
+				"total_count", m.registry.Count())
+		}
+	}
+
 	// Store registry and composer in context for other modules
 	ctx.Set("template.registry", m.registry)
 	ctx.Set("template.composer", m.composer)

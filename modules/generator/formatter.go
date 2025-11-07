@@ -212,6 +212,25 @@ func (f *Formatter) formatWithGofmt(code string) (string, error) {
 	return string(formatted), nil
 }
 
+// replaceCaseInsensitive replaces all case-insensitive occurrences of old with new
+func replaceCaseInsensitive(s, old string) string {
+	// Find all occurrences (case-insensitive) and replace with exact case
+	oldLower := strings.ToLower(old)
+
+	result := s
+	offset := 0
+	for {
+		idx := strings.Index(strings.ToLower(result[offset:]), oldLower)
+		if idx == -1 {
+			break
+		}
+		idx += offset
+		result = result[:idx] + old + result[idx+len(old):]
+		offset = idx + len(old)
+	}
+	return result
+}
+
 // formatSQL formats SQL code (basic formatting)
 func (f *Formatter) formatSQL(code string) (string, string, error) {
 	if code == "" {
@@ -239,12 +258,31 @@ func (f *Formatter) formatSQL(code string) (string, string, error) {
 			continue
 		}
 
-		// Uppercase SQL keywords
+		// Uppercase SQL keywords (handles both single and multi-word keywords)
 		upper := trimmed
 		for _, keyword := range keywords {
-			// Case-insensitive replacement
-			upper = strings.ReplaceAll(upper, strings.ToLower(keyword), keyword)
-			upper = strings.ReplaceAll(upper, strings.ToTitle(keyword), keyword)
+			// For multi-word keywords (e.g., "PRIMARY KEY"), do case-insensitive replacement
+			// For single-word keywords, use word boundary matching
+			if strings.Contains(keyword, " ") {
+				// Multi-word keyword: replace case-insensitively
+				upper = replaceCaseInsensitive(upper, keyword)
+			} else {
+				// Single-word keyword: replace whole words only
+				words := strings.Fields(upper)
+				for i, word := range words {
+					// Remove punctuation for comparison
+					cleanWord := strings.TrimFunc(word, func(r rune) bool {
+						return !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z'))
+					})
+					if strings.EqualFold(cleanWord, keyword) {
+						// Preserve punctuation
+						prefix := word[:len(word)-len(cleanWord)]
+						suffix := word[len(prefix)+len(cleanWord):]
+						words[i] = prefix + keyword + suffix
+					}
+				}
+				upper = strings.Join(words, " ")
+			}
 		}
 
 		formatted = append(formatted, upper)

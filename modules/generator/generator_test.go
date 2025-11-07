@@ -132,6 +132,7 @@ func TestGeneratorModule_Init_InvalidConfig(t *testing.T) {
 	gen := NewWithConfig(invalidConfig)
 
 	config := core.DefaultConfig()
+	config.Paths.Generated = "" // Also make context config invalid
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	ctx := core.NewContext(config, logger)
 

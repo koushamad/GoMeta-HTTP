@@ -1,0 +1,69 @@
+package logger
+
+import (
+	"fmt"
+	"log"
+	"os"
+)
+
+// Logger provides logging functionality
+type Logger struct {
+	logger *log.Logger
+}
+
+// New creates a new logger instance
+func New() *Logger {
+	return &Logger{
+		logger: log.New(os.Stdout, "", log.LstdFlags),
+	}
+}
+
+// Info logs an informational message
+func (l *Logger) Info(message string) {
+	l.logger.Printf("[INFO] %s", message)
+}
+
+// Infof logs a formatted informational message
+func (l *Logger) Infof(format string, args ...interface{}) {
+	l.logger.Printf("[INFO] "+format, args...)
+}
+
+// Error logs an error message
+func (l *Logger) Error(message string) {
+	l.logger.Printf("[ERROR] %s", message)
+}
+
+// Errorf logs a formatted error message
+func (l *Logger) Errorf(format string, args ...interface{}) {
+	l.logger.Printf("[ERROR] "+format, args...)
+}
+
+// Fatal logs a fatal message and exits
+func (l *Logger) Fatal(message string) {
+	l.logger.Fatalf("[FATAL] %s", message)
+}
+
+// Fatalf logs a formatted fatal message and exits
+func (l *Logger) Fatalf(format string, args ...interface{}) {
+	l.logger.Fatalf("[FATAL] "+format, args...)
+}
+
+// Warn logs a warning message
+func (l *Logger) Warn(message string) {
+	l.logger.Printf("[WARN] %s", message)
+}
+
+// Warnf logs a formatted warning message
+func (l *Logger) Warnf(format string, args ...interface{}) {
+	l.logger.Printf("[WARN] "+format, args...)
+}
+
+// Debug logs a debug message
+func (l *Logger) Debug(message string) {
+	l.logger.Printf("[DEBUG] %s", message)
+}
+
+// Debugf logs a formatted debug message
+func (l *Logger) Debugf(format string, args ...interface{}) {
+	l.logger.Printf("[DEBUG] "+format, args...)
+}

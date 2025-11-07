@@ -662,16 +662,16 @@ func TestBuiltinTemplates(t *testing.T) {
 		t.Fatalf("failed to register builtin templates: %v", err)
 	}
 
-	// Verify templates are registered
+	// Verify templates are registered (by their base names, not category-prefixed)
 	expectedTemplates := []string{
-		"crud.handler",
-		"crud.service",
-		"rest.handler",
-		"rest.routes",
-		"model.struct",
-		"model.repo",
-		"migration.up",
-		"test.handler",
+		"handler",    // crud category
+		"service",    // crud category
+		"dto",        // rest category
+		"validator",  // rest category
+		"model",      // model category
+		"repository", // model category
+		"migration",  // migration category
+		"test",       // test category
 	}
 
 	for _, name := range expectedTemplates {
@@ -706,12 +706,17 @@ func TestBuiltinTemplateExecution(t *testing.T) {
 		t.Fatalf("failed to register builtin templates: %v", err)
 	}
 
-	// Test data
+	// Test data (matching the structure expected by templates)
 	data := map[string]interface{}{
-		"Name": "user",
-		"Fields": []map[string]interface{}{
-			{"Name": "email", "Type": "string"},
-			{"Name": "age", "Type": "int"},
+		"Struct": map[string]interface{}{
+			"Name": "User",
+			"Fields": []map[string]interface{}{
+				{"Name": "email", "Type": "string"},
+				{"Name": "age", "Type": "int"},
+			},
+		},
+		"Config": map[string]interface{}{
+			"db_dialect": "postgres",
 		},
 	}
 

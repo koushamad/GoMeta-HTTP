@@ -1,0 +1,13 @@
+package main
+
+import (
+	"log"
+
+	"{{.ModuleName}}/cmd/{{.AppName}}/provider"
+)
+
+func main() {
+	if err := provider.Run(); err != nil {
+		log.Fatalf("Application error: %v", err)
+	}
+}

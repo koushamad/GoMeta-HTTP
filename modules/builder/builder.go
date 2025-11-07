@@ -56,11 +56,20 @@ func (b *Builder) Priority() int {
 
 // Init initializes the builder module
 func (b *Builder) Init(ctx *core.Context) error {
+	// Load config from context if available
+	if builderCfg, ok := ctx.Config.Modules.Builder.Config["output_binary"].(string); ok {
+		b.config.OutputBinary = builderCfg
+	}
+	if mainPkg, ok := ctx.Config.Modules.Builder.Config["main_package_path"].(string); ok {
+		b.config.MainPackagePath = mainPkg
+	}
+
 	ctx.Logger.Info("Initializing builder module",
 		"module", "builder",
 		"validation_level", b.config.ValidationLevel.String(),
 		"build_strategy", b.config.BuildStrategy.String(),
-		"output_path", b.config.OutputPath)
+		"output_path", b.config.OutputPath,
+		"output_binary", b.config.OutputBinary)
 
 	// Validate configuration
 	if err := b.config.Validate(); err != nil {
@@ -165,6 +174,42 @@ func (b *Builder) Process(ctx *core.Context) error {
 
 	// Collect results
 	b.collector.AddAll(buildResults)
+
+	// Build executable if OutputBinary is configured
+	if b.config.OutputBinary != "" {
+		// Run go mod tidy to ensure all dependencies are properly resolved
+		ctx.Logger.Info("Running go mod tidy to resolve dependencies")
+		if err := b.compiler.RunModTidy(); err != nil {
+			ctx.Logger.Warn("go mod tidy failed, continuing with build", "error", err)
+		}
+
+		ctx.Logger.Info("Building executable",
+			"output", b.config.OutputBinary,
+			"main_package", b.config.MainPackagePath)
+
+		execStartTime := time.Now()
+		validationResult, err := b.compiler.CompileWithOutput(b.config.MainPackagePath, b.config.OutputBinary)
+		if err != nil || !validationResult.Success {
+			ctx.Logger.Error("Failed to build executable",
+				"output", b.config.OutputBinary,
+				"error", err)
+
+			// Add executable build failure to results
+			if err != nil {
+				execResult := NewBuildError("executable", err, time.Since(execStartTime))
+				buildResults = append(buildResults, execResult)
+				b.collector.Add(execResult)
+			} else {
+				execResult := NewBuildResult("executable", b.config.OutputBinary, validationResult, time.Since(execStartTime))
+				buildResults = append(buildResults, execResult)
+				b.collector.Add(execResult)
+			}
+		} else {
+			ctx.Logger.Info("Executable built successfully",
+				"output", b.config.OutputBinary,
+				"duration", time.Since(execStartTime))
+		}
+	}
 
 	endTime := time.Now()
 	duration := endTime.Sub(startTime)

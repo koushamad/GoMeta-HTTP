@@ -56,6 +56,31 @@ func (g *GeneratorModule) Init(ctx *core.Context) error {
 		"output_dir", g.config.OutputDir,
 		"targets", len(g.config.Targets))
 
+	// Load configuration from context config (only if not already set)
+	if ctx.Config != nil {
+		// Set migrations path from generator module config
+		if migrationsPath, ok := ctx.Config.Modules.Generator.Config["migrations_path"].(string); ok && migrationsPath != "" {
+			g.config.MigrationsPath = migrationsPath
+			ctx.Logger.Info("Using custom migrations path", "path", migrationsPath)
+		}
+
+		// Set output dir from paths.generated (only if not already set)
+		if g.config.OutputDir == "" && ctx.Config.Paths.Generated != "" {
+			g.config.OutputDir = ctx.Config.Paths.Generated
+		}
+
+		// Set overwrite from generator module config
+		if overwrite, ok := ctx.Config.Modules.Generator.Config["overwrite"].(bool); ok {
+			g.config.Overwrite = overwrite
+		}
+
+		// Set format from generator module config
+		if format, ok := ctx.Config.Modules.Generator.Config["format"].(bool); ok {
+			g.config.EnableFormatting = format
+			g.config.EnableImports = format
+		}
+	}
+
 	// Validate configuration
 	if err := g.config.Validate(); err != nil {
 		ctx.Logger.Error("Invalid generator configuration", "error", err)
@@ -65,7 +90,8 @@ func (g *GeneratorModule) Init(ctx *core.Context) error {
 	// Store config in context for other modules
 	ctx.Set("generator.config", g.config)
 
-	ctx.Logger.Info("Generator module initialized successfully")
+	ctx.Logger.Info("Generator module initialized successfully",
+		"migrations_path", g.config.MigrationsPath)
 
 	return nil
 }
@@ -370,6 +396,7 @@ func (g *GeneratorModule) generateForTarget(
 	if ctx.Config != nil {
 		genCtx.SetConfig("project_name", ctx.Config.Project.Name)
 		genCtx.SetConfig("package_name", ctx.Config.Project.Module)
+		genCtx.SetConfig("db_dialect", ctx.Config.Database.Dialect)
 	}
 
 	// Execute template
@@ -487,10 +514,32 @@ func (g *GeneratorModule) generateFilePath(structName string, target GenerationT
 		suffix = "_" + string(target)
 	}
 
-	filename = filename + suffix + ".go"
+	// Use appropriate file extension based on target
+	var extension string
+	switch target {
+	case TargetMigration:
+		extension = ".sql"
+	default:
+		extension = ".go"
+	}
 
-	// Build full path
-	return filepath.Join(g.config.OutputDir, string(target), filename)
+	filename = filename + suffix + extension
+
+	// Build relative path using iraven/DDD structure
+	// DDD structure: domain/{entity}/{filename}
+	// All files go directly in the entity folder (flat structure)
+	if target == TargetMigration {
+		// Use custom migrations path if set, otherwise default
+		migrationsPath := g.config.MigrationsPath
+		if migrationsPath == "" {
+			migrationsPath = "migrations"
+		}
+		return filepath.Join(migrationsPath, filename)
+	}
+
+	// For other targets, files go directly in the entity folder
+	entityName := toSnakeCase(structName)
+	return filepath.Join(entityName, filename)
 }
 
 // Shutdown performs cleanup

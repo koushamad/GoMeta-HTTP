@@ -17,6 +17,9 @@ type Config struct {
 	// Project configuration
 	Project ProjectConfig `mapstructure:"project"`
 
+	// Applications in this project
+	Apps []AppConfig `mapstructure:"apps"`
+
 	// Paths configuration
 	Paths PathsConfig `mapstructure:"paths"`
 
@@ -28,6 +31,17 @@ type Config struct {
 
 	// Plugins configuration
 	Plugins PluginsConfig `mapstructure:"plugins"`
+
+	// Database configuration
+	Database DatabaseConfig `mapstructure:"database"`
+}
+
+// AppConfig represents a single application in the project
+type AppConfig struct {
+	Name        string   `mapstructure:"name" validate:"required,alphanum_dash"`
+	Path        string   `mapstructure:"path" validate:"required"`
+	Description string   `mapstructure:"description"`
+	Domains     []string `mapstructure:"domains"` // List of domain names this app uses
 }
 
 // ProjectConfig contains project-level settings
@@ -71,6 +85,11 @@ type PluginsConfig struct {
 	Autoload bool `mapstructure:"autoload"`
 }
 
+// DatabaseConfig contains database settings
+type DatabaseConfig struct {
+	Dialect string `mapstructure:"dialect" validate:"omitempty,oneof=sqlite sqlite3 postgres mysql"` // sqlite, sqlite3, postgres, mysql
+}
+
 // DefaultConfig returns a configuration with sensible defaults
 // Kept for backward compatibility with existing code
 func DefaultConfig() *Config {
@@ -110,6 +129,9 @@ func DefaultConfig() *Config {
 			Enabled:  false,
 			Autoload: false,
 		},
+		Database: DatabaseConfig{
+			Dialect: "sqlite", // Default to SQLite
+		},
 	}
 }
 
@@ -145,6 +167,9 @@ func setViperDefaults(v *viper.Viper) {
 	// Plugins defaults
 	v.SetDefault("plugins.enabled", false)
 	v.SetDefault("plugins.autoload", false)
+
+	// Database defaults
+	v.SetDefault("database.dialect", "sqlite")
 }
 
 // LoadConfig loads configuration from a specific file path
@@ -238,15 +263,8 @@ func LoadConfigWithDefaults() (*Config, error) {
 func (c *Config) validateBusinessRules() []error {
 	var errors []error
 
-	// Rule 1: Generated directory cannot be the same as Models directory
-	// This prevents accidental data loss from overwriting source files
-	if c.Paths.Generated == c.Paths.Models {
-		errors = append(errors, fmt.Errorf(
-			"paths.generated cannot be the same as paths.models ('%s')\n"+
-				"  Suggested fix: Set paths.generated to './generated' or another directory to prevent data loss",
-			c.Paths.Models,
-		))
-	}
+	// Rule 1: REMOVED - In DDD architecture, models are inside domain directories
+	// Models and generated can now be the same path (./app/domain)
 
 	// Rule 2: Templates directory must exist if specified (non-empty)
 	if c.Paths.Templates != "" {

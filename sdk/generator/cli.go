@@ -237,7 +237,7 @@ func (c *CLI) printSuccess() {
 func RunCLI() {
 	cli := NewCLI()
 	if err := cli.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "❌ Error: %v\n", err)
+		_, _ = fmt.Fprintf(os.Stderr, "❌ Error: %v\n", err) // Error ignored: about to exit anyway
 		os.Exit(1)
 	}
 }

@@ -275,8 +275,12 @@ func (s *BuildStats) UpdateAverageDuration() {
 type Compiler interface {
 	// Compile compiles the code at the given path
 	Compile(path string) (*ValidationResult, error)
+	// CompileWithOutput compiles and produces an output binary
+	CompileWithOutput(path string, outputPath string) (*ValidationResult, error)
 	// GetVersion returns the compiler version
 	GetVersion() (string, error)
+	// RunModTidy runs go mod tidy to resolve dependencies
+	RunModTidy() error
 }
 
 // Validator defines the interface for code validation

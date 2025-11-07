@@ -269,3 +269,21 @@ func (c *GoCompiler) AddFlag(flag string) {
 func (c *GoCompiler) SetVerbose(verbose bool) {
 	c.verbose = verbose
 }
+
+// RunModTidy runs go mod tidy to resolve and update dependencies
+func (c *GoCompiler) RunModTidy() error {
+	cmd := exec.Command(c.goBinary, "mod", "tidy")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	if c.verbose {
+		fmt.Printf("Executing: %s mod tidy\n", c.goBinary)
+	}
+
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("go mod tidy failed: %w\nOutput: %s", err, stderr.String())
+	}
+
+	return nil
+}
