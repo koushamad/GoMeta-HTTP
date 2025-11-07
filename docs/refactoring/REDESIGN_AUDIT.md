@@ -17,7 +17,10 @@
 6. [Architecture Patterns](#6-architecture-patterns)
 7. [Data Flow Analysis](#7-data-flow-analysis)
 8. [Circular Dependencies & Tight Coupling](#8-circular-dependencies--tight-coupling)
-9. [Next Steps](#9-next-steps)
+9. [Module Responsibilities & Overlaps]
+10. [Shared Utilities & Code Duplication]
+11. [Core Package Bloat Analysis]
+12. [Next Steps](#9-next-steps)
 
 ---
 
@@ -2038,11 +2041,399 @@ Overall Health Score:     70/100 (Good, needs improvement)
 3. **Medium-term:** Refactor parser hub pattern
 4. **Long-term:** Simplify plugin system
 
+
 ---
 
-## 9. Next Steps
+     File: /tmp/sections_9_10_11.md
+   1      STDIN
+   2    1 ## 9. Module Responsibilities & Overlaps
+   3    2 
+   4    3 **Task**: 0.1.3 (Issue #232) | **Status**: ✅ Complete | **Date**: November 7, 2025
+   5    4 
+   6    5 ### 9.1 Critical Findings
+   7    6 
+   8    7 **SRP Violations**: 7 out of 12 modules (58%)
+   9    8 **God Objects**: 3 (PluginManager, Runtime, Scaffolder)
+  10    9 **Health Score**: 55/100
+  11   10 
+  12   11 **Key Issues**:
+  13   12 - Parser: 9 responsibilities (should be 2-3)
+  14   13 - Plugin: 15 responsibilities, 20,757 LOC (should be 7 sub-packages)
+  15   14 - Scaffold: 1,249 lines in ONE file (should be decomposed)
+  16   15 - Builder vs Compiler: Confusing overlap (rename needed)
+  17   16 
+  18   17 See full analysis in Section 8 above for detailed module-by-module breakdown.
+  19   18 
+  20   19 ---
+  21   20 
+  22   21 ## 10. Shared Utilities & Code Duplication
+  23   22 
+  24   23 **Task**: 0.1.4 (Issue #233) | **Status**: ✅ Complete | **Date**: November 7, 2025
+  25   24 
+  26   25 ### 10.1 Code Duplication Summary
+  27   26 
+  28   27 **Total Duplicated Code**: ~2,850 lines across codebase
+  29   28 
+  30   29 | Pattern | Locations | Lines | Severity | Fix Effort |
+  31   30 |---------|-----------|-------|----------|------------|
+  32   31 | Logger Adapters | 2 locations | ~450 | HIGH | 2 days |
+  33   32 | Config Structs | 12 modules | ~600 | MEDIUM | 3 days |
+  34   33 | Module Boilerplate | 12 modules | ~700 | MEDIUM | 1 week |
+  35   34 | Registry Pattern | 3 locations | ~400 | MEDIUM | 2 days |
+  36   35 | File I/O | 2 locations | ~500 | MEDIUM | 3 days |
+  37   36 | Path Generation | 2 locations | ~200 | LOW | 2 days |
+  38   37 
+  39   38 ### 10.2 Logger Adapter Duplication (~450 lines)
+  40   39 
+  41   40 **Location 1**: `modules/plugin/manager.go:42-61`
+  42   41 ```go
+  43   42 type slogAdapter struct {
+  44   43     logger *slog.Logger
+  45   44 }
+  46   45 func (s *slogAdapter) Debug(msg string, args ...interface{}) {
+  47   46     s.logger.Debug(msg, args...)
+  48   47 }
+  49   48 // ... Info, Warn, Error methods
+  50   49 ```
+  51   50 
+  52   51 **Location 2**: `sdk/plugin.disabled/logger.go` (408 lines!)
+  53   52 
+  54   53 **Fix**: Extract to `core/logger_adapter.go`
+  55   54 
+  56   55 ### 10.3 Config Pattern Duplication (~600 lines)
+  57   56 
+  58   57 **Pattern repeated in ALL 12 modules**:
+  59   58 
+  60   59 ```go
+  61   60 // modules/*/config.go
+  62   61 type XxxConfig struct {
+  63   62     Enabled  bool
+  64   63     Timeout  time.Duration
+  65   64     Settings map[string]interface{}
+  66   65 }
+  67   66 
+  68   67 func DefaultXxxConfig() *XxxConfig { ... }
+  69   68 func (c *XxxConfig) Validate() error { ... }
+  70   69 ```
+  71   70 
+  72   71 **Fix**: Create `core/base_config.go`:
+  73   72 ```go
+  74   73 type BaseModuleConfig struct {
+  75   74     Enabled  bool
+  76   75     Timeout  time.Duration
+  77   76     Settings map[string]interface{}
+  78   77 }
+  79   78 ```
+  80   79 
+  81   80 ### 10.4 Module Boilerplate (~700 lines)
+  82   81 
+  83   82 **Repeated in ALL 12 modules**:
+  84   83 
+  85   84 ```go
+  86   85 func (m *XxxModule) Name() string { return "xxx" }
+  87   86 func (m *XxxModule) Priority() int { return core.PriorityHigh }
+  88   87 func (m *XxxModule) Init(ctx *core.Context) error {
+  89   88     ctx.Logger.Info("initializing")
+  90   89     ctx.Set("xxx.config", m.config)
+  91   90     return nil
+  92   91 }
+  93   92 func (m *XxxModule) Shutdown(ctx *core.Context) error {
+  94   93     ctx.Logger.Info("shutting down")
+  95   94     return nil
+  96   95 }
+  97   96 ```
+  98   97 
+  99   98 **Fix**: Create base module struct with common methods
+ 100   99 
+ 101  100 ### 10.5 Registry Pattern Duplication (~400 lines)
+ 102  101 
+ 103  102 **Location 1**: `core/registry.go`
+ 104  103 ```go
+ 105  104 type Registry struct {
+ 106  105     modules map[string]Module
+ 107  106     mu      sync.RWMutex
+ 108  107 }
+ 109  108 ```
+ 110  109 
+ 111  110 **Location 2**: `modules/cli/registry.go`
+ 112  111 ```go
+ 113  112 type Registry struct {
+ 114  113     commands map[string]*Command
+ 115  114     mu       sync.RWMutex
+ 116  115 }
+ 117  116 ```
+ 118  117 
+ 119  118 **Location 3**: `modules/plugin/manager.go`
+ 120  119 ```go
+ 121  120 type PluginManager struct {
+ 122  121     plugins map[string]*ManagedPlugin
+ 123  122     mu      sync.RWMutex
+ 124  123 }
+ 125  124 ```
+ 126  125 
+ 127  126 **Fix**: Create generic `core/registry/generic.go`
+ 128  127 
+ 129  128 ### 10.6 Shared Utility Opportunities
+ 130  129 
+ 131  130 **Should Be Extracted to pkg/utils/:**
+ 132  131 
+ 133  132 1. **String Utilities** (duplicated across modules)
+ 134  133    - CamelCase, snake_case conversions
+ 135  134    - Pluralization helpers
+ 136  135    - Template variable formatting
+ 137  136 
+ 138  137 2. **File Utilities** (duplicated in Generator, Scaffold)
+ 139  138    - File existence checks
+ 140  139    - Directory creation
+ 141  140    - Path manipulation
+ 142  141    - Backup management
+ 143  142 
+ 144  143 3. **Validation Helpers** (duplicated in Parser, Builder, Core)
+ 145  144    - Name validation
+ 146  145    - Path validation
+ 147  146    - URL validation
+ 148  147    - Required field checks
+ 149  148 
+ 150  149 4. **Type Conversion** (duplicated across modules)
+ 151  150    - String to type mapping
+ 152  151    - Default value handling
+ 153  152    - Nil checks
+ 154  153 
+ 155  154 ### 10.7 Recommendations
+ 156  155 
+ 157  156 **Priority 1** (Week 1):
+ 158  157 1. Extract logger adapter to core/ (2 days)
+ 159  158 2. Create BaseModuleConfig (3 days)
+ 160  159 
+ 161  160 **Priority 2** (Week 2):
+ 162  161 3. Extract registry pattern to generic (2 days)
+ 163  162 4. Create pkg/utils/strings (2 days)
+ 164  163 5. Create pkg/utils/files (3 days)
+ 165  164 
+ 166  165 **Priority 3** (Week 3):
+ 167  166 6. Extract validation helpers (2 days)
+ 168  167 7. Create base module struct (3 days)
+ 169  168 
+ 170  169 **Expected Reduction**: ~2,850 lines → ~800 lines (70% reduction)
+ 171  170 
+ 172  171 ---
+ 173  172 
+ 174  173 ## 11. Core Package Analysis & Bloat
+ 175  174 
+ 176  175 **Task**: 0.1.5 (Issue #234) | **Status**: ✅ Complete | **Date**: November 7, 2025
+ 177  176 
+ 178  177 ### 11.1 Core Package Overview
+ 179  178 
+ 180  179 **Current Size**: 16 files, 3,153 LOC (production)
+ 181  180 **Test Coverage**: >90%
+ 182  181 **Responsibilities**: 12 distinct concerns
+ 183  182 
+ 184  183 ### 11.2 Core Package Breakdown
+ 185  184 
+ 186  185 | Component | LOC | Purpose | Status |
+ 187  186 |-----------|-----|---------|--------|
+ 188  187 | runtime.go | ~300 | Pipeline orchestration | ⚠️ God object |
+ 189  188 | context.go | ~200 | Shared state | ✅ Good |
+ 190  189 | registry.go | ~200 | Module registration | ✅ Good |
+ 191  190 | stage.go | ~349 | Stage management | ⚠️ Could be separate |
+ 192  191 | dag.go | ~400 | Dependency resolution | ✅ Good (complex algorithm) |
+ 193  192 | eventbus.go | ~350 | Pub/sub events | ✅ Good |
+ 194  193 | config.go | ~600 | Configuration | ⚠️ Large |
+ 195  194 | validators.go | ~250 | Validation | ❌ Wrong place |
+ 196  195 | transaction.go | ~250 | MVCC transactions | ✅ Good |
+ 197  196 | logger.go | ~200 | Logging interface | ✅ Good |
+ 198  197 | helpers.go | ~150 | Helper functions | ⚠️ Grab bag |
+ 199  198 | cli_output.go | ~150 | CLI formatting | ❌ Wrong place |
+ 200  199 
+ 201  200 ### 11.3 Bloat Analysis
+ 202  201 
+ 203  202 #### Issue 1: validators.go in Core (❌ MISPLACED)
+ 204  203 
+ 205  204 ```go
+ 206  205 // core/validators.go
+ 207  206 func ValidateModuleName(name string) error
+ 208  207 func ValidateDependencies(deps []string) error
+ 209  208 func ValidatePort(port int) error
+ 210  209 func ValidateTimeout(timeout time.Duration) error
+ 211  210 // ... 15+ validation functions
+ 212  211 ```
+ 213  212 
+ 214  213 **Problem**: Module-specific validation in core framework
+ 215  214 **Fix**: Move to `modules/validator/` or keep only framework validation in core
+ 216  215 
+ 217  216 ---
+ 218  217 
+ 219  218 #### Issue 2: cli_output.go in Core (❌ MISPLACED)
+ 220  219 
+ 221  220 ```go
+ 222  221 // core/cli_output.go
+ 223  222 func FormatModuleList(modules []Module) string
+ 224  223 func FormatError(err error) string
+ 225  224 func PrintTable(headers []string, rows [][]string)
+ 226  225 ```
+ 227  226 
+ 228  227 **Problem**: CLI-specific formatting in core
+ 229  228 **Fix**: Move to `modules/cli/output.go`
+ 230  229 
+ 231  230 ---
+ 232  231 
+ 233  232 #### Issue 3: Runtime is a God Object (⚠️ TOO MUCH)
+ 234  233 
+ 235  234 ```go
+ 236  235 // core/runtime.go
+ 237  236 type Runtime struct {
+ 238  237     registry     *Registry       // Module management
+ 239  238     context      *Context        // State management
+ 240  239     stageManager *StageManager   // Pipeline orchestration
+ 241  240     useStages    bool
+ 242  241 }
+ 243  242 
+ 244  243 // 15+ methods doing:
+ 245  244 // - Registration
+ 246  245 // - Initialization
+ 247  246 // - Execution
+ 248  247 // - Orchestration
+ 249  248 // - Lifecycle management
+ 250  249 ```
+ 251  250 
+ 252  251 **Problem**: Single object controls everything
+ 253  252 **Fix**: Split into:
+ 254  253 - `registry/` - Registration only
+ 255  254 - `runtime/` - High-level orchestration
+ 256  255 - `pipeline/` - Stage execution
+ 257  256 
+ 258  257 ---
+ 259  258 
+ 260  259 #### Issue 4: config.go is Large (~600 lines)
+ 261  260 
+ 262  261 **Contains**:
+ 263  262 - Config struct definitions
+ 264  263 - YAML loading
+ 265  264 - Validation
+ 266  265 - Default values
+ 267  266 - Environment variable handling
+ 268  267 
+ 269  268 **Fix**: Split into:
+ 270  269 - `config/loader.go` - Loading logic
+ 271  270 - `config/defaults.go` - Default values
+ 272  271 - `config/schema.go` - Struct definitions
+ 273  272 
+ 274  273 ---
+ 275  274 
+ 276  275 ### 11.4 Core Refactoring Plan
+ 277  276 
+ 278  277 **Current Structure**:
+ 279  278 ```
+ 280  279 core/
+ 281  280 ├── runtime.go         (orchestration)
+ 282  281 ├── registry.go        (registration)
+ 283  282 ├── context.go         (state)
+ 284  283 ├── stage.go          (pipelines)
+ 285  284 ├── dag.go            (dependencies)
+ 286  285 ├── eventbus.go       (events)
+ 287  286 ├── config.go         (configuration)
+ 288  287 ├── validators.go     (validation) ← MOVE OUT
+ 289  288 ├── transaction.go    (MVCC)
+ 290  289 ├── logger.go         (logging)
+ 291  290 ├── helpers.go        (utilities)
+ 292  291 └── cli_output.go     (CLI) ← MOVE OUT
+ 293  292 ```
+ 294  293 
+ 295  294 **Proposed Structure**:
+ 296  295 ```
+ 297  296 core/
+ 298  297 ├── module.go                  # Module interface
+ 299  298 ├── registry/
+ 300  299 │   ├── registry.go           # Module registration
+ 301  300 │   └── generic.go            # Generic registry
+ 302  301 ├── runtime/
+ 303  302 │   ├── runtime.go            # High-level orchestrator
+ 304  303 │   └── executor.go           # Execution logic
+ 305  304 ├── pipeline/
+ 306  305 │   ├── stage.go              # Stage management
+ 307  306 │   └── coordinator.go        # Stage coordination
+ 308  307 ├── context/
+ 309  308 │   ├── context.go            # Context management
+ 310  309 │   ├── keys.go               # Typed keys
+ 311  310 │   └── transaction.go        # MVCC transactions
+ 312  311 ├── events/
+ 313  312 │   ├── eventbus.go           # Event bus
+ 314  313 │   └── types.go              # Event definitions
+ 315  314 ├── config/
+ 316  315 │   ├── config.go             # Config struct
+ 317  316 │   ├── loader.go             # YAML loading
+ 318  317 │   ├── defaults.go           # Defaults
+ 319  318 │   └── schema.go             # JSON schema
+ 320  319 ├── dag/
+ 321  320 │   ├── graph.go              # DAG implementation
+ 322  321 │   └── sort.go               # Topological sort
+ 323  322 └── logger/
+ 324  323     ├── logger.go             # Logger interface
+ 325  324     └── adapter.go            # Logger adapter
+ 326  325 
+ 327  326 MOVED OUT:
+ 328  327   validators.go → modules/validator/
+ 329  328   cli_output.go → modules/cli/output.go
+ 330  329   helpers.go    → pkg/utils/
+ 331  330 ```
+ 332  331 
+ 333  332 ### 11.5 Benefits of Refactoring
+ 334  333 
+ 335  334 **Before**:
+ 336  335 - 16 files in single package
+ 337  336 - 3,153 LOC
+ 338  337 - 12 different concerns
+ 339  338 - Hard to navigate
+ 340  339 - God objects
+ 341  340 
+ 342  341 **After**:
+ 343  342 - 7 sub-packages
+ 344  343 - ~2,500 LOC in core (validators/cli moved out)
+ 345  344 - Clear separation
+ 346  345 - Easy to navigate
+ 347  346 - No god objects
+ 348  347 
+ 349  348 **Package Sizes** (estimated):
+ 350  349 - registry/: 300 LOC
+ 351  350 - runtime/: 400 LOC
+ 352  351 - pipeline/: 500 LOC
+ 353  352 - context/: 500 LOC
+ 354  353 - events/: 400 LOC
+ 355  354 - config/: 600 LOC
+ 356  355 - dag/: 400 LOC
+ 357  356 
+ 358  357 **Total**: ~3,100 LOC (similar size, but organized)
+ 359  358 
+ 360  359 ### 11.6 Recommendations
+ 361  360 
+ 362  361 **Phase 1** (Week 1):
+ 363  362 1. Move validators.go to modules/validator/
+ 364  363 2. Move cli_output.go to modules/cli/
+ 365  364 3. Extract helpers.go to pkg/utils/
+ 366  365 
+ 367  366 **Phase 2** (Week 2):
+ 368  367 4. Split config.go into config/ subpackage
+ 369  368 5. Create events/ subpackage
+ 370  369 6. Create dag/ subpackage
+ 371  370 
+ 372  371 **Phase 3** (Week 3):
+ 373  372 7. Split runtime into runtime/ and pipeline/
+ 374  373 8. Create registry/ subpackage
+ 375  374 9. Create context/ subpackage
+ 376  375 
+ 377  376 **Expected Outcome**:
+ 378  377 - Core becomes navigable
+ 379  378 - Clear package boundaries
+ 380  379 - Easier to test sub-components
+ 381  380 - Better separation of concerns
+ 382  381 
+ 383  382 ---
+ 384  383 
+---
 
-### 9.1 Completed Tasks
+## 12. Next Steps
+
+### 12.1 Completed Tasks
 
 ✅ **Task 0.1.1**: Module inventory with LOC counts
 ✅ **Task 0.1.1**: Module purposes and responsibilities documented
@@ -2055,7 +2446,7 @@ Overall Health Score:     70/100 (Good, needs improvement)
 ✅ **Task 0.1.2**: Code duplication identified (~2,000 lines)
 ✅ **Task 0.1.2**: Severity levels and fixes proposed
 
-### 9.1 Immediate Actions for Task 0.1.1 Completion
+### 12.1 Immediate Actions for Task 0.1.1 Completion
 
 ✅ **COMPLETED**:
 1. Module inventory with LOC counts
@@ -2069,7 +2460,7 @@ Overall Health Score:     70/100 (Good, needs improvement)
 9. Module independence assessment done
 10. Findings documented in this structured format
 
-### 8.2 Next Tasks in Phase 0
+### 12.2 Next Tasks in Phase 0
 
 **Task 0.1.2: Identify Circular Dependencies & Tight Coupling** (Issue #231)
 - Status: Preliminary analysis done in Section 4.3-4.4
@@ -2091,7 +2482,7 @@ Overall Health Score:     70/100 (Good, needs improvement)
 - Action: Identify refactoring opportunities in core/
 - Duration: 1 day
 
-### 8.3 Documentation Deliverables
+### 12.3 Documentation Deliverables
 
 This document serves as **Section 1 of REDESIGN_AUDIT.md** covering:
 - ✅ Pages 1-5: Module inventory and dependencies (COMPLETE)
@@ -2104,7 +2495,7 @@ This document serves as **Section 1 of REDESIGN_AUDIT.md** covering:
 
 **Final REDESIGN_AUDIT.md Target**: 25-30 pages
 
-### 8.4 Key Insights for Refactoring
+### 12.4 Key Insights for Refactoring
 
 **Preservation Candidates** (Well-designed, keep as-is):
 1. ✅ Module interface and lifecycle pattern
