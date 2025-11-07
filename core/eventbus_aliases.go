@@ -8,10 +8,10 @@ import (
 
 // Type aliases for backward compatibility with code using core.EventBus
 type (
-	Event            = events.Event
-	EventHandler     = events.EventHandler
-	EventBus         = events.EventBus
-	EventBusMetrics  = events.EventBusMetrics
+	Event           = events.Event
+	EventHandler    = events.EventHandler
+	EventBus        = events.EventBus
+	EventBusMetrics = events.EventBusMetrics
 )
 
 // NewEventBus creates a new event bus instance.

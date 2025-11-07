@@ -3,15 +3,15 @@ package models
 // TypesTest demonstrates various Go type patterns
 type TypesTest struct {
 	// Basic types
-	String  string
-	Int     int
-	Float   float64
-	Bool    bool
+	String string
+	Int    int
+	Float  float64
+	Bool   bool
 
 	// Pointer types
-	StringPtr  *string
-	IntPtr     *int
-	StructPtr  *User
+	StringPtr *string
+	IntPtr    *int
+	StructPtr *User
 
 	// Slice types
 	StringSlice []string
@@ -19,9 +19,9 @@ type TypesTest struct {
 	StructSlice []*User
 
 	// Map types
-	StringMap      map[string]string
-	IntMap         map[string]int
-	InterfaceMap   map[string]interface{}
+	StringMap    map[string]string
+	IntMap       map[string]int
+	InterfaceMap map[string]interface{}
 
 	// Interface type
 	Any interface{}

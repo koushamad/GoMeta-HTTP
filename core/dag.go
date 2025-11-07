@@ -17,7 +17,7 @@ import (
 // This wrapper maintains backward compatibility with existing core package usage.
 type DependencyGraph struct {
 	mu           sync.RWMutex
-	graph        *dag.Graph       // Delegate to internal/dag package
+	graph        *dag.Graph            // Delegate to internal/dag package
 	nodes        map[string]*GraphNode // name → node metadata
 	dependencies map[string][]string   // module → its dependencies (forward edges)
 	dependents   map[string][]string   // module → modules that depend on it (reverse edges)
