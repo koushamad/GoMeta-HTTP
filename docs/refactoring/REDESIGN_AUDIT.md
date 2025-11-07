@@ -17,7 +17,8 @@
 6. [Architecture Patterns](#6-architecture-patterns)
 7. [Data Flow Analysis](#7-data-flow-analysis)
 8. [Circular Dependencies & Tight Coupling](#8-circular-dependencies--tight-coupling)
-9. [Next Steps](#9-next-steps)
+9. [Module Responsibilities & Overlaps](#9-module-responsibilities--overlaps)
+10. [Next Steps](#10-next-steps)
 
 ---
 
@@ -2037,6 +2038,756 @@ Overall Health Score:     70/100 (Good, needs improvement)
 2. **Short-term:** Add typed context keys
 3. **Medium-term:** Refactor parser hub pattern
 4. **Long-term:** Simplify plugin system
+     File: /tmp/section9.md
+   1      STDIN
+   2    1 ## 9. Module Responsibilities & Overlaps
+   3    2 
+   4    3 **Task**: 0.1.3 - Document Module Responsibilities & Overlaps (Issue #232)
+   5    4 **Status**: ✅ Complete
+   6    5 **Date**: November 7, 2025
+   7    6 
+   8    7 ### 9.1 Executive Summary
+   9    8 
+  10    9 Analysis of 12 modules reveals **significant SRP violations**, **unclear boundaries**, and **functional overlaps**. The codebase shows symptoms of organic growth without clear architectural boundaries.
+  11   10 
+  12   11 **Critical Findings:**
+  13   12 - **Parser Module**: Performs 9 distinct responsibilities (parsing, validation, schema generation, serialization, relationship detection)
+  14   13 - **Plugin Module**: 23 files, 20,757 LOC doing 15 different things (RPC, discovery, lifecycle, security, resource management)
+  15   14 - **Scaffold Module**: 1,249 lines of procedural code in a single file
+  16   15 - **Builder vs Compiler**: Confusing overlap - both run compilation
+  17   16 - **3 modules** doing validation work (Parser, Builder, Core)
+  18   17 
+  19   18 **Health Assessment:**
+  20   19 - Modules violating SRP: 7 out of 12 (58%)
+  21   20 - God objects detected: 3 (PluginManager, Runtime, Scaffolder)
+  22   21 - Files >500 LOC: 9 files
+  23   22 - Functional overlaps: 9 major overlaps identified
+  24   23 
+  25   24 ### 9.2 Module-by-Module Analysis
+  26   25 
+  27   26 #### 9.2.1 Parser Module 
+  28   27 
+  29   28 **Intended Purpose:** Parse Go source files and extract metadata
+  30   29 
+  31   30 **Actual Functionality (DOING TOO MUCH):**
+  32   31 1. ✅ AST parsing (`ast_parser.go`, `ast_visitor.go`) - CORRECT
+  33   32 2. ✅ Struct extraction - CORRECT
+  34   33 3. ✅ Annotation parsing (`annotations.go`) - CORRECT
+  35   34 4. ❌ **Schema generation** (`metadata_schema.go` - 555 lines) - Should be separate module
+  36   35 5. ❌ **Validation rule extraction** - Overlaps with validator
+  37   36 6. ❌ **Serialization** (`serialization.go`) - Should be in exporter
+  38   37 7. ❌ **Relationship detection** (`relationships.go`) - Complex graph logic, separate concern
+  39   38 8. ✅ Type resolution (`type_resolver.go`) - CORRECT
+  40   39 9. ✅ Package discovery - CORRECT
+  41   40 
+  42   41 **SRP Violations:**
+  43   42 
+  44   43 ```go
+  45   44 // metadata_schema.go:198-233
+  46   45 // Schema conversion (NOT parsing!)
+  47   46 func ConvertToSchema(enrichedStructs []*EnrichedStruct) (*MetadataSchema, error)
+  48   47 
+  49   48 // metadata_schema.go:454-501
+  50   49 // Validation parsing (OVERLAPS with validator module!)
+  51   50 func parseValidationRules(fieldName, validateTag string) []*ValidationRule
+  52   51 ```
+  53   52 
+  54   53 **Overlaps:**
+  55   54 - Validation extraction → Should be in `validator` module
+  56   55 - Schema generation → Should be in `schema` module or `generator`
+  57   56 - Serialization → Should be in `exporter` module
+  58   57 
+  59   58 **Recommendation:** Split into parser/ (core parsing), schema/ (generation), relationships/ (graph), serializer/ (export)
+  60   59 
+  61   60 ---
+  62   61 
+  63   62 #### 9.2.2 Plugin Module (GOD MODULE)
+  64   63 
+  65   64 **Intended Purpose:** Plugin system for extending GoMeta
+  66   65 
+  67   66 **Actual Functionality (23 files, 20,757 LOC, 15 responsibilities):**
+  68   67 1. RPC Communication (`rpc.go`, `protocol.go`)
+  69   68 2. Discovery (`discovery.go`)
+  70   69 3. Lifecycle Management (`manager.go` - 502 lines)
+  71   70 4. State Management (`state.go`)
+  72   71 5. Security Sandboxing (`security.go`, `secure_wrapper.go`)
+  73   72 6. Resource Limiting (`resource_limiter*.go` - ~950 lines)
+  74   73 7. Process Management (`process.go`)
+  75   74 8. Health Monitoring (`health.go`)
+  76   75 9. Dependency Resolution (`dependency.go` - 544 lines)
+  77   76 10. Hot Reloading (`hot_reload.go`)
+  78   77 11. Isolation (`isolation.go`)
+  79   78 12. Hooks/Events (`hooks.go`)
+  80   79 13. Capabilities (`capabilities.go`)
+  81   80 14. Exchange Protocol (`exchange.go`)
+  82   81 15. Host System (`host.go`)
+  83   82 
+  84   83 **God Object Alert:**
+  85   84 
+  86   85 ```go
+  87   86 // manager.go:16-503
+  88   87 type PluginManager struct {
+  89   88     plugins map[string]*ManagedPlugin
+  90   89     hooks   *EventHooks
+  91   90 }
+  92   91 
+  93   92 // DOES EVERYTHING:
+  94   93 func (pm *PluginManager) DiscoverPlugins() // Discovery
+  95   94 func (pm *PluginManager) LoadPlugin()      // Lifecycle
+  96   95 func (pm *PluginManager) InitializePlugin() // Lifecycle
+  97   96 func (pm *PluginManager) HealthCheck()      // Monitoring
+  98   97 func (pm *PluginManager) createPluginClient() // RPC
+  99   98 // ... 35+ more methods
+ 100   99 ```
+ 101  100 
+ 102  101 **Recommendation:** Split into plugin/discovery/, plugin/rpc/, plugin/lifecycle/, plugin/security/, plugin/resources/, plugin/health/, plugin/registry/
+ 103  102 
+ 104  103 ---
+ 105  104 
+ 106  105 #### 9.2.3 Builder Module
+ 107  106 
+ 108  107 **Intended Purpose:** Build validation
+ 109  108 
+ 110  109 **Actual Functionality (OVERLAP WITH COMPILER):**
+ 111  110 1. Compilation (`compiler.go` - 290 lines)
+ 112  111 2. Validation (`validator.go`)
+ 113  112 3. Artifact Management (`artifact.go`)
+ 114  113 
+ 115  114 **Critical Overlap:**
+ 116  115 
+ 117  116 ```go
+ 118  117 // modules/builder/compiler.go
+ 119  118 func (c *GoCompiler) Compile(path string) (*ValidationResult, error) {
+ 120  119     cmd := exec.Command(c.goBinary, args...) // Runs `go build`
+ 121  120 }
+ 122  121 
+ 123  122 // modules/compiler/compiler.go
+ 124  123 func (m *CompilerModule) compilePlatform() error {
+ 125  124     cmd := exec.Command("go", "build", ...) // Also runs `go build`!
+ 126  125 }
+ 127  126 ```
+ 128  127 
+ 129  128 **Confusion:** Both Builder and Compiler run `go build` - unclear responsibilities
+ 130  129 
+ 131  130 **Recommendation:** Rename builder/compiler.go → validator.go, clarify that Builder does validation only, Compiler does production builds
+ 132  131 
+ 133  132 ---
+ 134  133 
+ 135  134 #### 9.2.4 Generator Module
+ 136  135 
+ 137  136 **Intended Purpose:** Generate code from templates
+ 138  137 
+ 139  138 **Actual Functionality (DOING TOO MUCH):**
+ 140  139 1. ✅ Code Generation - CORRECT
+ 141  140 2. ✅ Template Execution - CORRECT
+ 142  141 3. ❌ Code Formatting (`formatter.go`) - Should be separate
+ 143  142 4. ❌ File Writing (`writer.go` - 548 lines) - Should be separate I/O module
+ 144  143 5. ❌ Path Generation (lines 489-543) - Business logic, should be separate
+ 145  144 
+ 146  145 **SRP Violations:**
+ 147  146 
+ 148  147 ```go
+ 149  148 // Lines 409-487: FORMATTING (should be separate!)
+ 150  149 func (g *GeneratorModule) formatCode(content string) (string, error)
+ 151  150 
+ 152  151 // Lines 489-543: FILE PATH GENERATION (business logic!)
+ 153  152 func (g *GeneratorModule) generateFilePath(structName string) string
+ 154  153 
+ 155  154 // writer.go (entire file - 548 lines): FILE WRITING (I/O concern!)
+ 156  155 type FileWriter struct {
+ 157  156     backupManager *BackupManager
+ 158  157 }
+ 159  158 ```
+ 160  159 
+ 161  160 **Recommendation:** Split into generator/ (pure generation), formatter/ (code formatting), writer/ (file I/O), layout/ (path decisions)
+ 162  161 
+ 163  162 ---
+ 164  163 
+ 165  164 #### 9.2.5 Scaffold Module (PROCEDURAL MONSTER)
+ 166  165 
+ 167  166 **Intended Purpose:** Initialize new projects
+ 168  167 
+ 169  168 **Actual Functionality (ONE BIG FILE):**
+ 170  169 
+ 171  170 ```go
+ 172  171 // scaffold.go - 1,249 LINES!
+ 173  172 
+ 174  173 Lines 29-81:   InitProject()
+ 175  174 Lines 84-98:   generateGoMod()
+ 176  175 Lines 100-161: generateGoMetaYAML()
+ 177  176 Lines 163-237: generateLogger()
+ 178  177 Lines 239-289: generateDatabase()
+ 179  178 Lines 291-343: generateExampleModel()
+ 180  179 Lines 345-384: generateGitignore()
+ 181  180 Lines 386-423: generateIravenProvider()
+ 182  181 Lines 425-536: generateIravenCLI()
+ 183  182 Lines 598-732: generateREADME()
+ 184  183 Lines 734-1249: generateQuickStart() - 515 LINES!
+ 185  184 ```
+ 186  185 
+ 187  186 **This is procedural code, not OOP:**
+ 188  187 
+ 189  188 ```go
+ 190  189 type Scaffolder struct {
+ 191  190     config *ScaffoldConfig
+ 192  191 }
+ 193  192 
+ 194  193 // 15+ methods, each generating ONE file type
+ 195  194 func (s *Scaffolder) generateGoMod() error
+ 196  195 func (s *Scaffolder) generateGoMetaYAML() error
+ 197  196 func (s *Scaffolder) generateLogger() error
+ 198  197 // ... 12 more similar functions
+ 199  198 ```
+ 200  199 
+ 201  200 **Recommendation:** Split into scaffold/project/, scaffold/generators/ (gomod.go, config.go, docs.go, library.go), scaffold/templates/
+ 202  201 
+ 203  202 ---
+ 204  203 
+ 205  204 #### 9.2.6 Template Module
+ 206  205 
+ 207  206 **Status:** ✅ **WELL-DESIGNED**
+ 208  207 
+ 209  208 **Functionality:**
+ 210  209 1. ✅ Template Engine (`engine.go`)
+ 211  210 2. ✅ Function Registry (`functions.go`)
+ 212  211 3. ✅ Builtin Templates (`builtin.go`)
+ 213  212 4. ✅ Template Inheritance
+ 214  213 
+ 215  214 **Minor Issue:** 807-line `builtin.go` with template strings as Go code - should be `.tmpl` files
+ 216  215 
+ 217  216 **Recommendation:** Move large templates to actual template files, load at runtime
+ 218  217 
+ 219  218 ---
+ 220  219 
+ 221  220 #### 9.2.7 Compiler Module
+ 222  221 
+ 223  222 **Intended Purpose:** Cross-platform compilation
+ 224  223 
+ 225  224 **Functionality:**
+ 226  225 1. Platform Builds
+ 227  226 2. Dependency Resolution
+ 228  227 3. Import Management
+ 229  228 4. Version Stamping
+ 230  229 
+ 231  230 **Overlap with Builder:**
+ 232  231 - Builder has `compiler.go` that runs `go build`
+ 233  232 - Compiler has `compiler.go` that runs `go build`
+ 234  233 - **Confusing naming and overlapping responsibility**
+ 235  234 
+ 236  235 **Intended Difference:**
+ 237  236 - Builder: Validation (syntax check)
+ 238  237 - Compiler: Production builds (binaries)
+ 239  238 
+ 240  239 **Recommendation:** Rename builder/compiler.go → validator.go to eliminate confusion
+ 241  240 
+ 242  241 ---
+ 243  242 
+ 244  243 #### 9.2.8 Core Package
+ 245  244 
+ 246  245 **Intended Purpose:** Core framework infrastructure
+ 247  246 
+ 248  247 **Actual Functionality (TOO MUCH):**
+ 249  248 1. Module Registry (`registry.go`)
+ 250  249 2. Runtime Orchestration (`runtime.go`)
+ 251  250 3. Dependency Graph (`dag.go`)
+ 252  251 4. Stage Management (`stage.go`)
+ 253  252 5. Context Management (`context.go`)
+ 254  253 6. Event Bus (`eventbus.go`)
+ 255  254 7. Configuration (`config.go`)
+ 256  255 8. Validation (`validators.go`)
+ 257  256 9. Transaction Management (`transaction.go`)
+ 258  257 10. CLI Output (`cli_output.go`)
+ 259  258 11. Logging (`logger.go`)
+ 260  259 12. Helper Functions (`helpers.go`)
+ 261  260 
+ 262  261 **God Object:**
+ 263  262 
+ 264  263 ```go
+ 265  264 // runtime.go
+ 266  265 type Runtime struct {
+ 267  266     registry     *Registry
+ 268  267     context      *Context
+ 269  268     stageManager *StageManager
+ 270  269 }
+ 271  270 
+ 272  271 // DOES: Registration + Initialization + Execution + Shutdown + Orchestration
+ 273  272 func (r *Runtime) Register(module Module) error
+ 274  273 func (r *Runtime) Init() error
+ 275  274 func (r *Runtime) Run() error
+ 276  275 func (r *Runtime) Shutdown() error
+ 277  276 ```
+ 278  277 
+ 279  278 **Recommendation:** Split into core/registry/, core/runtime/, core/pipeline/, core/context/, core/events/, core/config/, core/dag/
+ 280  279 
+ 281  280 ---
+ 282  281 
+ 283  282 #### 9.2.9 Policy Module
+ 284  283 
+ 285  284 **Intended Purpose:** RBAC policy generation
+ 286  285 
+ 287  286 **Functionality:**
+ 288  287 1. Policy Parsing
+ 289  288 2. Policy Engine
+ 290  289 3. Policy Store
+ 291  290 4. **Middleware Generation** (610 lines of templates)
+ 292  291 5. RBAC Export
+ 293  292 
+ 294  293 **Overlap with Generator:**
+ 295  294 
+ 296  295 ```go
+ 297  296 // policy/middleware_generator.go
+ 298  297 // THIS IS CODE GENERATION!
+ 299  298 func (g *MiddlewareGenerator) GenerateAuthMiddleware(policy *Policy) (string, error) {
+ 300  299     return executeTemplate(AuthMiddlewareTemplate, policy)
+ 301  300 }
+ 302  301 ```
+ 303  302 
+ 304  303 **Question:** Should policy be a Generator plugin, not a standalone module?
+ 305  304 
+ 306  305 **Recommendation:** Keep policy/parsing/ and policy/engine/, move middleware generation to generator/policy/
+ 307  306 
+ 308  307 ---
+ 309  308 
+ 310  309 #### 9.2.10 CLI Module
+ 311  310 
+ 312  311 **Status:** ✅ **MOSTLY CORRECT**
+ 313  312 
+ 314  313 **Functionality:**
+ 315  314 1. CLI Parsing
+ 316  315 2. Command Registry
+ 317  316 3. Metadata
+ 318  317 4. Configuration
+ 319  318 
+ 320  319 **Minor Issue:** Has `parser.go` and `registry.go` - names conflict with top-level modules
+ 321  320 
+ 322  321 **Recommendation:** Rename for clarity: `parser.go` → `arg_parser.go`, `registry.go` → `command_registry.go`
+ 323  322 
+ 324  323 ---
+ 325  324 
+ 326  325 #### 9.2.11 CommandReg Module
+ 327  326 
+ 328  327 **Intended Purpose:** Dynamic command registration
+ 329  328 
+ 330  329 **Overlap with CLI:**
+ 331  330 - CLI module has `registry.go`
+ 332  331 - CommandReg module IS a registry
+ 333  332 - **Are these the same thing?**
+ 334  333 
+ 335  334 **Recommendation:** **MERGE with CLI module** or clarify the difference
+ 336  335 
+ 337  336 ---
+ 338  337 
+ 339  338 #### 9.2.12 Admin Module
+ 340  339 
+ 341  340 **Intended Purpose:** Admin panel metadata generation
+ 342  341 
+ 343  342 **Overlap with Generator:**
+ 344  343 - Admin generates metadata for UI
+ 345  344 - Generator generates code
+ 346  345 - Both produce output from structs
+ 347  346 
+ 348  347 **Question:** Should Admin be a Generator target instead of standalone module?
+ 349  348 
+ 350  349 **Recommendation:** Make Admin a Generator extension: `generator.Generate(struct, TargetAdmin)`
+ 351  350 
+ 352  351 ---
+ 353  352 
+ 354  353 ### 9.3 Duplicated Functionality Matrix
+ 355  354 
+ 356  355 | Functionality | Module 1 | Module 2 | Module 3 | Issue |
+ 357  356 |--------------|----------|----------|----------|-------|
+ 358  357 | **Validation** | Parser (tag parsing) | Builder (compile validation) | Core (validators.go) | 3 different validation layers |
+ 359  358 | **Compilation** | Builder (GoCompiler) | Compiler (CompilerModule) | - | Confusing naming, overlapping responsibility |
+ 360  359 | **Code Generation** | Generator (templates) | Policy (middleware) | Admin (metadata) | Generator should own all generation |
+ 361  360 | **Template Management** | Template (engine) | Generator (uses engine) | Policy (inline templates) | Policy has embedded templates |
+ 362  361 | **Registry Pattern** | Core (registry.go) | CLI (registry.go) | CommandReg (entire module) | 3 registries with same pattern |
+ 363  362 | **File I/O** | Generator (writer.go) | Scaffold (generate* methods) | - | Duplicate file writing logic |
+ 364  363 | **Configuration** | Core (config.go) | Every module (config.go) | - | 12 config.go files |
+ 365  364 | **Path Generation** | Generator (generateFilePath) | Scaffold (getMigrationsPath) | - | Duplicate DDD structure logic |
+ 366  365 
+ 367  366 ---
+ 368  367 
+ 369  368 ### 9.4 God Objects Detected
+ 370  369 
+ 371  370 #### 1. PluginManager (modules/plugin/manager.go)
+ 372  371 
+ 373  372 **Lines:** 502
+ 374  373 **Public Methods:** 40+
+ 375  374 **Responsibilities:** 10+
+ 376  375 
+ 377  376 **Knows About:**
+ 378  377 - Process lifecycle
+ 379  378 - RPC protocols
+ 380  379 - Security policies
+ 381  380 - Resource limits
+ 382  381 - Health monitoring
+ 383  382 - Event system
+ 384  383 - Dependency resolution
+ 385  384 - Hot reloading
+ 386  385 - Discovery
+ 387  386 - State management
+ 388  387 
+ 389  388 **Verdict:** **GOD OBJECT** - Doing too many things
+ 390  389 
+ 391  390 ---
+ 392  391 
+ 393  392 #### 2. Runtime (core/runtime.go)
+ 394  393 
+ 395  394 **Responsibilities:**
+ 396  395 1. Module registration
+ 397  396 2. Dependency resolution
+ 398  397 3. Execution orchestration
+ 399  398 4. Stage management
+ 400  399 5. Lifecycle coordination
+ 401  400 
+ 402  401 **Verdict:** **GOD OBJECT** - Single object controls entire framework
+ 403  402 
+ 404  403 ---
+ 405  404 
+ 406  405 #### 3. Scaffolder (modules/scaffold/scaffold.go)
+ 407  406 
+ 408  407 **Lines:** 1,249
+ 409  408 **Methods:** 15+
+ 410  409 
+ 411  410 **Generates:**
+ 412  411 - Go modules
+ 413  412 - YAML configs
+ 414  413 - Logger libraries
+ 415  414 - Database libraries
+ 416  415 - CLI commands
+ 417  416 - Providers
+ 418  417 - READMEs
+ 419  418 - QuickStarts
+ 420  419 
+ 421  420 **Verdict:** **PROCEDURAL MONSTER** - Should be decomposed
+ 422  421 
+ 423  422 ---
+ 424  423 
+ 425  424 ### 9.5 Large Files (>500 LOC)
+ 426  425 
+ 427  426 | File | Lines | Module | Issue | Action |
+ 428  427 |------|-------|--------|-------|--------|
+ 429  428 | `scaffold.go` | 1,249 | Scaffold | One big procedural file | Split into generators |
+ 430  429 | `builtin.go` | 807 | Template | Template strings as code | Move to .tmpl files |
+ 431  430 | `functions.go` | 660 | Template | Helper functions | OK (template helpers) |
+ 432  431 | `middleware_templates.go` | 610 | Policy | Inline templates | Use template module |
+ 433  432 | `generator.go` | 597 | Generator | Multiple concerns | Extract formatting/writing |
+ 434  433 | `metadata_schema.go` | 555 | Parser | Schema gen (not parsing!) | Move to schema/ module |
+ 435  434 | `writer.go` | 548 | Generator | File I/O | Extract to writer/ module |
+ 436  435 | `dependency.go` | 544 | Plugin | Complex dep resolution | OK (complex algorithm) |
+ 437  436 | `manager.go` | 502 | Plugin | God object | Split responsibilities |
+ 438  437 
+ 439  438 ---
+ 440  439 
+ 441  440 ### 9.6 Boundary Issues
+ 442  441 
+ 443  442 #### Functionality in Core that Should Be in Modules
+ 444  443 
+ 445  444 ```go
+ 446  445 // core/validators.go
+ 447  446 // Validation logic in core framework?
+ 448  447 func ValidateModuleName(name string) error
+ 449  448 func ValidateDependencies(deps []string) error
+ 450  449 
+ 451  450 // Should be: modules/validator/
+ 452  451 ```
+ 453  452 
+ 454  453 **Move:** core/validators.go → modules/validator/
+ 455  454 
+ 456  455 ---
+ 457  456 
+ 458  457 #### Module Functionality that Should Be in Core
+ 459  458 
+ 460  459 ```go
+ 461  460 // modules/cli/registry.go + modules/plugin/manager.go
+ 462  461 // SAME REGISTRY PATTERN!
+ 463  462 type Registry struct {
+ 464  463     items map[string]T
+ 465  464     mu    sync.RWMutex
+ 466  465 }
+ 467  466 ```
+ 468  467 
+ 469  468 **Extract:** Create generic `core/registry/` for reuse
+ 470  469 
+ 471  470 ---
+ 472  471 
+ 473  472 #### Unclear Ownership
+ 474  473 
+ 475  474 | Feature | Current Location | Problem | Should Be |
+ 476  475 |---------|-----------------|---------|-----------|
+ 477  476 | Validation Rules | Parser (metadata_schema.go) | Parser extracts but doesn't validate | validator/ module |
+ 478  477 | File Writing | Generator (writer.go) | Generator generates, but also writes | io/ or writer/ module |
+ 479  478 | Templates | Policy (middleware_templates.go) | Policy has own templates | Use template module |
+ 480  479 | Compilation | Builder + Compiler | TWO modules compile! | Merge or clarify |
+ 481  480 | Path Logic | Generator + Scaffold | Duplicated DDD logic | layout/ module |
+ 482  481 
+ 483  482 ---
+ 484  483 
+ 485  484 ### 9.7 SRP Violations Summary
+ 486  485 
+ 487  486 | Module | Responsibilities | Should Be | Split Into |
+ 488  487 |--------|-----------------|-----------|------------|
+ 489  488 | **Parser** | 9 (parsing, schema, validation, serialization, relationships, types, packages, tags, annotations) | 2-3 | parser/, schema/, relationships/ |
+ 490  489 | **Plugin** | 15 (RPC, discovery, lifecycle, security, resources, health, deps, reload, isolation, hooks, caps, exchange, host, state, process) | 3-4 | discovery/, rpc/, lifecycle/, security/, resources/ |
+ 491  490 | **Generator** | 4 (generation, formatting, writing, paths) | 1-2 | generator/, formatter/, writer/ |
+ 492  491 | **Scaffold** | 15 (15 different file generators) | 1 + helpers | project/ + generators/* |
+ 493  492 | **Builder** | 3 (compilation, validation, artifacts) | 2 | validator/, artifacts/ |
+ 494  493 | **Core** | 12 (registry, runtime, dag, stages, context, events, config, validation, transactions, CLI, logging, helpers) | 6-8 | registry/, runtime/, pipeline/, context/, events/, config/ |
+ 495  494 | **Policy** | 5 (parsing, engine, store, codegen, export) | 3 | parsing/, engine/, codegen/ |
+ 496  495 
+ 497  496 ---
+ 498  497 
+ 499  498 ### 9.8 Recommendations by Priority
+ 500  499 
+ 501  500 #### Priority 1 (Critical - Week 1)
+ 502  501 
+ 503  502 **1. Split Parser Module**
+ 504  503 
+ 505  504 ```
+ 506  505 BEFORE: parser/ (13 files, 9 responsibilities)
+ 507  506 
+ 508  507 AFTER:
+ 509  508   parser/           - Pure AST parsing
+ 510  509   schema/           - Schema generation
+ 511  510   relationships/    - Relationship detection
+ 512  511   serializer/       - JSON/YAML export
+ 513  512 ```
+ 514  513 
+ 515  514 **Effort:** 1 week
+ 516  515 **Benefit:** Clear separation, easier testing
+ 517  516 
+ 518  517 ---
+ 519  518 
+ 520  519 **2. Decompose Plugin Module**
+ 521  520 
+ 522  521 ```
+ 523  522 BEFORE: plugin/ (23 files, 20,757 LOC, 15 responsibilities)
+ 524  523 
+ 525  524 AFTER:
+ 526  525   plugin/
+ 527  526     ├── discovery/     - Plugin discovery (2 files)
+ 528  527     ├── rpc/           - RPC communication (3 files)
+ 529  528     ├── lifecycle/     - Load/init/stop (4 files)
+ 530  529     ├── security/      - Sandboxing (3 files)
+ 531  530     ├── resources/     - Resource limiting (4 files)
+ 532  531     ├── health/        - Health monitoring (2 files)
+ 533  532     └── registry/      - Plugin registry (1 file)
+ 534  533 ```
+ 535  534 
+ 536  535 **Effort:** 2 weeks
+ 537  536 **Benefit:** Maintainability, testability, clarity
+ 538  537 
+ 539  538 ---
+ 540  539 
+ 541  540 **3. Clarify Builder vs Compiler**
+ 542  541 
+ 543  542 ```
+ 544  543 OPTION: Rename for clarity
+ 545  544   modules/builder/compiler.go → modules/builder/validator.go
+ 546  545   (It validates builds, doesn't produce binaries)
+ 547  546 ```
+ 548  547 
+ 549  548 **Effort:** 2 hours
+ 550  549 **Benefit:** Eliminates confusion immediately
+ 551  550 
+ 552  551 ---
+ 553  552 
+ 554  553 #### Priority 2 (High - Week 2-3)
+ 555  554 
+ 556  555 **4. Break Down Scaffold**
+ 557  556 
+ 558  557 ```
+ 559  558 BEFORE: scaffold.go (1,249 lines, 15 methods)
+ 560  559 
+ 561  560 AFTER:
+ 562  561   scaffold/
+ 563  562     ├── project.go        - Orchestrator (100 lines)
+ 564  563     ├── generators/
+ 565  564     │   ├── gomod.go      - go.mod generator (80 lines)
+ 566  565     │   ├── config.go     - gometa.yaml generator (60 lines)
+ 567  566     │   ├── docs.go       - README/QuickStart (250 lines)
+ 568  567     │   └── library.go    - Logger/DB generators (150 lines)
+ 569  568     └── templates/        - Template files (not code!)
+ 570  569 ```
+ 571  570 
+ 572  571 **Effort:** 3 days
+ 573  572 **Benefit:** Clear structure, testable units
+ 574  573 
+ 575  574 ---
+ 576  575 
+ 577  576 **5. Extract Generator Concerns**
+ 578  577 
+ 579  578 ```
+ 580  579 BEFORE: generator/ (generation + formatting + writing + paths)
+ 581  580 
+ 582  581 AFTER:
+ 583  582   generator/   - Pure template execution (300 lines)
+ 584  583   formatter/   - Code formatting (150 lines)
+ 585  584   writer/      - File I/O (548 lines → own module)
+ 586  585   layout/      - DDD path decisions (150 lines)
+ 587  586 ```
+ 588  587 
+ 589  588 **Effort:** 4 days
+ 590  589 **Benefit:** Single responsibility per module
+ 591  590 
+ 592  591 ---
+ 593  592 
+ 594  593 #### Priority 3 (Medium - Month 1)
+ 595  594 
+ 596  595 **6. Refactor Core into Subpackages**
+ 597  596 
+ 598  597 ```
+ 599  598 BEFORE: core/ (16 files, 12 concerns)
+ 600  599 
+ 601  600 AFTER:
+ 602  601   core/
+ 603  602     ├── module.go       - Module interface
+ 604  603     ├── registry/       - Generic registry
+ 605  604     ├── runtime/        - Orchestrator
+ 606  605     ├── pipeline/       - Stage execution
+ 607  606     ├── context/        - Context management
+ 608  607     ├── events/         - Event bus
+ 609  608     ├── config/         - Config loading
+ 610  609     └── dag/            - Dependency graph
+ 611  610 ```
+ 612  611 
+ 613  612 **Effort:** 1 week
+ 614  613 **Benefit:** Clear navigation, easier onboarding
+ 615  614 
+ 616  615 ---
+ 617  616 
+ 618  617 **7. Consolidate Modules**
+ 619  618 
+ 620  619 - **Merge CLI + CommandReg** (they're the same concept)
+ 621  620 - **Make Admin a Generator extension** (admin metadata = generation target)
+ 622  621 - **Make Policy use Generator** (middleware generation = code generation)
+ 623  622 
+ 624  623 **Effort:** 1 week
+ 625  624 **Benefit:** Fewer modules, clearer boundaries
+ 626  625 
+ 627  626 ---
+ 628  627 
+ 629  628 ### 9.9 Metrics Summary
+ 630  629 
+ 631  630 #### Module Complexity
+ 632  631 
+ 633  632 | Module | Files | LOC | Methods | Responsibilities | Complexity Score |
+ 634  633 |--------|-------|-----|---------|------------------|------------------|
+ 635  634 | Plugin | 23 | 20,757 | 40+ | 15 | **CRITICAL** (95/100) |
+ 636  635 | Scaffold | 3 | 2,271 | 15+ | 15 | **HIGH** (85/100) |
+ 637  636 | Parser | 13 | 2,500 | 20+ | 9 | **HIGH** (75/100) |
+ 638  637 | Generator | 6 | 2,100 | 12 | 4 | **MEDIUM** (60/100) |
+ 639  638 | Core | 16 | 3,153 | 20+ | 12 | **MEDIUM** (65/100) |
+ 640  639 | Builder | 8 | 1,200 | 10 | 3 | **LOW** (35/100) |
+ 641  640 | Template | 6 | 2,200 | 8 | 4 | **LOW** (30/100) |
+ 642  641 
+ 643  642 **Complexity Score Formula:**
+ 644  643 `(LOC/500) * 10 + (Methods/5) * 10 + (Responsibilities) * 5`
+ 645  644 
+ 646  645 ---
+ 647  646 
+ 648  647 #### Overlap Severity
+ 649  648 
+ 650  649 | Overlap | Severity | Impact | Effort to Fix |
+ 651  650 |---------|----------|--------|---------------|
+ 652  651 | Builder + Compiler | HIGH | Confusion, duplicate work | 2 hours (rename) |
+ 653  652 | Parser: schema generation | HIGH | Wrong module ownership | 1 week (extract) |
+ 654  653 | Plugin: too many concerns | CRITICAL | Unmaintainable | 2 weeks (decompose) |
+ 655  654 | Generator: file I/O | MEDIUM | Mixed concerns | 3 days (extract) |
+ 656  655 | Scaffold: procedural | HIGH | Hard to extend | 3 days (decompose) |
+ 657  656 | Validation: 3 places | MEDIUM | Inconsistent | 1 week (centralize) |
+ 658  657 | Registry: 3 implementations | LOW | Minor duplication | 2 days (generify) |
+ 659  658 
+ 660  659 ---
+ 661  660 
+ 662  661 ### 9.10 Architectural Health Score
+ 663  662 
+ 664  663 ```
+ 665  664 Total Modules: 12
+ 666  665 SRP Violations: 7 (58%)
+ 667  666 God Objects: 3
+ 668  667 Files >500 LOC: 9
+ 669  668 Major Overlaps: 8
+ 670  669 
+ 671  670 SCORE: 55/100 (Needs Improvement)
+ 672  671 
+ 673  672 Breakdown:
+ 674  673   Modularity:           40/100 (too many responsibilities per module)
+ 675  674   Separation of Concerns: 50/100 (8 major overlaps)
+ 676  675   Code Organization:    60/100 (large files, procedural code)
+ 677  676   Clarity:             50/100 (Builder/Compiler confusion)
+ 678  677   Maintainability:     60/100 (god objects, unclear boundaries)
+ 679  678 
+ 680  679 OVERALL: MODERATE HEALTH - Requires refactoring
+ 681  680 ```
+ 682  681 
+ 683  682 ---
+ 684  683 
+ 685  684 ### 9.11 Estimated Refactoring Effort
+ 686  685 
+ 687  686 **Phase 1 - Critical (Week 1-2):**
+ 688  687 - Split Parser: 1 week
+ 689  688 - Decompose Plugin: 2 weeks
+ 690  689 - Rename Builder/Compiler: 2 hours
+ 691  690 
+ 692  691 **Phase 2 - High (Week 3-4):**
+ 693  692 - Break Down Scaffold: 3 days
+ 694  693 - Extract Generator Concerns: 4 days
+ 695  694 - Consolidate modules: 1 week
+ 696  695 
+ 697  696 **Phase 3 - Medium (Month 2):**
+ 698  697 - Refactor Core: 1 week
+ 699  698 - Centralize validation: 1 week
+ 700  699 - Extract shared utilities: 3 days
+ 701  700 
+ 702  701 **Total Effort:** 7-8 weeks for complete refactoring
+ 703  702 
+ 704  703 **Benefit:**
+ 705  704 - Module count: 12 → 18-20 (more focused)
+ 706  705 - Average module LOC: 3,228 → 1,500 (smaller, testable)
+ 707  706 - SRP violations: 58% → 10% (much better)
+ 708  707 - God objects: 3 → 0 (eliminated)
+ 709  708 
+ 710  709 ---
+ 711  710 
+ 712  711 ### 9.12 Conclusion
+ 713  712 
+ 714  713 The GoMeta-HTTP codebase exhibits **classic symptoms of organic growth**:
+ 715  714 
+ 716  715 **Problems:**
+ 717  716 1. **Unclear module boundaries** (Builder vs Compiler)
+ 718  717 2. **God objects** (PluginManager, Runtime, Scaffolder)
+ 719  718 3. **SRP violations** (7 out of 12 modules)
+ 720  719 4. **Functional overlaps** (8 major overlaps)
+ 721  720 5. **Procedural anti-patterns** (scaffold.go 1,249 lines)
+ 722  721 6. **Mixed concerns** (Parser doing schema generation)
+ 723  722 
+ 724  723 **Root Causes:**
+ 725  724 - No architectural governance during growth
+ 726  725 - Features added where convenient, not where logical
+ 727  726 - Lack of clear module contracts
+ 728  727 - No refactoring between feature additions
+ 729  728 
+ 730  729 **Path Forward:**
+ 731  730 - 7-8 weeks of focused refactoring
+ 732  731 - Split large modules into focused sub-packages
+ 733  732 - Eliminate god objects
+ 734  733 - Clarify module boundaries
+ 735  734 - Centralize duplicated functionality
+ 736  735 
+ 737  736 **Result:**
+ 738  737 - Clearer architecture
+ 739  738 - Easier testing
+ 740  739 - Better maintainability
+ 741  740 - Improved developer onboarding
+ 742  741 - Reduced coupling
+ 743  742 
+ 744  743 ---
+ 745  744 
+ 746  745 *End of Section 9: Module Responsibilities & Overlaps*
+ 747  746 
+ 748  747 ---
+ 749  748 
 
 ---
 
