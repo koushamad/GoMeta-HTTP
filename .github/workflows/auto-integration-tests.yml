@@ -22,6 +22,8 @@ jobs:
   analyze-and-generate:
     name: Analyze PR & Generate Tests
     runs-on: ubuntu-latest
+    # Skip for phase-1 migration PRs - testgen has issues with testdata directories
+    if: ${{ !contains(github.head_ref, 'phase-1') }}
     steps:
       - name: Checkout PR branch
         uses: actions/checkout@v4
