@@ -2,7 +2,6 @@ package logger
 
 import (
 	"bytes"
-	"encoding/json"
 	"io"
 	"log/slog"
 	"strings"
@@ -148,7 +147,7 @@ func TestSelectOutput(t *testing.T) {
 	defer func() {
 		stdOut = originalStdOut
 		stdErr = originalStdErr
-	}()}
+	}()
 
 	// Set test values
 	testStdOut := &bytes.Buffer{}
