@@ -94,6 +94,17 @@ func (a *SlogAdapter) WithGroup(name string) Logger {
 	}
 }
 
+// Slog returns the underlying *slog.Logger.
+// This method is provided for backward compatibility with code that expects *slog.Logger.
+//
+// Example:
+//
+//	adapter := logger.New(config).(*logger.SlogAdapter)
+//	slogLogger := adapter.Slog()
+func (a *SlogAdapter) Slog() *slog.Logger {
+	return a.logger
+}
+
 // WithModule creates a logger with module context.
 // This is a convenience function that groups module-related fields together.
 //
