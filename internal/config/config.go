@@ -13,8 +13,6 @@
 //	fmt.Println("Project:", cfg.Project.Name)
 package config
 
-import "fmt"
-
 // Config represents the complete configuration for GoMeta.
 // It is typically loaded from a YAML file (gometa.yaml) and can be
 // overridden by environment variables with the GOMETA_ prefix.
@@ -198,9 +196,5 @@ type DatabaseConfig struct {
 	Dialect string `yaml:"dialect" mapstructure:"dialect" validate:"omitempty,oneof=sqlite sqlite3 postgres mysql"`
 }
 
-// Watch watches for configuration file changes and calls the callback.
-// This method is not yet implemented.
-// DEPRECATED: This feature is planned for Phase 2.
-func (c *Config) Watch(callback func(*Config)) error {
-	return fmt.Errorf("configuration watching not yet implemented")
-}
+// Watch and WatchWithOptions are implemented in watcher.go
+// See watcher.go for documentation and implementation details.
