@@ -23,7 +23,8 @@ jobs:
     name: Analyze PR & Generate Tests
     runs-on: ubuntu-latest
     # Skip for phase-1 migration PRs - testgen has issues with testdata directories
-    if: ${{ !contains(github.head_ref, 'phase-1') }}
+    # Skip for batch-release PRs - testgen has issues with .disabled directories
+    if: ${{ !contains(github.head_ref, 'phase-1') && !contains(github.head_ref, 'batch-release') }}
     steps:
       - name: Checkout PR branch
         uses: actions/checkout@v4
