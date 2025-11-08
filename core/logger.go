@@ -1,97 +1,72 @@
 package core
 
 import (
-	"io"
 	"log/slog"
-	"os"
+
+	"github.com/kousha/gometa/internal/logger"
 )
 
-// NewLogger creates an slog.Logger with the specified configuration
-// Supports text and JSON output formats with configurable log levels and output streams
+// NewLogger creates an slog.Logger with the specified configuration.
+// This function now delegates to internal/logger package.
+//
+// Deprecated: This function is maintained for backward compatibility.
+// New code should use internal/logger.New() directly with logger.Logger interface.
+//
+// Example migration:
+//
+//	// Old:
+//	log := core.NewLogger(config.Logging)
+//
+//	// New:
+//	log := logger.New(logger.Config{
+//	    Level:  config.Logging.Level,
+//	    Format: config.Logging.Format,
+//	    Output: config.Logging.Output,
+//	})
 func NewLogger(config LoggingConfig) *slog.Logger {
-	var handler slog.Handler
+	// Create internal logger
+	internalLogger := logger.New(logger.Config{
+		Level:  config.Level,
+		Format: config.Format,
+		Output: config.Output,
+	})
 
-	// Parse log level from configuration
-	logLevel := parseLogLevel(config.Level)
-
-	// Select output stream based on configuration
-	var output io.Writer
-	switch config.Output {
-	case "stderr":
-		output = os.Stderr
-	case "stdout", "":
-		// Default to stdout
-		output = os.Stdout
-	default:
-		// Unknown output defaults to stdout
-		output = os.Stdout
+	// Extract underlying slog.Logger from SlogAdapter
+	// This maintains backward compatibility by returning *slog.Logger
+	if adapter, ok := internalLogger.(*logger.SlogAdapter); ok {
+		return adapter.Slog()
 	}
 
-	// Create handler based on format configuration
-	switch config.Format {
-	case "json":
-		handler = slog.NewJSONHandler(output, &slog.HandlerOptions{
-			Level: logLevel,
-		})
-	case "text", "":
-		// Default to text format
-		handler = slog.NewTextHandler(output, &slog.HandlerOptions{
-			Level: logLevel,
-		})
-	default:
-		// Unknown format defaults to text
-		handler = slog.NewTextHandler(output, &slog.HandlerOptions{
-			Level: logLevel,
-		})
-	}
-
-	return slog.New(handler)
+	// Fallback: create slog logger directly (shouldn't happen)
+	return slog.Default()
 }
 
-// parseLogLevel converts a string log level to slog.Level
-// Supports: debug, info, warn, error
-// Defaults to info for unrecognized values
-func parseLogLevel(level string) slog.Level {
-	switch level {
-	case "debug":
-		return slog.LevelDebug
-	case "info":
-		return slog.LevelInfo
-	case "warn":
-		return slog.LevelWarn
-	case "error":
-		return slog.LevelError
-	default:
-		// Default to info level
-		return slog.LevelInfo
-	}
+// WithModule creates a logger with module context.
+//
+// Deprecated: Use logger.WithModule() from internal/logger package instead.
+//
+// Example migration:
+//
+//	// Old:
+//	moduleLogger := core.WithModule(log, "parser")
+//
+//	// New:
+//	moduleLogger := logger.WithModule(log, "parser")
+func WithModule(log *slog.Logger, moduleName string) *slog.Logger {
+	return log.WithGroup("module").With(slog.String("name", moduleName))
 }
 
-// WithModule creates a logger with module context
-// Uses slog.WithGroup to group module-related fields together
-// This ensures consistent logging across all modules in the framework
+// WithFields adds contextual fields to a logger.
 //
-// Example:
+// Deprecated: Use logger.WithFields() from internal/logger package instead.
 //
-//	moduleLogger := WithModule(logger, "parser")
-//	moduleLogger.Info("parsing file", slog.String("file", "user.go"))
-//	// Output: ... module.name=parser file=user.go
-func WithModule(logger *slog.Logger, moduleName string) *slog.Logger {
-	return logger.WithGroup("module").With(slog.String("name", moduleName))
-}
-
-// WithFields adds contextual fields to a logger
-// Returns a new logger with the specified fields attached to all subsequent log messages
-// This is useful for adding request IDs, user IDs, or other contextual information
+// Example migration:
 //
-// Example:
+//	// Old:
+//	contextLogger := core.WithFields(log, slog.String("key", "value"))
 //
-//	contextLogger := WithFields(logger,
-//	    slog.String("request_id", "abc123"),
-//	    slog.String("user_id", "user456"),
-//	)
-//	contextLogger.Info("processing request")
-//	// Output: ... request_id=abc123 user_id=user456
-func WithFields(logger *slog.Logger, fields ...any) *slog.Logger {
-	return logger.With(fields...)
+//	// New:
+//	contextLogger := logger.WithFields(log, "key", "value")
+func WithFields(log *slog.Logger, fields ...any) *slog.Logger {
+	return log.With(fields...)
 }

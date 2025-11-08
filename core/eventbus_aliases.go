@@ -7,7 +7,6 @@ import (
 )
 
 // Type aliases for backward compatibility with code using core.EventBus
-// Deprecated: Use internal/events types directly for new code.
 type (
 	Event           = events.Event
 	EventHandler    = events.EventHandler
@@ -16,8 +15,7 @@ type (
 )
 
 // NewEventBus creates a new event bus instance.
-// Deprecated: Use internal/events.NewEventBus directly for new code.
-// This wrapper maintains backward compatibility with existing core package usage.
+// This is a convenience wrapper around internal/events.NewEventBus.
 func NewEventBus(logger *slog.Logger) *EventBus {
 	return events.NewEventBus(logger)
 }

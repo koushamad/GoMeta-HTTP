@@ -5,13 +5,19 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/kousha/gometa/internal/dag"
 )
 
 // DependencyGraph manages module dependencies as a directed acyclic graph (DAG).
 // It uses Kahn's algorithm for topological sorting and provides thread-safe
 // concurrent access with RWMutex optimization for read-heavy workloads.
+//
+// Deprecated: Use internal/dag.Graph directly for new code.
+// This wrapper maintains backward compatibility with existing core package usage.
 type DependencyGraph struct {
 	mu           sync.RWMutex
+	graph        *dag.Graph            // Delegate to internal/dag package
 	nodes        map[string]*GraphNode // name → node metadata
 	dependencies map[string][]string   // module → its dependencies (forward edges)
 	dependents   map[string][]string   // module → modules that depend on it (reverse edges)
@@ -30,6 +36,7 @@ type GraphNode struct {
 // NewDependencyGraph creates a new empty dependency graph.
 func NewDependencyGraph() *DependencyGraph {
 	return &DependencyGraph{
+		graph:        dag.NewGraph(),
 		nodes:        make(map[string]*GraphNode),
 		dependencies: make(map[string][]string),
 		dependents:   make(map[string][]string),
@@ -64,6 +71,9 @@ func (g *DependencyGraph) AddNode(name string, module Module, deps []string) {
 	for _, dep := range deps {
 		g.dependents[dep] = append(g.dependents[dep], name)
 	}
+
+	// Add to internal DAG
+	g.graph.AddNode(name, module, deps)
 
 	// Invalidate cache
 	g.sortedValid = false
@@ -314,6 +324,7 @@ func (g *DependencyGraph) InvalidateCache() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.sortedValid = false
+	g.graph.InvalidateCache()
 }
 
 // deduplicate removes duplicate dependencies from a slice.
