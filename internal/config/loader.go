@@ -67,6 +67,9 @@ func Load(path string) (*Config, error) {
 		return nil, err
 	}
 
+	// Store metadata for watching (logger and eventBus can be set later)
+	SetMetadata(config, path, nil, nil)
+
 	return config, nil
 }
 
@@ -107,6 +110,7 @@ func LoadWithDefaults() (*Config, error) {
 
 	// Search for configuration files
 	configFound := false
+	foundFilename := ""
 	for _, filename := range []string{"gometa.yaml", "gometa.yml", "gometa.json", "gometa.toml"} {
 		if _, err := os.Stat(filename); err == nil {
 			v.SetConfigFile(filename)
@@ -114,6 +118,7 @@ func LoadWithDefaults() (*Config, error) {
 				return nil, fmt.Errorf("failed to read config from %s: %w", filename, err)
 			}
 			configFound = true
+			foundFilename = filename
 			break
 		}
 	}
@@ -132,6 +137,11 @@ func LoadWithDefaults() (*Config, error) {
 	// Validate configuration
 	if err := Validate(config); err != nil {
 		return nil, err
+	}
+
+	// Store metadata for watching (only if config file was found)
+	if configFound {
+		SetMetadata(config, foundFilename, nil, nil)
 	}
 
 	return config, nil
