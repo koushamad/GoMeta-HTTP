@@ -1592,7 +1592,8 @@ func TestLoggingIntegration_DifferentOutputs(t *testing.T) {
 	for _, output := range outputs {
 		t.Run(output, func(t *testing.T) {
 			config := DefaultConfig()
-			config.Logging.Output = output
+			outputCopy := output
+			config.Logging.Output = &outputCopy
 
 			runtime := NewRuntime(config)
 
