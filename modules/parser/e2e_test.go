@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/parser"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,7 +23,7 @@ func TestE2E_Parser_FullPipeline(t *testing.T) {
 	t.Log("=== Testing Parser Full Pipeline E2E ===")
 
 	// Create context with test configuration
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Paths.Models = "./testdata/validpackage"
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
@@ -124,7 +125,7 @@ func TestE2E_Parser_AnnotationProcessing(t *testing.T) {
 	t.Log("=== Testing Parser Annotation Processing E2E ===")
 
 	// Create context pointing to annotated test data
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Paths.Models = "./testdata/annotated"
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
@@ -225,7 +226,7 @@ func TestE2E_Parser_RelationshipDetection(t *testing.T) {
 	t.Log("=== Testing Parser Relationship Detection E2E ===")
 
 	// Use validpackage testdata which has valid Go code
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Paths.Models = "./testdata/validpackage"
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
@@ -282,7 +283,7 @@ func TestE2E_Parser_MetadataEnrichment(t *testing.T) {
 	t.Log("=== Testing Parser Metadata Enrichment E2E ===")
 
 	// Use validpackage testdata which has various field types
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Paths.Models = "./testdata/validpackage"
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)

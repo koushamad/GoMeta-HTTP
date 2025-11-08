@@ -113,12 +113,21 @@ const (
 //   - LoadWithDefaults() for automatic file discovery
 func DefaultConfig() *Config {
 	return &Config{
-		Version: DefaultVersion,
-		Project: defaultProjectConfig(),
-		Paths:   defaultPathsConfig(),
-		Logging: defaultLoggingConfig(),
-		Modules: defaultModulesConfig(),
-		Plugins: defaultPluginsConfig(),
+		Version:  DefaultVersion,
+		Project:  defaultProjectConfig(),
+		Apps:     []AppConfig{}, // Empty by default
+		Paths:    defaultPathsConfig(),
+		Logging:  defaultLoggingConfig(),
+		Modules:  defaultModulesConfig(),
+		Plugins:  defaultPluginsConfig(),
+		Database: defaultDatabaseConfig(),
+	}
+}
+
+// defaultDatabaseConfig returns default database configuration.
+func defaultDatabaseConfig() DatabaseConfig {
+	return DatabaseConfig{
+		Dialect: "sqlite", // Default to SQLite
 	}
 }
 
@@ -211,6 +220,9 @@ func setViperDefaults(v interface{ SetDefault(string, interface{}) }) {
 	v.SetDefault("project.module", DefaultProjectModule)
 	v.SetDefault("project.root", DefaultProjectRoot)
 
+	// Apps defaults (empty array)
+	v.SetDefault("apps", []AppConfig{})
+
 	// Paths defaults
 	v.SetDefault("paths.models", DefaultModelsPath)
 	v.SetDefault("paths.generated", DefaultGeneratedPath)
@@ -233,4 +245,7 @@ func setViperDefaults(v interface{ SetDefault(string, interface{}) }) {
 	// Plugins defaults
 	v.SetDefault("plugins.enabled", DefaultPluginsEnabled)
 	v.SetDefault("plugins.autoload", DefaultPluginsAutoload)
+
+	// Database defaults
+	v.SetDefault("database.dialect", "sqlite")
 }

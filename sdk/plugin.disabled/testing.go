@@ -28,7 +28,7 @@
   24 
   25 // NewTestContext creates a new test context
   26 func NewTestContext() *TestContext {
-  27     cfg := core.DefaultConfig()
+  27     cfg := config.DefaultConfig()
   28     logger := hclog.NewNullLogger() // Silent logger for tests
   29     ctx := plugin.NewContext(cfg, logger)
   30 
@@ -48,7 +48,7 @@
   44 
   45 // NewTestContextWithLogger creates a test context with a custom logger
   46 func NewTestContextWithLogger(t *testing.T) *TestContext {
-  47     cfg := core.DefaultConfig()
+  47     cfg := config.DefaultConfig()
   48     logger := hclog.New(&hclog.LoggerOptions{
   49         Name:   "test",
   50         Level:  hclog.Debug,

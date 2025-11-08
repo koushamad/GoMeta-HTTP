@@ -231,22 +231,22 @@ func TestDefaultConfigUsesAllConstants(t *testing.T) {
 
 	// This test ensures we don't have unused constants
 	constantsUsed := map[string]bool{
-		"Version":              cfg.Version == DefaultVersion,
-		"ProjectName":          cfg.Project.Name == DefaultProjectName,
-		"ProjectModule":        cfg.Project.Module == DefaultProjectModule,
-		"ProjectRoot":          cfg.Project.Root == DefaultProjectRoot,
-		"ModelsPath":           cfg.Paths.Models == DefaultModelsPath,
-		"GeneratedPath":        cfg.Paths.Generated == DefaultGeneratedPath,
-		"TemplatesPath":        cfg.Paths.Templates == DefaultTemplatesPath,
-		"PluginsPath":          cfg.Paths.Plugins != nil && *cfg.Paths.Plugins == DefaultPluginsPath,
-		"LoggingLevel":         cfg.Logging.Level == DefaultLoggingLevel,
-		"LoggingFormat":        cfg.Logging.Format == DefaultLoggingFormat,
-		"LoggingOutput":        cfg.Logging.Output != nil && *cfg.Logging.Output == DefaultLoggingOutput,
-		"ParserEnabled":        cfg.Modules.Parser.Enabled == DefaultParserEnabled,
-		"GeneratorEnabled":     cfg.Modules.Generator.Enabled == DefaultGeneratorEnabled,
-		"BuilderEnabled":       cfg.Modules.Builder.Enabled == DefaultBuilderEnabled,
-		"PluginsEnabled":       cfg.Plugins.Enabled == DefaultPluginsEnabled,
-		"PluginsAutoload":      cfg.Plugins.Autoload == DefaultPluginsAutoload,
+		"Version":          cfg.Version == DefaultVersion,
+		"ProjectName":      cfg.Project.Name == DefaultProjectName,
+		"ProjectModule":    cfg.Project.Module == DefaultProjectModule,
+		"ProjectRoot":      cfg.Project.Root == DefaultProjectRoot,
+		"ModelsPath":       cfg.Paths.Models == DefaultModelsPath,
+		"GeneratedPath":    cfg.Paths.Generated == DefaultGeneratedPath,
+		"TemplatesPath":    cfg.Paths.Templates == DefaultTemplatesPath,
+		"PluginsPath":      cfg.Paths.Plugins != nil && *cfg.Paths.Plugins == DefaultPluginsPath,
+		"LoggingLevel":     cfg.Logging.Level == DefaultLoggingLevel,
+		"LoggingFormat":    cfg.Logging.Format == DefaultLoggingFormat,
+		"LoggingOutput":    cfg.Logging.Output != nil && *cfg.Logging.Output == DefaultLoggingOutput,
+		"ParserEnabled":    cfg.Modules.Parser.Enabled == DefaultParserEnabled,
+		"GeneratorEnabled": cfg.Modules.Generator.Enabled == DefaultGeneratorEnabled,
+		"BuilderEnabled":   cfg.Modules.Builder.Enabled == DefaultBuilderEnabled,
+		"PluginsEnabled":   cfg.Plugins.Enabled == DefaultPluginsEnabled,
+		"PluginsAutoload":  cfg.Plugins.Autoload == DefaultPluginsAutoload,
 	}
 
 	for name, used := range constantsUsed {

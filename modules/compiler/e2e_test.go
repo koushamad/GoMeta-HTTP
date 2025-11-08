@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/compiler"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -52,7 +53,7 @@ func TestE2E_Compiler_FullPipeline(t *testing.T) {
 	module := compiler.NewWithConfig(config)
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -148,7 +149,7 @@ func TestE2E_Compiler_MultiPlatform(t *testing.T) {
 	module := compiler.NewWithConfig(config)
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 	ctx.Set("builder.successful", true)
@@ -235,7 +236,7 @@ func TestE2E_Compiler_VersionStamping(t *testing.T) {
 	module := compiler.NewWithConfig(config)
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 	ctx.Set("builder.successful", true)
@@ -345,7 +346,7 @@ func TestE2E_Compiler_BuildConfiguration(t *testing.T) {
 		},
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 
 	for _, tc := range testConfigs {

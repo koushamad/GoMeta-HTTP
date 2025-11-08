@@ -22,6 +22,7 @@ func init() {
 	// Register custom validators
 	validate.RegisterValidation("paths_differ", validatePathsDiffer)
 	validate.RegisterValidation("valid_path_format", validatePathFormat)
+	validate.RegisterValidation("alphanum_dash", validateAlphanumDash)
 }
 
 // Validate validates the entire configuration.
@@ -58,14 +59,37 @@ func Validate(cfg *Config) error {
 		return fmt.Errorf("configuration cannot be nil")
 	}
 
-	// Run struct validation
+	var allErrors []string
+
+	// Phase 1: Struct validation using validator tags
 	err := validate.Struct(cfg)
-	if err == nil {
-		return nil // All validations passed
+	if err != nil {
+		formattedErr := formatValidationError(err)
+		allErrors = append(allErrors, formattedErr.Error())
 	}
 
-	// Format validation errors
-	return formatValidationError(err)
+	// Phase 2: Business rules validation
+	businessErrs := validateBusinessRules(cfg)
+	for _, e := range businessErrs {
+		allErrors = append(allErrors, e.Error())
+	}
+
+	// Combine all errors
+	if len(allErrors) > 0 {
+		return fmt.Errorf("configuration validation failed:\n%s",
+			strings.Join(allErrors, "\n"))
+	}
+
+	return nil
+}
+
+// Validate is a method wrapper for backward compatibility.
+// It allows calling cfg.Validate() instead of config.Validate(cfg).
+//
+// This method is provided for backward compatibility with code that uses
+// the old core.Config.Validate() pattern.
+func (c *Config) Validate() error {
+	return Validate(c)
 }
 
 // validatePathsDiffer ensures generated path differs from models path.
@@ -176,6 +200,28 @@ func suggestFix(field, value, tag string) string {
 	}
 }
 
+// validateAlphanumDash ensures field contains only alphanumeric, dash, underscore.
+// Used for application names and project identifiers.
+//
+// This is a custom validator function registered with tag "alphanum_dash".
+func validateAlphanumDash(fl validator.FieldLevel) bool {
+	value := fl.Field().String()
+	if value == "" {
+		return false
+	}
+
+	// Allow: a-z, A-Z, 0-9, -, _
+	for _, r := range value {
+		if !((r >= 'a' && r <= 'z') ||
+			(r >= 'A' && r <= 'Z') ||
+			(r >= '0' && r <= '9') ||
+			r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
+}
+
 // validatePathAccessible checks if an existing path is accessible.
 // Only validates if the path exists; doesn't fail for non-existent paths.
 // This is a "nice to have" validation for early error detection.
@@ -197,4 +243,60 @@ func validatePathAccessible(fl validator.FieldLevel) bool {
 	// Try to read the directory
 	_, err := os.ReadDir(path)
 	return err == nil
+}
+
+// validateBusinessRules validates business logic rules beyond struct validation.
+// These rules check cross-field dependencies and external state (file system).
+//
+// Returns a slice of errors for all violations found.
+// An empty slice means all business rules passed.
+func validateBusinessRules(cfg *Config) []error {
+	var errors []error
+
+	// Rule 1: Templates directory must exist if specified (non-empty)
+	if cfg.Paths.Templates != "" {
+		if _, err := os.Stat(cfg.Paths.Templates); os.IsNotExist(err) {
+			errors = append(errors, fmt.Errorf(
+				"paths.templates is specified ('%s') but does not exist\n"+
+					"  suggestion: create the directory with: mkdir -p %s",
+				cfg.Paths.Templates, cfg.Paths.Templates,
+			))
+		}
+	}
+
+	// Rule 2: Plugins directory must exist if plugins are enabled
+	if cfg.Plugins != nil && cfg.Plugins.Enabled {
+		if cfg.Paths.Plugins == nil || *cfg.Paths.Plugins == "" {
+			errors = append(errors, fmt.Errorf(
+				"plugins.enabled is true but paths.plugins is not specified\n"+
+					"  suggestion: set paths.plugins to a valid directory path (e.g., './plugins')",
+			))
+		} else if _, err := os.Stat(*cfg.Paths.Plugins); os.IsNotExist(err) {
+			errors = append(errors, fmt.Errorf(
+				"plugins.enabled is true but paths.plugins ('%s') does not exist\n"+
+					"  suggestion: create the directory with: mkdir -p %s",
+				*cfg.Paths.Plugins, *cfg.Paths.Plugins,
+			))
+		}
+	}
+
+	// Rule 3: Project root must exist and be a directory
+	if cfg.Project.Root != "" {
+		info, err := os.Stat(cfg.Project.Root)
+		if os.IsNotExist(err) {
+			errors = append(errors, fmt.Errorf(
+				"project.root ('%s') does not exist\n"+
+					"  suggestion: create the directory with: mkdir -p %s",
+				cfg.Project.Root, cfg.Project.Root,
+			))
+		} else if err == nil && !info.IsDir() {
+			errors = append(errors, fmt.Errorf(
+				"project.root ('%s') exists but is not a directory\n"+
+					"  suggestion: specify a valid directory path for project.root",
+				cfg.Project.Root,
+			))
+		}
+	}
+
+	return errors
 }

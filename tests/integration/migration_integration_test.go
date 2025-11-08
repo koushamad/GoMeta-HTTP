@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/migration"
 	"github.com/kousha/gometa/modules/parser"
 )
@@ -68,7 +69,7 @@ type Post struct {
 	}
 
 	// Setup configuration
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = migrationDir
@@ -192,7 +193,7 @@ type Review struct {
 	}
 
 	// Setup and run pipeline
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = migrationDir
@@ -274,7 +275,7 @@ type Product struct {
 	}
 
 	// Setup and run
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = migrationDir
@@ -364,7 +365,7 @@ func TestMigrationModule_ErrorHandling(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tmpDir := t.TempDir()
-			cfg := core.DefaultConfig()
+			cfg := config.DefaultConfig()
 			cfg.Paths.Generated = filepath.Join(tmpDir, "migrations")
 
 			logger := core.NewLogger(cfg.Logging)
@@ -410,7 +411,7 @@ type Simple struct {
 		t.Fatalf("failed to write model file: %v", err)
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = migrationDir

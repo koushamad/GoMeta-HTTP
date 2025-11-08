@@ -16,7 +16,7 @@
   12 )
   13 
   14 func createTestContext() *plugin.Context {
-  15     cfg := core.DefaultConfig()
+  15     cfg := config.DefaultConfig()
   16     logger := hclog.NewNullLogger()
   17     return plugin.NewContext(cfg, logger)
   18 }

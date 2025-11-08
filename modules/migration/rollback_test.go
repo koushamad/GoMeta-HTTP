@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 func TestNewRollbackManager(t *testing.T) {
@@ -30,7 +31,7 @@ func TestRollbackToVersion(t *testing.T) {
 	vm := NewVersionManager()
 	rm := NewRollbackManager(registry, vm)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -138,7 +139,7 @@ func TestRollbackToVersionErrors(t *testing.T) {
 			vm := NewVersionManager()
 			rm := NewRollbackManager(registry, vm)
 
-			cfg := core.DefaultConfig()
+			cfg := config.DefaultConfig()
 			logger := core.NewLogger(cfg.Logging)
 			ctx := core.NewContext(cfg, logger)
 
@@ -168,7 +169,7 @@ func TestRollbackLast(t *testing.T) {
 	vm := NewVersionManager()
 	rm := NewRollbackManager(registry, vm)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -204,7 +205,7 @@ func TestRollbackLastNoMigrations(t *testing.T) {
 	vm := NewVersionManager()
 	rm := NewRollbackManager(registry, vm)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -223,7 +224,7 @@ func TestRollbackAll(t *testing.T) {
 	vm := NewVersionManager()
 	rm := NewRollbackManager(registry, vm)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -260,7 +261,7 @@ func TestRollbackWithError(t *testing.T) {
 	vm := NewVersionManager()
 	rm := NewRollbackManager(registry, vm)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -421,7 +422,7 @@ func TestRollbackPlan(t *testing.T) {
 }
 
 func TestRollbackPlanExecute(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 	vm := NewVersionManager()
@@ -526,7 +527,7 @@ func TestRollbackAllNoMigrations(t *testing.T) {
 	vm := NewVersionManager()
 	rm := NewRollbackManager(registry, vm)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -545,7 +546,7 @@ func TestRollbackAllWithMigrationNotInRegistry(t *testing.T) {
 	vm := NewVersionManager()
 	rm := NewRollbackManager(registry, vm)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -567,7 +568,7 @@ func TestRollbackAllWithFailedRollback(t *testing.T) {
 	vm := NewVersionManager()
 	rm := NewRollbackManager(registry, vm)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -598,7 +599,7 @@ func TestRollbackToVersionWithMigrationNotInRegistry(t *testing.T) {
 	vm := NewVersionManager()
 	rm := NewRollbackManager(registry, vm)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -621,7 +622,7 @@ func TestRollbackLastWithMigrationNotInRegistry(t *testing.T) {
 	vm := NewVersionManager()
 	rm := NewRollbackManager(registry, vm)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -751,7 +752,7 @@ func TestCanRollbackNotAppliedTarget(t *testing.T) {
 }
 
 func TestRollbackPlanExecuteWithError(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 	vm := NewVersionManager()
@@ -786,7 +787,7 @@ func TestRollbackToVersionWithNoMigrationsToRollback(t *testing.T) {
 	vm := NewVersionManager()
 	rm := NewRollbackManager(registry, vm)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 

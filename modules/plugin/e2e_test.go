@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/plugin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -107,7 +108,7 @@ func TestE2E_Plugin_Discovery(t *testing.T) {
 		PluginTimeout: 10 * time.Second,
 	}
 
-	logger := core.NewLogger(core.DefaultConfig().Logging)
+	logger := core.NewLogger(config.DefaultConfig().Logging)
 	manager := plugin.NewPluginManager(config, logger)
 
 	// Discover plugins
@@ -191,7 +192,7 @@ func TestE2E_Plugin_Lifecycle(t *testing.T) {
 		PluginTimeout: 10 * time.Second,
 	}
 
-	logger := core.NewLogger(core.DefaultConfig().Logging)
+	logger := core.NewLogger(config.DefaultConfig().Logging)
 	manager := plugin.NewPluginManager(config, logger)
 
 	// Step 1: Discovery
@@ -282,7 +283,7 @@ func TestE2E_Plugin_RuntimeIntegration(t *testing.T) {
 	}
 
 	// Setup core context with plugin configuration
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -404,7 +405,7 @@ func TestE2E_Plugin_Configuration(t *testing.T) {
 		AllowedPlugins: []string{"allowed-plugin"},
 	}
 
-	logger := core.NewLogger(core.DefaultConfig().Logging)
+	logger := core.NewLogger(config.DefaultConfig().Logging)
 	manager1 := plugin.NewPluginManager(config1, logger)
 
 	discovered1, err := manager1.DiscoverPlugins()
@@ -461,7 +462,7 @@ func TestE2E_Plugin_Configuration(t *testing.T) {
 		Enabled:    false,
 	}
 
-	ctx := core.NewContext(core.DefaultConfig(), logger)
+	ctx := core.NewContext(config.DefaultConfig(), logger)
 	ctx.Set("config.plugin", config4)
 
 	pluginModule := plugin.NewPluginModule()

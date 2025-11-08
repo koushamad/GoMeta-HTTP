@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 func TestBuilderModuleInterface(t *testing.T) {
@@ -265,7 +266,7 @@ func TestBuilderGetters(t *testing.T) {
 func createTestContext(t *testing.T) *core.Context {
 	t.Helper()
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	config.Logging.Level = "error" // Reduce noise in tests
 
 	logger := core.NewLogger(config.Logging)

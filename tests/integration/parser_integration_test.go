@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/parser"
 )
 
@@ -134,7 +135,7 @@ type Tag struct {
 	os.WriteFile(modelFile, []byte(modelContent), 0644)
 	os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte("module test\ngo 1.22\n"), 0644)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Paths.Models = filepath.Join(tmpDir, "models")
 	cfg.Paths.Generated = filepath.Join(tmpDir, "generated")
@@ -281,7 +282,7 @@ type Item struct {
 			os.WriteFile(modelFile, []byte(tt.modelContent), 0644)
 			os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte("module test\ngo 1.22\n"), 0644)
 
-			cfg := core.DefaultConfig()
+			cfg := config.DefaultConfig()
 			cfg.Project.Root = tmpDir
 			cfg.Paths.Models = filepath.Join(tmpDir, "models")
 			cfg.Paths.Generated = filepath.Join(tmpDir, "generated")
@@ -358,7 +359,7 @@ type Admin struct {
 
 	os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte("module test\ngo 1.22\n"), 0644)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Paths.Models = filepath.Join(tmpDir, "models")
 	cfg.Paths.Generated = filepath.Join(tmpDir, "generated")
@@ -468,7 +469,7 @@ type TypeTest struct {
 	os.WriteFile(modelFile, []byte(modelContent), 0644)
 	os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte("module test\ngo 1.22\n"), 0644)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Paths.Models = filepath.Join(tmpDir, "models")
 	cfg.Paths.Generated = filepath.Join(tmpDir, "generated")

@@ -12,6 +12,7 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/migration"
 	"github.com/kousha/gometa/modules/parser"
 )
@@ -51,7 +52,7 @@ type User struct {
 	}
 
 	// Setup configuration
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/sqlite"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = migrationDir
@@ -178,7 +179,7 @@ type Product struct {
 		t.Fatalf("failed to write model file: %v", err)
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/mysql"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = migrationDir
@@ -270,7 +271,7 @@ type TestModel struct {
 				t.Fatalf("failed to write model file: %v", err)
 			}
 
-			cfg := core.DefaultConfig()
+			cfg := config.DefaultConfig()
 			cfg.Project.Module = "github.com/test/multi"
 			cfg.Paths.Models = modelDir
 			cfg.Paths.Generated = migrationDir
