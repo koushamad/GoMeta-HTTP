@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 // ProjectOptions configures test project creation
@@ -254,7 +255,7 @@ func ExecuteGoMeta(t *testing.T, project *TestProject, opts ExecuteOptions) *Exe
 
 // createTestConfig creates a test configuration based on project paths
 func createTestConfig(project *TestProject) *core.Config {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 
 	// Override paths to use test project directories
 	cfg.Paths.Models = project.ModelsDir

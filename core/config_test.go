@@ -725,7 +725,7 @@ func TestConfigStructFields(t *testing.T) {
 	if config.Paths.Templates == "" {
 		t.Error("Paths.Templates field not set")
 	}
-	if config.Paths.Plugins == "" {
+	if config.Paths.Plugins == nil || *config.Paths.Plugins == "" {
 		t.Error("Paths.Plugins field not set")
 	}
 	if config.Logging.Level == "" {

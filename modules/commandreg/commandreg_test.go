@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 func TestCommandRegModule_Name(t *testing.T) {
@@ -42,7 +43,7 @@ func TestCommandRegModule_Priority(t *testing.T) {
 
 func TestCommandRegModule_Lifecycle(t *testing.T) {
 	// Setup
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -180,7 +181,7 @@ func TestCommandRegModule_Lifecycle(t *testing.T) {
 
 func TestCommandRegModule_ProcessNoCommands(t *testing.T) {
 	// Setup
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -203,7 +204,7 @@ func TestCommandRegModule_ProcessNoCommands(t *testing.T) {
 
 func TestCommandRegModule_ProcessMissingCommands(t *testing.T) {
 	// Setup
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -227,7 +228,7 @@ func TestCommandRegModule_ProcessMissingCommands(t *testing.T) {
 
 func TestCommandRegModule_ProcessInvalidCommandsType(t *testing.T) {
 	// Setup
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -254,7 +255,7 @@ func TestCommandRegModule_ProcessInvalidCommandsType(t *testing.T) {
 
 func TestCommandRegModule_InitInvalidConfig(t *testing.T) {
 	// Setup
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -301,7 +302,7 @@ func TestCommandRegModule_GetCollector(t *testing.T) {
 
 func TestCommandRegModule_GetGenerator(t *testing.T) {
 	// Setup
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 

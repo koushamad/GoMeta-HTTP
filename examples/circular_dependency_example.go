@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 // This file demonstrates circular dependency detection in the GoMeta module system.
@@ -123,7 +124,7 @@ func ExampleFixWithContext() {
 	fmt.Println("Use: Both share data via Context")
 	fmt.Println()
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
 	ctx := core.NewContext(config, logger)
 	registry := core.NewRegistry()

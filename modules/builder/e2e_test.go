@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/builder"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -84,7 +85,7 @@ func NewUserHandler() *UserHandler {
 
 	t.Log("=== STEP 3: Configure Builder Module ===")
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Name = "e2e_test"
 	cfg.Paths.Generated = generatedDir
 
@@ -249,7 +250,7 @@ func main() {
 	t.Logf("✓ Created test module at %s", moduleDir)
 
 	// Configure builder
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -343,7 +344,7 @@ func NewUserHandler() *UserHandler {
 	t.Logf("✓ Created multi-target module")
 
 	// Configure builder with multiple targets
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -441,7 +442,7 @@ func main() {
 			require.NoError(t, os.WriteFile(filepath.Join(moduleDir, "main.go"), []byte(mainContent), 0644))
 
 			// Configure builder with specific validation level
-			cfg := core.DefaultConfig()
+			cfg := config.DefaultConfig()
 			logger := core.NewLogger(cfg.Logging)
 			ctx := core.NewContext(cfg, logger)
 
@@ -529,7 +530,7 @@ func main() {
 	t.Logf("✓ Created module with syntax errors")
 
 	// Configure builder
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -610,7 +611,7 @@ func main() {}
 	require.NoError(t, os.WriteFile(filepath.Join(moduleDir, "main.go"), []byte(mainContent), 0644))
 
 	// Setup event tracking
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -703,7 +704,7 @@ func main() {}
 	require.NoError(t, os.WriteFile(filepath.Join(moduleDir, "main.go"), []byte(mainContent), 0644))
 
 	// Configure builder with caching enabled
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -789,7 +790,7 @@ go 1.22
 	t.Logf("✓ Created module with %d packages", numPackages)
 
 	// Benchmark unified build
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -870,7 +871,7 @@ go 1.22
 	t.Logf("✓ Created module with %d targets", numTargets)
 
 	// Configure with parallel builds
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 

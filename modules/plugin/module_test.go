@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/plugins"
 )
 
@@ -34,7 +35,7 @@ func TestNewPluginModule(t *testing.T) {
 // TestPluginModuleInit tests module initialization
 func TestPluginModuleInit(t *testing.T) {
 	module := NewPluginModule()
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
 	ctx := core.NewContext(config, logger)
 
@@ -102,7 +103,7 @@ func TestPluginModuleInit(t *testing.T) {
 // TestPluginModuleInitDisabled tests initialization when plugin system is disabled
 func TestPluginModuleInitDisabled(t *testing.T) {
 	module := NewPluginModule()
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
 	ctx := core.NewContext(config, logger)
 
@@ -140,7 +141,7 @@ func TestPluginModuleInitDisabled(t *testing.T) {
 // TestPluginModuleInitWithDefaultConfig tests init with default config
 func TestPluginModuleInitWithDefaultConfig(t *testing.T) {
 	module := NewPluginModule()
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
 	ctx := core.NewContext(config, logger)
 
@@ -162,7 +163,7 @@ func TestPluginModuleProcess(t *testing.T) {
 	plugins.SkipInCI(t)
 
 	module := NewPluginModule()
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
 	ctx := core.NewContext(config, logger)
 
@@ -233,7 +234,7 @@ func TestPluginModuleProcess(t *testing.T) {
 // TestPluginModuleProcessDisabled tests process when disabled
 func TestPluginModuleProcessDisabled(t *testing.T) {
 	module := NewPluginModule()
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
 	ctx := core.NewContext(config, logger)
 
@@ -256,7 +257,7 @@ func TestPluginModuleProcessDisabled(t *testing.T) {
 // TestPluginModuleShutdown tests module shutdown
 func TestPluginModuleShutdown(t *testing.T) {
 	module := NewPluginModule()
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
 	ctx := core.NewContext(config, logger)
 
@@ -284,7 +285,7 @@ func TestPluginModuleShutdown(t *testing.T) {
 // TestPluginModuleShutdownDisabled tests shutdown when disabled
 func TestPluginModuleShutdownDisabled(t *testing.T) {
 	module := NewPluginModule()
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
 	ctx := core.NewContext(config, logger)
 
@@ -308,7 +309,7 @@ func TestPluginModuleGetManager(t *testing.T) {
 	}
 
 	// After init
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
 	ctx := core.NewContext(config, logger)
 
@@ -333,7 +334,7 @@ func TestPluginModuleGetManager(t *testing.T) {
 // TestPluginModuleEventPublishing tests that events are published
 func TestPluginModuleEventPublishing(t *testing.T) {
 	module := NewPluginModule()
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
 	ctx := core.NewContext(config, logger)
 
@@ -372,7 +373,7 @@ func TestPluginModuleEventPublishing(t *testing.T) {
 // TestPluginModuleFullLifecycle tests complete init -> process -> shutdown
 func TestPluginModuleFullLifecycle(t *testing.T) {
 	module := NewPluginModule()
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
 	ctx := core.NewContext(config, logger)
 

@@ -8,12 +8,13 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 func TestConfig_DefaultValues(t *testing.T) {
 	t.Parallel()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 
 	// Verify default project config
 	if cfg.Project.Name == "" {
@@ -79,7 +80,7 @@ logging:
 		_ = os.Chdir(originalWD) // Restore original working directory
 	}()
 
-	cfg, err := core.LoadConfig(env.ConfigPath)
+	cfg, err := config.Load(env.ConfigPath)
 	AssertNoError(t, err, "load config")
 	if cfg == nil {
 		t.Fatal("LoadConfig returned nil config")
@@ -145,7 +146,7 @@ project:
 				_ = os.Chdir(originalWD)
 			}()
 
-			_, err = core.LoadConfig(env.ConfigPath)
+			_, err = config.Load(env.ConfigPath)
 			AssertError(t, err, "load invalid config")
 			AssertErrorContains(t, err, tt.wantErr)
 		})
@@ -167,6 +168,6 @@ invalid yaml here
 	err := env.CreateConfigFile(malformedYAML)
 	AssertNoError(t, err, "create config file")
 
-	_, err = core.LoadConfig(env.ConfigPath)
+	_, err = config.Load(env.ConfigPath)
 	AssertError(t, err, "load malformed config")
 }

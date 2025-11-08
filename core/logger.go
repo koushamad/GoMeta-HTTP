@@ -24,12 +24,18 @@ import (
 //	    Output: config.Logging.Output,
 //	})
 func NewLogger(config LoggingConfig) *slog.Logger {
-	// Create internal logger
-	internalLogger := logger.New(logger.Config{
+	// Create internal logger config
+	loggerConfig := logger.Config{
 		Level:  config.Level,
 		Format: config.Format,
-		Output: config.Output,
-	})
+	}
+
+	// Set Output if provided (it's a pointer in config.LoggingConfig)
+	if config.Output != nil {
+		loggerConfig.Output = *config.Output
+	}
+
+	internalLogger := logger.New(loggerConfig)
 
 	// Extract underlying slog.Logger from SlogAdapter
 	// This maintains backward compatibility by returning *slog.Logger

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/parser"
 	"github.com/kousha/gometa/modules/template"
 )
@@ -103,7 +104,7 @@ func TestGeneratorModule_Priority(t *testing.T) {
 func TestGeneratorModule_Init(t *testing.T) {
 	gen := New()
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	ctx := core.NewContext(config, logger)
 
@@ -131,7 +132,7 @@ func TestGeneratorModule_Init_InvalidConfig(t *testing.T) {
 
 	gen := NewWithConfig(invalidConfig)
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	config.Paths.Generated = "" // Also make context config invalid
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	ctx := core.NewContext(config, logger)
@@ -149,7 +150,7 @@ func TestGeneratorModule_Shutdown(t *testing.T) {
 	// Add some results to collector
 	gen.collector.Add(NewGenerationResult("User", TargetModel, "model.tmpl", "/path/to/file.go", "content", time.Second))
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	ctx := core.NewContext(config, logger)
 
@@ -168,7 +169,7 @@ func TestGeneratorModule_Shutdown(t *testing.T) {
 func TestGeneratorModule_Process_MissingParser(t *testing.T) {
 	gen := New()
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	ctx := core.NewContext(config, logger)
 
@@ -188,7 +189,7 @@ func TestGeneratorModule_Process_MissingParser(t *testing.T) {
 func TestGeneratorModule_Process_MissingTemplate(t *testing.T) {
 	gen := New()
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	ctx := core.NewContext(config, logger)
 
@@ -211,7 +212,7 @@ func TestGeneratorModule_Process_MissingTemplate(t *testing.T) {
 func TestGeneratorModule_Process_Success(t *testing.T) {
 	gen := New()
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	ctx := core.NewContext(config, logger)
 
@@ -279,7 +280,7 @@ func TestGeneratorModule_Process_Success(t *testing.T) {
 func TestGeneratorModule_Process_EmptyStructs(t *testing.T) {
 	gen := New()
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	ctx := core.NewContext(config, logger)
 
@@ -311,7 +312,7 @@ func TestGeneratorModule_Process_EmptyStructs(t *testing.T) {
 func TestGenerateForTarget(t *testing.T) {
 	gen := New()
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	ctx := core.NewContext(config, logger)
 
@@ -359,7 +360,7 @@ func TestGenerateForTarget(t *testing.T) {
 func TestGenerateForTarget_TemplateNotFound(t *testing.T) {
 	gen := New()
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	ctx := core.NewContext(config, logger)
 

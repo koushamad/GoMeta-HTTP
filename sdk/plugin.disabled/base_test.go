@@ -97,7 +97,7 @@
   93 func TestBase_InitAndShutdown(t *testing.T) {
   94     base := NewBase("test", "desc", "author", Version{1, 0, 0})
   95 
-  96     cfg := core.DefaultConfig()
+  96     cfg := config.DefaultConfig()
   97     logger := hclog.NewNullLogger()
   98     ctx := plugin.NewContext(cfg, logger)
   99 

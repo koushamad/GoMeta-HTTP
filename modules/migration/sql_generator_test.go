@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 func TestNewSQLGenerator(t *testing.T) {
@@ -420,7 +421,7 @@ func TestGenerateMigrationFromStruct(t *testing.T) {
 	}
 
 	// Test execution
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -497,7 +498,7 @@ func TestGenerateMigrationFromStructVariousTypes(t *testing.T) {
 
 	migration := generator.GenerateMigrationFromStruct("Post", fields)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -543,7 +544,7 @@ func TestDialectSpecificSQL(t *testing.T) {
 
 			migration := generator.GenerateMigrationFromStruct("Test", fields)
 
-			cfg := core.DefaultConfig()
+			cfg := config.DefaultConfig()
 			logger := core.NewLogger(cfg.Logging)
 			ctx := core.NewContext(cfg, logger)
 

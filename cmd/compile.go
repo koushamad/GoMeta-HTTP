@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/builder"
 	"github.com/kousha/gometa/modules/generator"
 	"github.com/kousha/gometa/modules/parser"
@@ -42,7 +43,7 @@ func init() {
 
 func runCompile(cmd *cobra.Command, args []string) error {
 	// Load configuration with validation
-	config, err := core.LoadConfigWithDefaults()
+	config, err := config.LoadWithDefaults()
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}

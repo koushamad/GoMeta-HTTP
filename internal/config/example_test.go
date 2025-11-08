@@ -2,7 +2,7 @@ package config_test
 
 import (
 	"testing"
-	
+
 	"github.com/kousha/gometa/internal/config"
 )
 
@@ -11,7 +11,7 @@ func TestLoadGometaExampleYAML(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to load gometa.example.yaml: %v", err)
 	}
-	
+
 	// Verify expected values from gometa.example.yaml
 	if cfg.Version != "1.0" {
 		t.Errorf("Expected version '1.0', got %s", cfg.Version)
@@ -28,7 +28,7 @@ func TestLoadGometaExampleYAML(t *testing.T) {
 	if cfg.Logging.Level != "info" {
 		t.Errorf("Expected logging level 'info', got %s", cfg.Logging.Level)
 	}
-	
+
 	t.Logf("✓ Successfully loaded and validated gometa.example.yaml")
 	t.Logf("  Project: %s", cfg.Project.Name)
 	t.Logf("  Module: %s", cfg.Project.Module)
