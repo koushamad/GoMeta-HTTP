@@ -8,6 +8,7 @@ import (
 
 // TestTransactionWithRealContext tests transactions with all context fields
 func TestTransactionWithRealContext(t *testing.T) {
+	pluginsPath := "/tmp/test/plugins"
 	config := &Config{
 		Version: "1.0",
 		Project: ProjectConfig{
@@ -19,7 +20,7 @@ func TestTransactionWithRealContext(t *testing.T) {
 			Models:    "/tmp/test/models",
 			Generated: "/tmp/test/generated",
 			Templates: "/tmp/test/templates",
-			Plugins:   "/tmp/test/plugins",
+			Plugins:   &pluginsPath,
 		},
 		Logging: LoggingConfig{
 			Level:  "info",
