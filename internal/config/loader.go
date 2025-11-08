@@ -62,6 +62,11 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
 	}
 
+	// Validate configuration
+	if err := Validate(config); err != nil {
+		return nil, err
+	}
+
 	return config, nil
 }
 
@@ -122,6 +127,11 @@ func LoadWithDefaults() (*Config, error) {
 	config := &Config{}
 	if err := v.Unmarshal(config); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
+	}
+
+	// Validate configuration
+	if err := Validate(config); err != nil {
+		return nil, err
 	}
 
 	return config, nil

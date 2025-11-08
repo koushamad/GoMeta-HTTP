@@ -38,7 +38,7 @@ type Config struct {
 	Project ProjectConfig `yaml:"project" validate:"required"`
 
 	// Paths defines directory paths used by GoMeta for input and output operations.
-	Paths PathsConfig `yaml:"paths" validate:"required"`
+	Paths PathsConfig `yaml:"paths" validate:"required,paths_differ"`
 
 	// Logging configures the logging behavior including level, format, and output destination.
 	Logging LoggingConfig `yaml:"logging" validate:"required"`
@@ -74,15 +74,15 @@ type ProjectConfig struct {
 type PathsConfig struct {
 	// Models is the directory containing Go model files to be parsed.
 	// GoMeta scans this directory recursively for annotated struct definitions.
-	Models string `yaml:"models" validate:"required"`
+	Models string `yaml:"models" validate:"required,valid_path_format"`
 
 	// Generated is the directory where generated code will be written.
 	// This should be different from the models directory to avoid conflicts.
-	Generated string `yaml:"generated" validate:"required"`
+	Generated string `yaml:"generated" validate:"required,valid_path_format"`
 
 	// Templates is the directory containing code generation templates.
 	// Templates define how generated code is structured and formatted.
-	Templates string `yaml:"templates" validate:"required"`
+	Templates string `yaml:"templates" validate:"required,valid_path_format"`
 
 	// Plugins is the directory containing plugin binaries (optional).
 	// If nil, plugins are not used or are loaded from the default location.
