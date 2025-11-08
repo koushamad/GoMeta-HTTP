@@ -137,56 +137,7 @@ plugins:
 }
 
 // TestDefaultConfig tests that DefaultConfig returns expected defaults
-func TestDefaultConfig(t *testing.T) {
-	cfg := DefaultConfig()
-
-	if cfg == nil {
-		t.Fatal("DefaultConfig() returned nil")
-	}
-
-	// Check version
-	if cfg.Version != "1.0" {
-		t.Errorf("Expected version '1.0', got %s", cfg.Version)
-	}
-
-	// Check project defaults
-	if cfg.Project.Name != "gometa" {
-		t.Errorf("Expected project name 'gometa', got %s", cfg.Project.Name)
-	}
-	if cfg.Project.Module != "github.com/kousha/gometa" {
-		t.Errorf("Expected module 'github.com/kousha/gometa', got %s", cfg.Project.Module)
-	}
-	if cfg.Project.Root != "." {
-		t.Errorf("Expected project root '.', got %s", cfg.Project.Root)
-	}
-
-	// Check paths defaults
-	if cfg.Paths.Models != "./app/models" {
-		t.Errorf("Expected models path './app/models', got %s", cfg.Paths.Models)
-	}
-	if cfg.Paths.Generated != "./generated" {
-		t.Errorf("Expected generated path './generated', got %s", cfg.Paths.Generated)
-	}
-
-	// Check logging defaults
-	if cfg.Logging.Level != "info" {
-		t.Errorf("Expected logging level 'info', got %s", cfg.Logging.Level)
-	}
-	if cfg.Logging.Format != "text" {
-		t.Errorf("Expected logging format 'text', got %s", cfg.Logging.Format)
-	}
-
-	// Check modules defaults
-	if cfg.Modules.Parser == nil || !cfg.Modules.Parser.Enabled {
-		t.Error("Expected parser module to be enabled")
-	}
-	if cfg.Modules.Generator == nil || !cfg.Modules.Generator.Enabled {
-		t.Error("Expected generator module to be enabled")
-	}
-	if cfg.Modules.Builder != nil && cfg.Modules.Builder.Enabled {
-		t.Error("Expected builder module to be disabled")
-	}
-}
+// Moved to defaults_test.go for better organization
 
 // TestEnvironmentVariableOverride tests that env vars override config file
 func TestEnvironmentVariableOverride(t *testing.T) {
@@ -339,8 +290,4 @@ plugins:
 }
 
 // BenchmarkDefaultConfig benchmarks DefaultConfig creation
-func BenchmarkDefaultConfig(b *testing.B) {
-	for i := 0; i < b.N; i++ {
-		_ = DefaultConfig()
-	}
-}
+// Moved to defaults_test.go for better organization
