@@ -432,6 +432,7 @@ func TestNewRuntime_DefaultConfig(t *testing.T) {
 // TestNewRuntime_CustomConfig verifies Runtime with custom configuration.
 // Acceptance Criteria: AC-03
 func TestNewRuntime_CustomConfig(t *testing.T) {
+	pluginsPath := "/custom/plugins"
 	config := &Config{
 		Version: "1.0",
 		Project: ProjectConfig{
@@ -443,7 +444,7 @@ func TestNewRuntime_CustomConfig(t *testing.T) {
 			Models:    "/custom/models",
 			Generated: "/custom/generated",
 			Templates: "/custom/templates",
-			Plugins:   "/custom/plugins",
+			Plugins:   &pluginsPath,
 		},
 		Logging: LoggingConfig{
 			Level:  "info",
