@@ -4,7 +4,6 @@
 package logger_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
