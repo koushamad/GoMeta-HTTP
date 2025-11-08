@@ -796,8 +796,9 @@ func BenchmarkValidate(b *testing.B) {
 func TestConfigWatch(t *testing.T) {
 	config := DefaultConfig()
 
-	// Call the Watch function with a callback
-	err := config.Watch(func(c *Config) {
+	// Call the Watch function with a context and callback
+	ctx := context.Background()
+	err := config.Watch(ctx, func(c *Config) {
 		// This callback should not be called since Watch is not implemented
 		t.Error("Watch callback should not be called for unimplemented feature")
 	})
