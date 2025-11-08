@@ -4,7 +4,7 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/events"
 )
 
 // Context provides thread-safe shared state for GoMeta modules.
@@ -15,12 +15,17 @@ import (
 // pub/sub event communication.
 //
 // All operations are thread-safe and use RWMutex for optimized concurrent access.
+// Config is a forward reference to avoid import cycle.
+// This will be resolved when internal/config is created.
+// For now, we use interface{} and rely on the caller to pass the correct type.
+type Config interface{}
+
 type Context struct {
 	mu       sync.RWMutex
 	Data     map[string]interface{} // Exported for backward compatibility with core.Context
-	Config   *core.Config
+	Config   Config
 	Logger   *slog.Logger
-	EventBus *core.EventBus
+	EventBus *events.EventBus
 }
 
 // NewContext creates a new Context instance with the provided configuration and logger.
@@ -38,7 +43,7 @@ type Context struct {
 //	cfg := core.DefaultConfig()
 //	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 //	ctx := context.NewContext(cfg, logger)
-func NewContext(cfg *core.Config, logger *slog.Logger) *Context {
+func NewContext(cfg Config, logger *slog.Logger) *Context {
 	if cfg == nil {
 		panic("context: config cannot be nil")
 	}
@@ -50,7 +55,7 @@ func NewContext(cfg *core.Config, logger *slog.Logger) *Context {
 		Data:     make(map[string]interface{}),
 		Config:   cfg,
 		Logger:   logger,
-		EventBus: core.NewEventBus(logger),
+		EventBus: events.NewEventBus(logger),
 	}
 }
 

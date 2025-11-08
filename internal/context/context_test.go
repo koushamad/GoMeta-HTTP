@@ -67,8 +67,14 @@ func TestContextConfigIntegration(t *testing.T) {
 
 	ctx := NewContext(cfg, logger)
 
-	if ctx.Config.Project.Name != "TestProject" {
-		t.Errorf("Expected 'TestProject', got '%s'", ctx.Config.Project.Name)
+	// Config is stored as interface{}, need type assertion
+	config, ok := ctx.Config.(*core.Config)
+	if !ok {
+		t.Fatal("Context.Config is not *core.Config")
+	}
+
+	if config.Project.Name != "TestProject" {
+		t.Errorf("Expected 'TestProject', got '%s'", config.Project.Name)
 	}
 }
 
