@@ -1471,7 +1471,8 @@ func TestLoggingIntegration_FullLifecycle(t *testing.T) {
 	config := DefaultConfig()
 	config.Logging.Level = "debug"
 	config.Logging.Format = "text"
-	config.Logging.Output = "stdout"
+	stdout := "stdout"
+	config.Logging.Output = &stdout
 
 	runtime := NewRuntime(config)
 
