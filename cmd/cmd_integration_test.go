@@ -4,7 +4,6 @@
 package cmd
 
 import (
-	"context"
 	"testing"
 
 	"github.com/kousha/gometa/core"
@@ -21,6 +20,7 @@ func TestCmdIntegration(t *testing.T) {
 	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
+	_ = ctx // TODO: Use ctx in actual tests
 
 	// Test basic module initialization and execution
 	t.Run("module_initialization", func(t *testing.T) {
