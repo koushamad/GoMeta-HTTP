@@ -6,12 +6,13 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 // TestParserModuleIntegration tests the full parser module lifecycle
 func TestParserModuleIntegration(t *testing.T) {
 	// Create test configuration
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	// Point to our test data
 	config.Paths.Models = "testdata/validpackage"
 
@@ -73,7 +74,7 @@ func TestParserModuleIntegration(t *testing.T) {
 // TestParserModuleWithInvalidPath tests error handling with invalid path
 func TestParserModuleWithInvalidPath(t *testing.T) {
 	// Create test configuration with invalid path
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	config.Paths.Models = "/nonexistent/path"
 
 	// Create logger

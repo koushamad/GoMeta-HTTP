@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/parser"
 	"github.com/kousha/gometa/modules/policy"
 )
@@ -47,7 +48,7 @@ type Document struct {
 	}
 
 	// Setup configuration
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = policyDir
@@ -148,7 +149,7 @@ type Resource struct {
 		t.Fatalf("failed to write model file: %v", err)
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = policyDir
@@ -205,7 +206,7 @@ type User struct {
 		t.Fatalf("failed to write model file: %v", err)
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = policyDir
@@ -255,7 +256,7 @@ type Simple struct {
 		t.Fatalf("failed to write model file: %v", err)
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = policyDir
@@ -340,7 +341,7 @@ type Category struct {
 		}
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = policyDir

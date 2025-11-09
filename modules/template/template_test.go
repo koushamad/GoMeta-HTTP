@@ -8,6 +8,7 @@ import (
 	"text/template"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 // TestEngineNewEngine tests engine creation
@@ -739,7 +740,7 @@ func TestBuiltinTemplateExecution(t *testing.T) {
 
 // TestTemplateModuleInit tests template module initialization
 func TestTemplateModuleInit(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -772,7 +773,7 @@ func TestTemplateModuleInit(t *testing.T) {
 
 // TestTemplateModuleProcess tests template module processing
 func TestTemplateModuleProcess(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -833,7 +834,7 @@ func TestTemplateModulePriority(t *testing.T) {
 
 // TestTemplateModuleShutdown tests module shutdown
 func TestTemplateModuleShutdown(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 

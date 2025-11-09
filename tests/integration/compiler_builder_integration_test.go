@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/builder"
 	"github.com/kousha/gometa/modules/compiler"
 )
@@ -40,7 +41,7 @@ func main() {
 		{OS: "windows", Arch: "amd64"},
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Logging.Level = "error"
 
@@ -144,7 +145,7 @@ func main() {
 	os.WriteFile(mainFile, []byte(content), 0644)
 	os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte("module testapp\ngo 1.22\n"), 0644)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Logging.Level = "error"
 
@@ -227,7 +228,7 @@ func main() {
 		Timeout:      60,
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Logging.Level = "error"
 
@@ -307,7 +308,7 @@ func TestAdd(t *testing.T) {
 			builderConfig.OutputPath = filepath.Join(tmpDir, "build", level.String())
 			builderConfig.Timeout = 60
 
-			cfg := core.DefaultConfig()
+			cfg := config.DefaultConfig()
 			cfg.Project.Root = tmpDir
 			cfg.Paths.Generated = tmpDir
 			cfg.Logging.Level = "error"
@@ -357,7 +358,7 @@ func main() {}
 			builderConfig.BuildStrategy = strategy
 			builderConfig.OutputPath = filepath.Join(tmpDir, "build")
 
-			cfg := core.DefaultConfig()
+			cfg := config.DefaultConfig()
 			cfg.Project.Root = tmpDir
 			cfg.Paths.Generated = tmpDir
 			cfg.Logging.Level = "error"
@@ -455,7 +456,7 @@ func main() {
 				Timeout:      30,
 			}
 
-			cfg := core.DefaultConfig()
+			cfg := config.DefaultConfig()
 			cfg.Project.Root = tmpDir
 			cfg.Logging.Level = "error"
 
@@ -519,7 +520,7 @@ func main() {
 		Timeout:          60,
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Logging.Level = "error"
 
@@ -612,7 +613,7 @@ func main() {
 		Timeout:      60,
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Logging.Level = "error"
 

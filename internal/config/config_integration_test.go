@@ -4,9 +4,9 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
-
-	"github.com/kousha/gometa/core"
 )
 
 // TestConfigIntegration tests the complete integration of the Config module
@@ -15,36 +15,58 @@ func TestConfigIntegration(t *testing.T) {
 		t.Skip("Skipping integration test in short mode")
 	}
 
-	// Setup
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
-	_ = ctx // TODO: Use ctx in actual tests
+	// Setup - use config package directly (no core dependency)
+	cfg := DefaultConfig()
+	_ = cfg // Used for validation tests
 
 	// Test basic module initialization and execution
 	t.Run("module_initialization", func(t *testing.T) {
-		// TODO: Add initialization tests
-		t.Log("Testing module initialization")
+		// Verify default config is created properly
+		if cfg.Version == "" {
+			t.Error("config version should not be empty")
+		}
+		if cfg.Project.Name == "" {
+			t.Error("project name should not be empty")
+		}
+		t.Log("Config initialization successful")
 	})
 
 	t.Run("module_process", func(t *testing.T) {
-		// TODO: Add processing tests
-		t.Log("Testing module processing")
+		// Test config validation
+		err := Validate(cfg)
+		if err != nil {
+			t.Errorf("default config should be valid: %v", err)
+		}
+		t.Log("Config validation successful")
 	})
 
 	t.Run("module_shutdown", func(t *testing.T) {
-		// TODO: Add shutdown tests
-		t.Log("Testing module shutdown")
+		// Config has no shutdown requirements
+		t.Log("Config has no shutdown requirements")
 	})
 
 	t.Run("error_handling", func(t *testing.T) {
-		// TODO: Add error handling tests
-		t.Log("Testing error handling")
+		// Test loading non-existent file
+		_, err := Load("/nonexistent/path/gometa.yaml")
+		if err == nil {
+			t.Error("loading non-existent file should return error")
+		}
+		t.Log("Error handling works correctly")
 	})
 
 	t.Run("concurrent_access", func(t *testing.T) {
-		// TODO: Add concurrency tests
-		t.Log("Testing concurrent access")
+		// Config creation is thread-safe
+		done := make(chan bool)
+		for i := 0; i < 10; i++ {
+			go func() {
+				_ = DefaultConfig()
+				done <- true
+			}()
+		}
+		for i := 0; i < 10; i++ {
+			<-done
+		}
+		t.Log("Concurrent config creation successful")
 	})
 }
 
@@ -54,35 +76,86 @@ func TestConfigEndToEnd(t *testing.T) {
 		t.Skip("Skipping end-to-end test in short mode")
 	}
 
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	// Create temporary config file
+	tmpDir := t.TempDir()
+	configPath := filepath.Join(tmpDir, "gometa.yaml")
+
+	// Write minimal config
+	configYAML := `version: "1.0"
+project:
+  name: test-project
+  module: github.com/test/project
+  root: .
+paths:
+  models: ./models
+  generated: ./generated
+  templates: ./templates
+logging:
+  level: info
+  format: text
+`
+	if err := os.WriteFile(configPath, []byte(configYAML), 0644); err != nil {
+		t.Fatalf("failed to write config file: %v", err)
+	}
 
 	t.Run("complete_workflow", func(t *testing.T) {
-		// TODO: Implement complete workflow test
-		// 1. Setup test data
-		// 2. Execute module
-		// 3. Verify results
-		// 4. Cleanup
-
-		t.Log("Testing complete workflow for internal/config")
-
-		// Example assertions (replace with actual tests):
-		if ctx == nil {
-			t.Fatal("context should not be nil")
+		// 1. Load config from file
+		cfg, err := Load(configPath)
+		if err != nil {
+			t.Fatalf("failed to load config: %v", err)
 		}
+
+		// 2. Verify loaded config
+		if cfg.Project.Name != "test-project" {
+			t.Errorf("expected project name 'test-project', got %q", cfg.Project.Name)
+		}
+
+		// 3. Validate config
+		if err := Validate(cfg); err != nil {
+			t.Errorf("loaded config should be valid: %v", err)
+		}
+
+		t.Log("End-to-end config workflow successful")
 	})
 }
 
 // BenchmarkConfig benchmarks the module's performance
 func BenchmarkConfig(b *testing.B) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		cfg := DefaultConfig()
+		_ = Validate(cfg)
+	}
+}
+
+// BenchmarkConfigLoad benchmarks config loading from file
+func BenchmarkConfigLoad(b *testing.B) {
+	// Create temporary config file
+	tmpDir := b.TempDir()
+	configPath := filepath.Join(tmpDir, "gometa.yaml")
+
+	configYAML := `version: "1.0"
+project:
+  name: bench-project
+  module: github.com/bench/project
+  root: .
+paths:
+  models: ./models
+  generated: ./generated
+  templates: ./templates
+logging:
+  level: info
+  format: text
+`
+	if err := os.WriteFile(configPath, []byte(configYAML), 0644); err != nil {
+		b.Fatalf("failed to write config file: %v", err)
+	}
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		// TODO: Add benchmark code
-		_ = ctx
+		_, err := Load(configPath)
+		if err != nil {
+			b.Fatalf("failed to load config: %v", err)
+		}
 	}
 }

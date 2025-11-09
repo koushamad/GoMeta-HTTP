@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 )
@@ -81,7 +82,7 @@ func init() {
 // Helper functions
 
 func loadProjectConfig() (*core.Config, error) {
-	config, err := core.LoadConfigWithDefaults()
+	config, err := config.LoadWithDefaults()
 	if err != nil {
 		return nil, fmt.Errorf("failed to load config: %w", err)
 	}
@@ -135,7 +136,7 @@ type ModelField struct {
 func runMakeApplication(cmd *cobra.Command, args []string) error {
 	appName := args[0]
 
-	config, err := core.LoadConfigWithDefaults()
+	config, err := config.LoadWithDefaults()
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w (make sure you're in a GoMeta project directory)", err)
 	}

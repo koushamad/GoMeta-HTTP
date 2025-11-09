@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/parser"
 )
 
@@ -74,7 +75,7 @@ func TestCLIModule_Priority(t *testing.T) {
 func TestCLIModule_Init(t *testing.T) {
 	module := New()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -113,7 +114,7 @@ func TestCLIModule_Init_InvalidConfig(t *testing.T) {
 
 	module := NewWithConfig(invalidConfig)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -126,7 +127,7 @@ func TestCLIModule_Init_InvalidConfig(t *testing.T) {
 func TestCLIModule_Process_NoStructs(t *testing.T) {
 	module := New()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -159,7 +160,7 @@ func TestCLIModule_Process_NoStructs(t *testing.T) {
 func TestCLIModule_Process_WithStructs(t *testing.T) {
 	module := New()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -250,7 +251,7 @@ func TestCLIModule_Process_WithStructs(t *testing.T) {
 func TestCLIModule_Process_MissingParserOutput(t *testing.T) {
 	module := New()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -271,7 +272,7 @@ func TestCLIModule_Process_MissingParserOutput(t *testing.T) {
 func TestCLIModule_Process_InvalidParserOutput(t *testing.T) {
 	module := New()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -293,7 +294,7 @@ func TestCLIModule_Process_InvalidParserOutput(t *testing.T) {
 func TestCLIModule_Shutdown(t *testing.T) {
 	module := New()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -319,7 +320,7 @@ func TestCLIModule_IntegrationFlow(t *testing.T) {
 	module := New()
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 

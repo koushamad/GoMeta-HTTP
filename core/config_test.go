@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -82,8 +83,8 @@ func TestDefaultConfig(t *testing.T) {
 	}
 
 	// Check paths defaults
-	if config.Paths.Models != "./app" {
-		t.Errorf("Expected models path './app', got %s", config.Paths.Models)
+	if config.Paths.Models != "./app/models" {
+		t.Errorf("Expected models path './app/models', got %s", config.Paths.Models)
 	}
 	if config.Paths.Generated != "./generated" {
 		t.Errorf("Expected generated path './generated', got %s", config.Paths.Generated)
@@ -329,8 +330,8 @@ func TestLoadConfigWithDefaults(t *testing.T) {
 	if config.Project.Name != "gometa" {
 		t.Errorf("Expected project name 'gometa', got %s", config.Project.Name)
 	}
-	if config.Paths.Models != "./app" {
-		t.Errorf("Expected models path './app', got %s", config.Paths.Models)
+	if config.Paths.Models != "./app/models" {
+		t.Errorf("Expected models path './app/models', got %s", config.Paths.Models)
 	}
 }
 
@@ -725,7 +726,7 @@ func TestConfigStructFields(t *testing.T) {
 	if config.Paths.Templates == "" {
 		t.Error("Paths.Templates field not set")
 	}
-	if config.Paths.Plugins == "" {
+	if config.Paths.Plugins == nil || *config.Paths.Plugins == "" {
 		t.Error("Paths.Plugins field not set")
 	}
 	if config.Logging.Level == "" {
@@ -796,8 +797,9 @@ func BenchmarkValidate(b *testing.B) {
 func TestConfigWatch(t *testing.T) {
 	config := DefaultConfig()
 
-	// Call the Watch function with a callback
-	err := config.Watch(func(c *Config) {
+	// Call the Watch function with a context and callback
+	ctx := context.Background()
+	err := config.Watch(ctx, func(c *Config) {
 		// This callback should not be called since Watch is not implemented
 		t.Error("Watch callback should not be called for unimplemented feature")
 	})
@@ -807,8 +809,8 @@ func TestConfigWatch(t *testing.T) {
 		t.Fatal("Expected error from unimplemented Watch function")
 	}
 
-	// Verify the error message
-	expectedMsg := "configuration watching not yet implemented"
+	// Verify the error message (config package returns metadata error)
+	expectedMsg := "cannot watch config: metadata not set (was config loaded via Load()?)"
 	if err.Error() != expectedMsg {
 		t.Errorf("Expected error message '%s', got '%s'", expectedMsg, err.Error())
 	}

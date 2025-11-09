@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 func TestCompilerModule_Name(t *testing.T) {
@@ -50,7 +51,7 @@ func TestCompilerModule_Init(t *testing.T) {
 		Parallel:     2,
 	})
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -81,7 +82,7 @@ func TestCompilerModule_InitWithInvalidConfig(t *testing.T) {
 		OutputDir:    "dist",
 	})
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -132,7 +133,7 @@ go 1.22
 		Timeout:      60,
 	})
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -203,7 +204,7 @@ func TestCompilerModule_ProcessWithMissingPackage(t *testing.T) {
 		ContinueOnError: false, // Fail fast
 	})
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -254,7 +255,7 @@ go 1.22
 		Timeout:      120,
 	})
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -297,7 +298,7 @@ go 1.22
 func TestCompilerModule_Shutdown(t *testing.T) {
 	module := New()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 

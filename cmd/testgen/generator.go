@@ -124,6 +124,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 // Test{{.ModuleName}}Integration tests the complete integration of the {{.ModuleName}} module
@@ -133,7 +134,7 @@ func Test{{.ModuleName}}Integration(t *testing.T) {
 	}
 
 	// Setup
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -170,7 +171,7 @@ func Test{{.ModuleName}}EndToEnd(t *testing.T) {
 		t.Skip("Skipping end-to-end test in short mode")
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -192,7 +193,7 @@ func Test{{.ModuleName}}EndToEnd(t *testing.T) {
 
 // Benchmark{{.ModuleName}} benchmarks the module's performance
 func Benchmark{{.ModuleName}}(b *testing.B) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 

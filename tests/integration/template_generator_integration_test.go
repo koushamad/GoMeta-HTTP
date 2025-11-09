@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/generator"
 	"github.com/kousha/gometa/modules/parser"
 	"github.com/kousha/gometa/modules/template"
@@ -18,7 +19,7 @@ import (
 func TestTemplateRegistry(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Paths.Generated = filepath.Join(tmpDir, "generated")
 	cfg.Logging.Level = "error"
@@ -45,7 +46,7 @@ func TestTemplateRegistry(t *testing.T) {
 func TestTemplateInheritance(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Paths.Generated = filepath.Join(tmpDir, "generated")
 	cfg.Logging.Level = "error"
@@ -92,7 +93,7 @@ type Product struct {
 	os.WriteFile(modelFile, []byte(modelContent), 0644)
 	os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte("module test\ngo 1.22\n"), 0644)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Project.Name = "testapp"
 	cfg.Project.Module = "test"
@@ -186,7 +187,7 @@ type Item struct {
 
 	for i, genConfig := range configs {
 		t.Run(filepath.Base(genConfig.OutputDir), func(t *testing.T) {
-			cfg := core.DefaultConfig()
+			cfg := config.DefaultConfig()
 			cfg.Project.Root = tmpDir
 			cfg.Paths.Models = filepath.Join(tmpDir, "models")
 			cfg.Paths.Generated = genConfig.OutputDir
@@ -231,7 +232,7 @@ func TestGeneratorErrorHandling(t *testing.T) {
 		{
 			name: "missing_parser_data",
 			setup: func(t *testing.T) *core.Context {
-				cfg := core.DefaultConfig()
+				cfg := config.DefaultConfig()
 				cfg.Logging.Level = "error"
 				logger := core.NewLogger(cfg.Logging)
 				return core.NewContext(cfg, logger)
@@ -241,7 +242,7 @@ func TestGeneratorErrorHandling(t *testing.T) {
 		{
 			name: "invalid_parser_data_type",
 			setup: func(t *testing.T) *core.Context {
-				cfg := core.DefaultConfig()
+				cfg := config.DefaultConfig()
 				cfg.Logging.Level = "error"
 				logger := core.NewLogger(cfg.Logging)
 				ctx := core.NewContext(cfg, logger)
@@ -253,7 +254,7 @@ func TestGeneratorErrorHandling(t *testing.T) {
 		{
 			name: "empty_structs_list",
 			setup: func(t *testing.T) *core.Context {
-				cfg := core.DefaultConfig()
+				cfg := config.DefaultConfig()
 				cfg.Logging.Level = "error"
 				logger := core.NewLogger(cfg.Logging)
 				ctx := core.NewContext(cfg, logger)
@@ -304,7 +305,7 @@ type Entity struct {
 	os.WriteFile(modelFile, []byte(modelContent), 0644)
 	os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte("module test\ngo 1.22\n"), 0644)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Project.Name = "testapp"
 	cfg.Project.Module = "test"
@@ -351,7 +352,7 @@ type Entity struct {
 func TestTemplateCustomFunctions(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Paths.Generated = filepath.Join(tmpDir, "generated")
 	cfg.Logging.Level = "error"
@@ -401,7 +402,7 @@ type Data struct {
 	os.WriteFile(modelFile, []byte(modelContent), 0644)
 	os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte("module test\ngo 1.22\n"), 0644)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Paths.Models = filepath.Join(tmpDir, "models")
 	cfg.Paths.Generated = filepath.Join(tmpDir, "generated")

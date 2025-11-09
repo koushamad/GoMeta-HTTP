@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/admin"
 	"github.com/kousha/gometa/modules/builder"
 	"github.com/kousha/gometa/modules/cli"
@@ -61,7 +62,7 @@ go 1.22
 	}
 
 	// Setup configuration
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Name = "testapp"
 	cfg.Project.Module = "testapp"
 	cfg.Project.Root = tmpDir
@@ -184,7 +185,7 @@ type Product struct {
 	goMod := filepath.Join(tmpDir, "go.mod")
 	os.WriteFile(goMod, []byte("module test\ngo 1.22\n"), 0644)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Paths.Models = filepath.Join(tmpDir, "models")
 	cfg.Paths.Generated = filepath.Join(tmpDir, "generated")
@@ -222,7 +223,7 @@ type Product struct {
 func TestMigrationModule(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Paths.Generated = filepath.Join(tmpDir, "generated")
 	cfg.Logging.Level = "error"
@@ -263,7 +264,7 @@ func TestMigrationModule(t *testing.T) {
 
 // TestPolicyModule tests the policy module
 func TestPolicyModule(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Logging.Level = "error"
 
 	logger := core.NewLogger(cfg.Logging)
@@ -301,7 +302,7 @@ func TestPolicyModule(t *testing.T) {
 
 // TestAdminModule tests the admin module
 func TestAdminModule(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Logging.Level = "error"
 
 	logger := core.NewLogger(cfg.Logging)
@@ -339,7 +340,7 @@ func TestAdminModule(t *testing.T) {
 
 // TestCLIModule tests the CLI module
 func TestCLIModule(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Logging.Level = "error"
 
 	logger := core.NewLogger(cfg.Logging)
@@ -379,7 +380,7 @@ func TestCLIModule(t *testing.T) {
 func TestCommandRegModule(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Paths.Generated = filepath.Join(tmpDir, "generated")
 	cfg.Logging.Level = "error"
@@ -435,7 +436,7 @@ func main() {}
 	goMod := filepath.Join(tmpDir, "go.mod")
 	os.WriteFile(goMod, []byte("module test\ngo 1.22\n"), 0644)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Paths.Generated = tmpDir
 	cfg.Logging.Level = "error"
@@ -485,7 +486,7 @@ func main() {
 	goMod := filepath.Join(tmpDir, "go.mod")
 	os.WriteFile(goMod, []byte("module test\ngo 1.22\n"), 0644)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Logging.Level = "error"
 
@@ -562,7 +563,7 @@ type Test struct {
 	os.WriteFile(modelFile, []byte(modelContent), 0644)
 	os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte("module test\ngo 1.22\n"), 0644)
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Paths.Models = filepath.Join(tmpDir, "models")
 	cfg.Paths.Generated = filepath.Join(tmpDir, "generated")
@@ -608,7 +609,7 @@ type Test struct {
 func TestErrorPropagation(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Root = tmpDir
 	cfg.Paths.Models = filepath.Join(tmpDir, "nonexistent") // Invalid path to trigger error
 	cfg.Paths.Generated = filepath.Join(tmpDir, "generated")
@@ -632,7 +633,7 @@ func TestErrorPropagation(t *testing.T) {
 
 // TestConcurrentModuleExecution tests thread safety of context operations
 func TestConcurrentModuleExecution(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Logging.Level = "error"
 
 	logger := core.NewLogger(cfg.Logging)
@@ -668,7 +669,7 @@ func TestConcurrentModuleExecution(t *testing.T) {
 
 // TestEventBusIntegration tests event publishing and subscription across modules
 func TestEventBusIntegration(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Logging.Level = "error"
 
 	logger := core.NewLogger(cfg.Logging)
