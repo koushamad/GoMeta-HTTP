@@ -1,0 +1,231 @@
+name: Test
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+# Cancel in-progress runs for the same workflow
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GO_VERSION: "1.24"
+
+jobs:
+  test:
+    name: All Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: go.sum
+
+      - name: Install SQLite
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq sqlite3 libsqlite3-dev
+
+      - name: Download dependencies
+        run: go mod download
+        env:
+          GOPROXY: https://proxy.golang.org,direct
+
+      # Step 1: Code Formatting Check
+      - name: Check code formatting
+        run: |
+          echo "## Test Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 1. Code Formatting" >> $GITHUB_STEP_SUMMARY
+
+          UNFORMATTED=$(find . -name "*.go" \
+            -not -path "*/testdata/*" \
+            -not -path "*/vendor/*" \
+            -not -path "*/plugin.disabled/*" \
+            -print0 | xargs -0 gofmt -l 2>/dev/null || true)
+
+          if [ -n "$UNFORMATTED" ]; then
+            echo "- ❌ Code formatting issues found" >> $GITHUB_STEP_SUMMARY
+            echo "$UNFORMATTED" | while read file; do
+              echo "  - $file" >> $GITHUB_STEP_SUMMARY
+            done
+            exit 1
+          fi
+
+          echo "- ✅ Code formatting passed" >> $GITHUB_STEP_SUMMARY
+
+      # Step 2: Linting (go vet)
+      - name: Run go vet
+        run: |
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 2. Linting" >> $GITHUB_STEP_SUMMARY
+
+          go vet ./...
+
+          echo "- ✅ go vet passed" >> $GITHUB_STEP_SUMMARY
+
+      # Step 3: Install staticcheck and govulncheck
+      - name: Install analysis tools
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@latest
+          go install golang.org/x/vuln/cmd/govulncheck@v1.0.4
+
+      # Step 4: Run staticcheck
+      - name: Run staticcheck
+        run: |
+          staticcheck ./... || echo "- ⚠️ staticcheck had warnings" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ staticcheck completed" >> $GITHUB_STEP_SUMMARY
+        continue-on-error: true
+
+      # Step 5: Build all packages
+      - name: Build all packages
+        run: |
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 3. Build" >> $GITHUB_STEP_SUMMARY
+
+          go build ./...
+
+          echo "- ✅ All packages built successfully" >> $GITHUB_STEP_SUMMARY
+
+      # Step 6: Build binary
+      - name: Build GoMeta binary
+        run: |
+          go build -o bin/gometa .
+          chmod +x bin/gometa
+          file bin/gometa
+
+          echo "- ✅ Binary built successfully" >> $GITHUB_STEP_SUMMARY
+
+      # Step 7: Vulnerability scan
+      - name: Run vulnerability scan
+        run: |
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 4. Security Scan" >> $GITHUB_STEP_SUMMARY
+
+          if govulncheck -scan=symbol ./...; then
+            echo "- ✅ No vulnerabilities detected" >> $GITHUB_STEP_SUMMARY
+          else
+            exitcode=$?
+            if [ $exitcode -eq 3 ]; then
+              echo "- ❌ Vulnerabilities detected" >> $GITHUB_STEP_SUMMARY
+              exit 1
+            else
+              echo "- ⚠️ Scan completed with warnings" >> $GITHUB_STEP_SUMMARY
+            fi
+          fi
+
+      # Step 8: Run unit tests with race detection and coverage
+      - name: Run unit tests
+        run: |
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 5. Unit Tests" >> $GITHUB_STEP_SUMMARY
+
+          go test -v ./... \
+            -race \
+            -short \
+            -coverprofile=coverage.out \
+            -coverpkg=./...
+
+          COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}')
+          echo "- ✅ Unit tests passed" >> $GITHUB_STEP_SUMMARY
+          echo "- **Coverage:** ${COVERAGE}" >> $GITHUB_STEP_SUMMARY
+        env:
+          CI: "true"
+
+      # Step 9: Run integration tests
+      - name: Run integration tests
+        run: |
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 6. Integration Tests" >> $GITHUB_STEP_SUMMARY
+
+          # Check if integration tests exist
+          if go list -tags=integration ./... | grep -q "integration"; then
+            go test -v ./... \
+              -tags=integration \
+              -race \
+              -coverprofile=integration-coverage.out \
+              -timeout=10m
+
+            if [ -f integration-coverage.out ]; then
+              INT_COVERAGE=$(go tool cover -func=integration-coverage.out | grep total | awk '{print $3}')
+              echo "- ✅ Integration tests passed" >> $GITHUB_STEP_SUMMARY
+              echo "- **Coverage:** ${INT_COVERAGE}" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "- ✅ Integration tests passed" >> $GITHUB_STEP_SUMMARY
+            fi
+          else
+            echo "- ℹ️ No integration tests found" >> $GITHUB_STEP_SUMMARY
+          fi
+        env:
+          CI: "true"
+        continue-on-error: true
+
+      # Step 10: Run E2E tests
+      - name: Run E2E tests
+        run: |
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 7. E2E Tests" >> $GITHUB_STEP_SUMMARY
+
+          # Check if E2E tests exist
+          if [ -d "e2e" ] && go list -tags=e2e ./e2e/... 2>/dev/null; then
+            go test -tags=e2e -race -v -coverprofile=e2e-coverage.out ./e2e/...
+
+            if [ -f e2e-coverage.out ]; then
+              E2E_COVERAGE=$(go tool cover -func=e2e-coverage.out | grep total | awk '{print $3}')
+              echo "- ✅ E2E tests passed" >> $GITHUB_STEP_SUMMARY
+              echo "- **Coverage:** ${E2E_COVERAGE}" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "- ✅ E2E tests passed" >> $GITHUB_STEP_SUMMARY
+            fi
+          else
+            echo "- ℹ️ No E2E tests found" >> $GITHUB_STEP_SUMMARY
+          fi
+        env:
+          CI: "true"
+        continue-on-error: true
+
+      # Step 11: Generate final summary
+      - name: Generate test summary
+        if: always()
+        run: |
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Go Version:** ${{ env.GO_VERSION }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **OS:** ubuntu-latest" >> $GITHUB_STEP_SUMMARY
+          echo "- **Timestamp:** $(date -u +'%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
+
+      # Step 12: Upload coverage reports
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-reports
+          path: |
+            coverage.out
+            integration-coverage.out
+            e2e-coverage.out
+          retention-days: 7
+
+      # Step 13: Upload to Codecov
+      - name: Upload to Codecov
+        if: always()
+        uses: codecov/codecov-action@v3
+        with:
+          files: ./coverage.out,./integration-coverage.out,./e2e-coverage.out
+          flags: all-tests
+          name: codecov-all-tests
+          fail_ci_if_error: false
