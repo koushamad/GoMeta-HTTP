@@ -1724,19 +1724,6 @@ func TestLoggingIntegration_ComplexWorkflow(t *testing.T) {
 // Additional Coverage Tests for Uncovered Functions
 // ============================================================================
 
-// TestNoDependencies tests the NoDependencies helper function
-func TestNoDependencies(t *testing.T) {
-	deps := NoDependencies()
-
-	if deps == nil {
-		t.Fatal("NoDependencies should return non-nil slice")
-	}
-
-	if len(deps) != 0 {
-		t.Errorf("Expected empty slice, got %d elements", len(deps))
-	}
-}
-
 // TestGetAllStages tests retrieving all registered stages
 func TestGetAllStages(t *testing.T) {
 	cfg := DefaultConfig()

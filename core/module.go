@@ -51,15 +51,3 @@ const (
 	// metrics collection, performance profiling, debugging tools
 	PriorityLow = 3
 )
-
-// NoDependencies returns an empty dependency list for modules with no dependencies.
-// This is a convenience helper for clarity in module implementations.
-func NoDependencies() []string {
-	return []string{}
-}
-
-// DefaultPriority returns the default priority for modules that don't specify one.
-// Default is PriorityHigh, suitable for most core modules.
-func DefaultPriority() int {
-	return PriorityHigh
-}

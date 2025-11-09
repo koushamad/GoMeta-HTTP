@@ -226,14 +226,6 @@ func TestPriorityWithMultipleDependencies(t *testing.T) {
 	}
 }
 
-// TestDefaultPriorityFunction tests the DefaultPriority helper function
-func TestDefaultPriorityFunction(t *testing.T) {
-	priority := DefaultPriority()
-	if priority != PriorityHigh {
-		t.Errorf("DefaultPriority should return PriorityHigh (%d), got %d", PriorityHigh, priority)
-	}
-}
-
 // TestPriorityConstants tests that priority constants have expected values
 func TestPriorityConstants(t *testing.T) {
 	tests := []struct {
