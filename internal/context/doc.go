@@ -47,5 +47,4 @@
 //   - internal/config: Provides configuration access
 //   - log/slog: Structured logging
 //   - core/eventbus: Event pub/sub mechanism
-//
 package context

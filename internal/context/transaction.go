@@ -21,10 +21,10 @@ import (
 //	}
 //	tx.Commit()
 type Transaction struct {
-	ctx       *Context
-	changes   map[string]interface{}
-	mu        sync.Mutex
-	committed bool
+	ctx        *Context
+	changes    map[string]interface{}
+	mu         sync.Mutex
+	committed  bool
 	rolledback bool
 }
 
@@ -187,7 +187,7 @@ func (t *Transaction) Rollback() {
 	}
 
 	t.rolledback = true
-	t.changes = nil  // Clear staged changes
+	t.changes = nil // Clear staged changes
 }
 
 // IsCommitted returns true if the transaction has been committed.
