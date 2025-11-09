@@ -13,11 +13,11 @@ type coordinatorMockModule struct {
 	processFunc  func(*Context) error
 }
 
-func (m *coordinatorMockModule) Name() string                 { return m.name }
-func (m *coordinatorMockModule) DependsOn() []string          { return nil }
-func (m *coordinatorMockModule) Priority() int                { return PriorityNormal }
-func (m *coordinatorMockModule) Init(ctx *Context) error      { return nil }
-func (m *coordinatorMockModule) Shutdown(ctx *Context) error  { return nil }
+func (m *coordinatorMockModule) Name() string                { return m.name }
+func (m *coordinatorMockModule) DependsOn() []string         { return nil }
+func (m *coordinatorMockModule) Priority() int               { return PriorityNormal }
+func (m *coordinatorMockModule) Init(ctx *Context) error     { return nil }
+func (m *coordinatorMockModule) Shutdown(ctx *Context) error { return nil }
 func (m *coordinatorMockModule) Process(ctx *Context) error {
 	if m.processFunc != nil {
 		return m.processFunc(ctx)
