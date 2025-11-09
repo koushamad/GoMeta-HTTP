@@ -40,6 +40,11 @@ run_check() {
     fi
 }
 
+# Clean up generated artifacts
+echo "🧹 Cleaning generated artifacts..."
+rm -rf modules/generator/generated/post modules/generator/generated/user modules/generator/generated/migrations 2>/dev/null || true
+echo ""
+
 # 1. Format check (and auto-fix)
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "📝 Step 1: Code Formatting"
