@@ -8,29 +8,16 @@ import (
 
 // PluginModule integrates the PluginManager into GoMeta's module system
 type PluginModule struct {
+	*core.BaseModule
 	manager *PluginManager
 }
 
 // NewPluginModule creates a new plugin module instance
 func NewPluginModule() *PluginModule {
-	return &PluginModule{}
-}
-
-// Name returns the module name
-func (p *PluginModule) Name() string {
-	return "plugin"
-}
-
-// DependsOn returns the names of modules this module depends on
-// Plugin module has no dependencies - it can run independently
-func (p *PluginModule) DependsOn() []string {
-	return []string{}
-}
-
-// Priority returns the execution priority for this module
-// Plugin system has high priority (P1) as other modules may depend on plugins
-func (p *PluginModule) Priority() int {
-	return core.PriorityHigh
+	return &PluginModule{
+		BaseModule: core.NewBaseModule("plugin").
+			WithPriority(core.PriorityHigh),
+	}
 }
 
 // Init initializes the plugin module and creates the PluginManager

@@ -9,6 +9,7 @@ import (
 
 // PolicyModule implements the core policy infrastructure for GoMeta
 type PolicyModule struct {
+	*core.BaseModule
 	parser    *PolicyParser
 	engine    *PolicyEngine
 	store     *PolicyStore
@@ -18,24 +19,11 @@ type PolicyModule struct {
 
 // NewPolicyModule creates a new policy module instance
 func NewPolicyModule() *PolicyModule {
-	return &PolicyModule{}
-}
-
-// Name returns the module name
-func (p *PolicyModule) Name() string {
-	return "policy"
-}
-
-// DependsOn returns the names of modules this module depends on
-// Policy module depends on parser to extract struct metadata
-func (p *PolicyModule) DependsOn() []string {
-	return []string{"parser"}
-}
-
-// Priority returns the execution priority for this module
-// Policy is an extension module with normal priority (P2)
-func (p *PolicyModule) Priority() int {
-	return core.PriorityNormal
+	return &PolicyModule{
+		BaseModule: core.NewBaseModule("policy").
+			WithDependencies("parser").
+			WithPriority(core.PriorityNormal),
+	}
 }
 
 // Init initializes the policy module components
