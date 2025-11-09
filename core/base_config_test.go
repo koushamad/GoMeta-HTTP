@@ -175,7 +175,7 @@ func TestBaseConfigWithSetting(t *testing.T) {
 func TestBaseConfigMethodChaining(t *testing.T) {
 	cfg := NewBaseConfig().
 		WithEnabled(false).
-		WithTimeout(1 * time.Minute).
+		WithTimeout(1*time.Minute).
 		WithSettings(map[string]interface{}{"key": "value"}).
 		WithSetting("extra", "data")
 
@@ -345,7 +345,7 @@ func TestBaseConfigEmbedding(t *testing.T) {
 // TestBaseConfigConcurrentRead verifies thread-safety for concurrent reads
 func TestBaseConfigConcurrentRead(t *testing.T) {
 	cfg := NewBaseConfig().
-		WithTimeout(1 * time.Minute).
+		WithTimeout(1*time.Minute).
 		WithSetting("key1", "value1").
 		WithSetting("key2", "value2")
 

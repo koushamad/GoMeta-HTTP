@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
-	"github.com/kousha/gometa/internal/events"
 	"github.com/kousha/gometa/internal/config"
+	"github.com/kousha/gometa/internal/events"
 	"github.com/kousha/gometa/modules/parser"
 )
 
