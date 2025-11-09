@@ -75,6 +75,8 @@
 package runtime
 
 import (
+	"fmt"
+
 	"github.com/kousha/gometa/core"
 	internalconfig "github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/internal/pipeline"
@@ -214,14 +216,61 @@ func (r *Runtime) RegisterModule(module core.Module) error {
 //	    log.Fatalf("Runtime execution failed: %v", err)
 //	}
 func (r *Runtime) Run(ctx *core.Context) error {
-	// Implementation will be added in Task 1.9.3 (RegisterModule implementation)
-	// and Task 1.9.4 (Run implementation)
-	//
-	// Planned implementation:
-	//   1. Check if pipeline exists (staged execution)
-	//   2. If pipeline exists: execute via pipeline.Execute()
-	//   3. If no pipeline: execute modules directly in dependency order
-	//   4. Return any errors from execution
+	// Check if staged execution is enabled
+	if r.pipeline != nil {
+		// Execute via pipeline with stages
+		ctx.Logger.Info("executing runtime with staged pipeline")
+		return r.pipeline.Execute()
+	}
+
+	// Direct execution without stages
+	ctx.Logger.Info("executing runtime with direct module execution")
+
+	// Get execution order from registry via DAG topological sort
+	modules, err := r.registry.GetExecutionOrder()
+	if err != nil {
+		return fmt.Errorf("failed to resolve module execution order: %w", err)
+	}
+
+	// Handle empty registry (no modules registered)
+	if len(modules) == 0 {
+		ctx.Logger.Info("no modules registered, execution complete")
+		return nil
+	}
+
+	// Create executor for safe module execution with panic recovery
+	executor := NewExecutor()
+
+	// Execute each module in dependency order
+	for _, module := range modules {
+		ctx.Logger.Info("executing module", "module", module.Name())
+
+		// Execute module through complete lifecycle: Init → Process → Shutdown
+		metrics, err := executor.ExecuteModule(module, ctx)
+		if err != nil {
+			// Log execution failure with metrics
+			ctx.Logger.Error("module execution failed",
+				"module", module.Name(),
+				"error", err,
+				"duration", metrics.TotalDuration,
+				"init_duration", metrics.InitDuration,
+				"process_duration", metrics.ProcessDuration,
+				"shutdown_duration", metrics.ShutdownDuration)
+
+			// Stop execution on first error (fail-fast)
+			return fmt.Errorf("module '%s' execution failed: %w", module.Name(), err)
+		}
+
+		// Log successful execution with metrics
+		ctx.Logger.Info("module execution completed",
+			"module", module.Name(),
+			"duration", metrics.TotalDuration,
+			"init_duration", metrics.InitDuration,
+			"process_duration", metrics.ProcessDuration,
+			"shutdown_duration", metrics.ShutdownDuration)
+	}
+
+	ctx.Logger.Info("runtime execution completed successfully", "modules_executed", len(modules))
 	return nil
 }
 

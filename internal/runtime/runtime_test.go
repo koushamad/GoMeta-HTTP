@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -458,7 +459,7 @@ func TestRegisterModule_DependencyValidation(t *testing.T) {
 			expectError: false,
 		},
 		{
-			name:        "duplicate_registration",
+			name: "duplicate_registration",
 			setup: func(rt *Runtime) error {
 				return rt.RegisterModule(newMockModuleWithDeps("test", []string{}))
 			},
@@ -555,5 +556,455 @@ func TestRegisterModule_RegistryIntegration(t *testing.T) {
 		if module.Name() != expectedOrder[i] {
 			t.Errorf("Expected module %d to be '%s', got '%s'", i, expectedOrder[i], module.Name())
 		}
+	}
+}
+
+// Mock module that tracks execution order
+type trackingModule struct {
+	name         string
+	deps         []string
+	priority     int
+	executionLog *[]string
+}
+
+func newTrackingModule(name string, deps []string, log *[]string) *trackingModule {
+	return &trackingModule{
+		name:         name,
+		deps:         deps,
+		priority:     core.PriorityNormal,
+		executionLog: log,
+	}
+}
+
+func (m *trackingModule) Name() string                     { return m.name }
+func (m *trackingModule) DependsOn() []string              { return m.deps }
+func (m *trackingModule) Priority() int                    { return m.priority }
+func (m *trackingModule) Init(ctx *core.Context) error     { return nil }
+func (m *trackingModule) Shutdown(ctx *core.Context) error { return nil }
+
+func (m *trackingModule) Process(ctx *core.Context) error {
+	*m.executionLog = append(*m.executionLog, m.name)
+	return nil
+}
+
+// Mock module that fails during Init
+type failingInitModule struct {
+	name     string
+	deps     []string
+	priority int
+}
+
+func newFailingInitModule(name string) *failingInitModule {
+	return &failingInitModule{
+		name:     name,
+		deps:     []string{},
+		priority: core.PriorityNormal,
+	}
+}
+
+func (m *failingInitModule) Name() string                     { return m.name }
+func (m *failingInitModule) DependsOn() []string              { return m.deps }
+func (m *failingInitModule) Priority() int                    { return m.priority }
+func (m *failingInitModule) Shutdown(ctx *core.Context) error { return nil }
+
+func (m *failingInitModule) Init(ctx *core.Context) error {
+	return fmt.Errorf("init failed for %s", m.name)
+}
+
+func (m *failingInitModule) Process(ctx *core.Context) error {
+	return nil
+}
+
+// Mock module that fails during Process
+type failingProcessModule struct {
+	name     string
+	deps     []string
+	priority int
+}
+
+func newFailingProcessModule(name string, deps []string) *failingProcessModule {
+	return &failingProcessModule{
+		name:     name,
+		deps:     deps,
+		priority: core.PriorityNormal,
+	}
+}
+
+func (m *failingProcessModule) Name() string                     { return m.name }
+func (m *failingProcessModule) DependsOn() []string              { return m.deps }
+func (m *failingProcessModule) Priority() int                    { return m.priority }
+func (m *failingProcessModule) Init(ctx *core.Context) error     { return nil }
+func (m *failingProcessModule) Shutdown(ctx *core.Context) error { return nil }
+
+func (m *failingProcessModule) Process(ctx *core.Context) error {
+	return fmt.Errorf("process failed for %s", m.name)
+}
+
+// TestRun_NoModules verifies Run with no registered modules
+func TestRun_NoModules(t *testing.T) {
+	rt := createTestRuntime()
+	ctx := createTestContext()
+
+	err := rt.Run(ctx)
+
+	if err != nil {
+		t.Fatalf("Expected no error with no modules, got: %v", err)
+	}
+}
+
+// TestRun_SingleModule verifies Run with single module
+func TestRun_SingleModule(t *testing.T) {
+	rt := createTestRuntime()
+	ctx := createTestContext()
+
+	executionLog := []string{}
+	module := newTrackingModule("module-a", []string{}, &executionLog)
+
+	if err := rt.RegisterModule(module); err != nil {
+		t.Fatalf("Failed to register module: %v", err)
+	}
+
+	err := rt.Run(ctx)
+
+	if err != nil {
+		t.Fatalf("Expected no error, got: %v", err)
+	}
+
+	// Verify module was executed
+	if len(executionLog) != 1 {
+		t.Fatalf("Expected 1 execution, got %d", len(executionLog))
+	}
+	if executionLog[0] != "module-a" {
+		t.Errorf("Expected 'module-a' to execute, got '%s'", executionLog[0])
+	}
+}
+
+// TestRun_MultipleModulesInOrder verifies modules execute in dependency order
+func TestRun_MultipleModulesInOrder(t *testing.T) {
+	rt := createTestRuntime()
+	ctx := createTestContext()
+
+	executionLog := []string{}
+
+	// Create dependency chain: A → B → C
+	moduleA := newTrackingModule("module-a", []string{}, &executionLog)
+	moduleB := newTrackingModule("module-b", []string{"module-a"}, &executionLog)
+	moduleC := newTrackingModule("module-c", []string{"module-b"}, &executionLog)
+
+	// Register in correct order (dependencies first)
+	if err := rt.RegisterModule(moduleA); err != nil {
+		t.Fatalf("Failed to register module-a: %v", err)
+	}
+	if err := rt.RegisterModule(moduleB); err != nil {
+		t.Fatalf("Failed to register module-b: %v", err)
+	}
+	if err := rt.RegisterModule(moduleC); err != nil {
+		t.Fatalf("Failed to register module-c: %v", err)
+	}
+
+	err := rt.Run(ctx)
+
+	if err != nil {
+		t.Fatalf("Expected no error, got: %v", err)
+	}
+
+	// Verify execution order
+	if len(executionLog) != 3 {
+		t.Fatalf("Expected 3 executions, got %d", len(executionLog))
+	}
+
+	expectedOrder := []string{"module-a", "module-b", "module-c"}
+	for i, name := range executionLog {
+		if name != expectedOrder[i] {
+			t.Errorf("Expected module %d to be '%s', got '%s'", i, expectedOrder[i], name)
+		}
+	}
+}
+
+// TestRun_ComplexDependencyTree verifies complex dependency execution order
+func TestRun_ComplexDependencyTree(t *testing.T) {
+	rt := createTestRuntime()
+	ctx := createTestContext()
+
+	executionLog := []string{}
+
+	// Create complex tree:
+	//     A
+	//    / \
+	//   B   C
+	//    \ /
+	//     D
+	moduleA := newTrackingModule("module-a", []string{}, &executionLog)
+	moduleB := newTrackingModule("module-b", []string{"module-a"}, &executionLog)
+	moduleC := newTrackingModule("module-c", []string{"module-a"}, &executionLog)
+	moduleD := newTrackingModule("module-d", []string{"module-b", "module-c"}, &executionLog)
+
+	// Register modules
+	modules := []core.Module{moduleA, moduleB, moduleC, moduleD}
+	for _, module := range modules {
+		if err := rt.RegisterModule(module); err != nil {
+			t.Fatalf("Failed to register module '%s': %v", module.Name(), err)
+		}
+	}
+
+	err := rt.Run(ctx)
+
+	if err != nil {
+		t.Fatalf("Expected no error, got: %v", err)
+	}
+
+	// Verify all modules executed
+	if len(executionLog) != 4 {
+		t.Fatalf("Expected 4 executions, got %d", len(executionLog))
+	}
+
+	// Create position map
+	position := make(map[string]int)
+	for i, name := range executionLog {
+		position[name] = i
+	}
+
+	// Verify dependency order
+	if position["module-a"] >= position["module-b"] {
+		t.Error("module-a should execute before module-b")
+	}
+	if position["module-a"] >= position["module-c"] {
+		t.Error("module-a should execute before module-c")
+	}
+	if position["module-b"] >= position["module-d"] {
+		t.Error("module-b should execute before module-d")
+	}
+	if position["module-c"] >= position["module-d"] {
+		t.Error("module-c should execute before module-d")
+	}
+}
+
+// TestRun_ModuleInitFailure verifies Run stops on Init failure
+func TestRun_ModuleInitFailure(t *testing.T) {
+	rt := createTestRuntime()
+	ctx := createTestContext()
+
+	executionLog := []string{}
+
+	// Register modules: normal module, then failing module
+	moduleA := newTrackingModule("module-a", []string{}, &executionLog)
+	moduleB := newFailingInitModule("module-b")
+
+	if err := rt.RegisterModule(moduleA); err != nil {
+		t.Fatalf("Failed to register module-a: %v", err)
+	}
+	if err := rt.RegisterModule(moduleB); err != nil {
+		t.Fatalf("Failed to register module-b: %v", err)
+	}
+
+	err := rt.Run(ctx)
+
+	// Should return error
+	if err == nil {
+		t.Fatal("Expected error from Init failure, got nil")
+	}
+
+	// Error should mention the failing module
+	if !strings.Contains(err.Error(), "module-b") {
+		t.Errorf("Expected error to mention 'module-b', got: %v", err)
+	}
+
+	// module-a should have executed (it comes first)
+	if len(executionLog) != 1 || executionLog[0] != "module-a" {
+		t.Errorf("Expected module-a to execute, got: %v", executionLog)
+	}
+}
+
+// TestRun_ModuleProcessFailure verifies Run stops on Process failure
+func TestRun_ModuleProcessFailure(t *testing.T) {
+	rt := createTestRuntime()
+	ctx := createTestContext()
+
+	executionLog := []string{}
+
+	// Create dependency chain where middle module fails
+	moduleA := newTrackingModule("module-a", []string{}, &executionLog)
+	moduleB := newFailingProcessModule("module-b", []string{"module-a"})
+	moduleC := newTrackingModule("module-c", []string{"module-b"}, &executionLog)
+
+	if err := rt.RegisterModule(moduleA); err != nil {
+		t.Fatalf("Failed to register module-a: %v", err)
+	}
+	if err := rt.RegisterModule(moduleB); err != nil {
+		t.Fatalf("Failed to register module-b: %v", err)
+	}
+	if err := rt.RegisterModule(moduleC); err != nil {
+		t.Fatalf("Failed to register module-c: %v", err)
+	}
+
+	err := rt.Run(ctx)
+
+	// Should return error
+	if err == nil {
+		t.Fatal("Expected error from Process failure, got nil")
+	}
+
+	// Error should mention the failing module
+	if !strings.Contains(err.Error(), "module-b") {
+		t.Errorf("Expected error to mention 'module-b', got: %v", err)
+	}
+
+	// module-a should execute, module-c should not (because module-b failed)
+	if len(executionLog) != 1 {
+		t.Errorf("Expected only module-a to execute, got: %v", executionLog)
+	}
+	if len(executionLog) > 0 && executionLog[0] != "module-a" {
+		t.Errorf("Expected module-a to execute first, got '%s'", executionLog[0])
+	}
+}
+
+// TestRun_EmptyRegistry verifies Run with empty registry
+func TestRun_EmptyRegistry(t *testing.T) {
+	rt := createTestRuntime()
+	ctx := createTestContext()
+
+	// Run with no modules registered
+	err := rt.Run(ctx)
+
+	if err != nil {
+		t.Fatalf("Expected no error with empty registry, got: %v", err)
+	}
+}
+
+// TestRun_MultipleExecutions verifies Run can be called multiple times
+func TestRun_MultipleExecutions(t *testing.T) {
+	rt := createTestRuntime()
+
+	executionLog := []string{}
+	module := newTrackingModule("module-a", []string{}, &executionLog)
+
+	if err := rt.RegisterModule(module); err != nil {
+		t.Fatalf("Failed to register module: %v", err)
+	}
+
+	// Execute multiple times
+	for i := 0; i < 3; i++ {
+		ctx := createTestContext()
+		err := rt.Run(ctx)
+
+		if err != nil {
+			t.Fatalf("Run %d failed: %v", i+1, err)
+		}
+	}
+
+	// Verify module executed 3 times
+	if len(executionLog) != 3 {
+		t.Fatalf("Expected 3 executions, got %d", len(executionLog))
+	}
+}
+
+// Mock module that produces context data
+type producerModule struct {
+	name     string
+	priority int
+}
+
+func newProducerModule(name string) *producerModule {
+	return &producerModule{
+		name:     name,
+		priority: core.PriorityNormal,
+	}
+}
+
+func (m *producerModule) Name() string                     { return m.name }
+func (m *producerModule) DependsOn() []string              { return []string{} }
+func (m *producerModule) Priority() int                    { return m.priority }
+func (m *producerModule) Init(ctx *core.Context) error     { return nil }
+func (m *producerModule) Shutdown(ctx *core.Context) error { return nil }
+
+func (m *producerModule) Process(ctx *core.Context) error {
+	ctx.Set("test-key", "test-value")
+	return nil
+}
+
+// Mock module that consumes context data
+type consumerModule struct {
+	name          string
+	priority      int
+	consumedValue *string
+}
+
+func newConsumerModule(name string, consumedValue *string) *consumerModule {
+	return &consumerModule{
+		name:          name,
+		priority:      core.PriorityNormal,
+		consumedValue: consumedValue,
+	}
+}
+
+func (m *consumerModule) Name() string                     { return m.name }
+func (m *consumerModule) DependsOn() []string              { return []string{"producer"} }
+func (m *consumerModule) Priority() int                    { return m.priority }
+func (m *consumerModule) Init(ctx *core.Context) error     { return nil }
+func (m *consumerModule) Shutdown(ctx *core.Context) error { return nil }
+
+func (m *consumerModule) Process(ctx *core.Context) error {
+	value, ok := ctx.Get("test-key")
+	if !ok {
+		return fmt.Errorf("test-key not found in context")
+	}
+	*m.consumedValue = value.(string)
+	return nil
+}
+
+// TestRun_ContextDataFlow verifies context data flows between modules
+func TestRun_ContextDataFlow(t *testing.T) {
+	rt := createTestRuntime()
+	ctx := createTestContext()
+
+	var consumedValue string
+	producer := newProducerModule("producer")
+	consumer := newConsumerModule("consumer", &consumedValue)
+
+	if err := rt.RegisterModule(producer); err != nil {
+		t.Fatalf("Failed to register producer: %v", err)
+	}
+	if err := rt.RegisterModule(consumer); err != nil {
+		t.Fatalf("Failed to register consumer: %v", err)
+	}
+
+	err := rt.Run(ctx)
+
+	if err != nil {
+		t.Fatalf("Expected no error, got: %v", err)
+	}
+
+	// Verify data was passed through context
+	if consumedValue != "test-value" {
+		t.Errorf("Expected consumed value 'test-value', got '%s'", consumedValue)
+	}
+}
+
+// TestRun_NoStagedExecution verifies Run without pipeline (direct execution)
+func TestRun_NoStagedExecution(t *testing.T) {
+	rt := createTestRuntime()
+	ctx := createTestContext()
+
+	// Verify pipeline is nil (no stages)
+	if rt.pipeline != nil {
+		t.Fatal("Pipeline should be nil before UseStages()")
+	}
+
+	executionLog := []string{}
+	module := newTrackingModule("module-a", []string{}, &executionLog)
+
+	if err := rt.RegisterModule(module); err != nil {
+		t.Fatalf("Failed to register module: %v", err)
+	}
+
+	err := rt.Run(ctx)
+
+	if err != nil {
+		t.Fatalf("Expected no error, got: %v", err)
+	}
+
+	// Verify direct execution (not through pipeline)
+	if len(executionLog) != 1 {
+		t.Fatalf("Expected 1 execution, got %d", len(executionLog))
 	}
 }
