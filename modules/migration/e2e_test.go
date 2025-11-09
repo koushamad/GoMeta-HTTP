@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/migration"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -35,7 +36,7 @@ func TestE2E_Migration_FullPipeline(t *testing.T) {
 	t.Log("✓ Verified module metadata")
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -138,7 +139,7 @@ func TestE2E_Migration_MultipleMigrations(t *testing.T) {
 	t.Log("✓ Created migration module")
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -240,7 +241,7 @@ func TestE2E_Migration_PlanExecution(t *testing.T) {
 	t.Log("=== Testing Migration Plan Execution E2E ===")
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -336,7 +337,7 @@ func TestE2E_Migration_Events(t *testing.T) {
 	t.Log("✓ Created migration module")
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 

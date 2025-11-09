@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/parser"
 )
 
@@ -51,7 +52,7 @@ func TestPolicyModule_Priority(t *testing.T) {
 
 func TestPolicyModule_Lifecycle_Disabled(t *testing.T) {
 	// Test when policy system is disabled
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -89,7 +90,7 @@ func TestPolicyModule_Lifecycle_Disabled(t *testing.T) {
 
 func TestPolicyModule_Lifecycle_Enabled(t *testing.T) {
 	// Test full lifecycle when enabled
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -134,7 +135,7 @@ func TestPolicyModule_Lifecycle_Enabled(t *testing.T) {
 }
 
 func TestPolicyModule_Process_NoStructs(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -165,7 +166,7 @@ func TestPolicyModule_Process_NoStructs(t *testing.T) {
 }
 
 func TestPolicyModule_Process_WithStructs(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -288,7 +289,7 @@ func TestPolicyModule_Process_WithStructs(t *testing.T) {
 }
 
 func TestPolicyModule_Process_MissingParserOutput(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -310,7 +311,7 @@ func TestPolicyModule_Process_MissingParserOutput(t *testing.T) {
 }
 
 func TestPolicyModule_GetStore(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -331,7 +332,7 @@ func TestPolicyModule_GetStore(t *testing.T) {
 }
 
 func TestPolicyModule_GetEngine(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -352,7 +353,7 @@ func TestPolicyModule_GetEngine(t *testing.T) {
 }
 
 func TestPolicyModule_GetParser(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -373,7 +374,7 @@ func TestPolicyModule_GetParser(t *testing.T) {
 }
 
 func TestPolicyModule_EventPublishing(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 

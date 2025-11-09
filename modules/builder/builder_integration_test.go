@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 // TestBuilderIntegration_UnifiedBuild tests the buildUnified method with a real Go module
@@ -22,7 +23,7 @@ func TestBuilderIntegration_UnifiedBuild(t *testing.T) {
 	}
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Paths.Generated = moduleDir
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
@@ -107,7 +108,7 @@ func TestBuilderIntegration_PerTargetBuild(t *testing.T) {
 	}
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Paths.Generated = moduleDir
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
@@ -197,7 +198,7 @@ func TestBuilderIntegration_UnifiedWithVet(t *testing.T) {
 	}
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Paths.Generated = moduleDir
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
@@ -271,7 +272,7 @@ func TestBuilderIntegration_FullPipeline(t *testing.T) {
 	}
 
 	// Setup context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Paths.Generated = moduleDir
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
@@ -371,7 +372,7 @@ func TestBuilderIntegration_PerTargetWithCaching(t *testing.T) {
 	defer os.RemoveAll(artifactDir)
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Paths.Generated = moduleDir
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
@@ -448,7 +449,7 @@ func TestBuilderIntegration_UnifiedWithCaching(t *testing.T) {
 	defer os.RemoveAll(artifactDir)
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Paths.Generated = moduleDir
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)

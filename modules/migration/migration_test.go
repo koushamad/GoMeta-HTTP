@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 func TestNewMigrationModule(t *testing.T) {
@@ -52,7 +53,7 @@ func TestMigrationModulePriority(t *testing.T) {
 
 func TestMigrationModuleInit(t *testing.T) {
 	module := NewMigrationModule()
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -64,7 +65,7 @@ func TestMigrationModuleInit(t *testing.T) {
 
 func TestMigrationModuleProcess(t *testing.T) {
 	module := NewMigrationModule()
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -159,7 +160,7 @@ func TestMigrationModuleProcess(t *testing.T) {
 
 func TestMigrationModuleShutdown(t *testing.T) {
 	module := NewMigrationModule()
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -197,7 +198,7 @@ func TestMigrationModuleRegister(t *testing.T) {
 }
 
 func TestMigrationPlanExecute(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -259,7 +260,7 @@ func TestMigrationPlanExecute(t *testing.T) {
 }
 
 func TestMigrationPlanExecuteWithError(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -400,7 +401,7 @@ func TestMigrationPlanValidate(t *testing.T) {
 
 func TestMigrationSorting(t *testing.T) {
 	module := NewMigrationModule()
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 

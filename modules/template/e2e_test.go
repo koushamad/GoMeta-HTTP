@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/parser"
 	"github.com/kousha/gometa/modules/template"
 	"github.com/stretchr/testify/assert"
@@ -23,7 +24,7 @@ func TestE2E_Template_FullPipeline(t *testing.T) {
 	t.Log("=== Testing Template Full Pipeline E2E ===")
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -117,7 +118,7 @@ func TestE2E_Template_BuiltinTemplates(t *testing.T) {
 	tmpl := template.NewTemplateModule()
 
 	// Initialize
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 	require.NoError(t, tmpl.Init(ctx))
@@ -179,7 +180,7 @@ func TestE2E_Template_CustomTemplates(t *testing.T) {
 
 	// Create template module
 	tmpl := template.NewTemplateModule()
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 	require.NoError(t, tmpl.Init(ctx))
@@ -254,7 +255,7 @@ func TestE2E_Template_TemplateEngine(t *testing.T) {
 
 	// Create template module
 	tmpl := template.NewTemplateModule()
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 	require.NoError(t, tmpl.Init(ctx))

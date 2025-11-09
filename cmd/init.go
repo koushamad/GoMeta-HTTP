@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/scaffold"
 	"github.com/spf13/cobra"
 )
@@ -46,7 +47,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 	projectName := args[0]
 
 	// Initialize CLI output with logger
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	cli := core.NewCLIOutput(logger)
 

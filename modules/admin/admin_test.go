@@ -4,12 +4,13 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/parser"
 )
 
 // TestAdminModule_Init tests module initialization
 func TestAdminModule_Init(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -38,7 +39,7 @@ func TestAdminModule_Init(t *testing.T) {
 
 // TestAdminModule_InitWithInvalidConfig tests initialization with invalid config
 func TestAdminModule_InitWithInvalidConfig(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -57,7 +58,7 @@ func TestAdminModule_InitWithInvalidConfig(t *testing.T) {
 
 // TestAdminModule_Process tests processing of enriched structs
 func TestAdminModule_Process(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -142,7 +143,7 @@ func TestAdminModule_Process(t *testing.T) {
 
 // TestAdminModule_ProcessWithMissingParserData tests processing without parser data
 func TestAdminModule_ProcessWithMissingParserData(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -162,7 +163,7 @@ func TestAdminModule_ProcessWithMissingParserData(t *testing.T) {
 
 // TestAdminModule_ProcessWithInvalidParserData tests processing with invalid parser data
 func TestAdminModule_ProcessWithInvalidParserData(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -185,7 +186,7 @@ func TestAdminModule_ProcessWithInvalidParserData(t *testing.T) {
 
 // TestAdminModule_ProcessWithEmptyStructs tests processing with empty struct list
 func TestAdminModule_ProcessWithEmptyStructs(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -222,7 +223,7 @@ func TestAdminModule_ProcessWithEmptyStructs(t *testing.T) {
 
 // TestAdminModule_Shutdown tests module shutdown
 func TestAdminModule_Shutdown(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -270,7 +271,7 @@ func TestAdminModule_Priority(t *testing.T) {
 // DISABLED: TestAdminModule_EventPublishing tests event publishing during processing
 // FIXME: Event timing issues in tests - events may be async
 func _TestAdminModule_EventPublishing_DISABLED(t *testing.T) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 

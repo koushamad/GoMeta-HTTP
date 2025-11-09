@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/admin"
 	"github.com/kousha/gometa/modules/cli"
 	"github.com/kousha/gometa/modules/commandreg"
@@ -91,7 +92,7 @@ type Comment struct {
 	}
 
 	// Setup configuration
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/blogapp"
 	cfg.Project.Name = "blogapp"
 	cfg.Paths.Models = dirs["models"]
@@ -301,7 +302,7 @@ type Simple struct {
 		t.Fatalf("failed to write model file: %v", err)
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Paths.Models = modelDir
 
 	logger := core.NewLogger(cfg.Logging)
@@ -365,7 +366,7 @@ func TestCompletePipeline_ErrorPropagation(t *testing.T) {
 	tmpDir := t.TempDir()
 	nonExistentDir := filepath.Join(tmpDir, "does_not_exist")
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Paths.Models = nonExistentDir
 
 	logger := core.NewLogger(cfg.Logging)
@@ -400,7 +401,7 @@ type Test struct { ID uint }`), 0644); err != nil {
 		t.Fatalf("failed to write model file: %v", err)
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Paths.Models = modelDir
 
 	logger := core.NewLogger(cfg.Logging)

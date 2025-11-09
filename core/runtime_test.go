@@ -432,6 +432,7 @@ func TestNewRuntime_DefaultConfig(t *testing.T) {
 // TestNewRuntime_CustomConfig verifies Runtime with custom configuration.
 // Acceptance Criteria: AC-03
 func TestNewRuntime_CustomConfig(t *testing.T) {
+	pluginsPath := "/custom/plugins"
 	config := &Config{
 		Version: "1.0",
 		Project: ProjectConfig{
@@ -443,7 +444,7 @@ func TestNewRuntime_CustomConfig(t *testing.T) {
 			Models:    "/custom/models",
 			Generated: "/custom/generated",
 			Templates: "/custom/templates",
-			Plugins:   "/custom/plugins",
+			Plugins:   &pluginsPath,
 		},
 		Logging: LoggingConfig{
 			Level:  "info",
@@ -1470,7 +1471,8 @@ func TestLoggingIntegration_FullLifecycle(t *testing.T) {
 	config := DefaultConfig()
 	config.Logging.Level = "debug"
 	config.Logging.Format = "text"
-	config.Logging.Output = "stdout"
+	stdout := "stdout"
+	config.Logging.Output = &stdout
 
 	runtime := NewRuntime(config)
 
@@ -1590,7 +1592,8 @@ func TestLoggingIntegration_DifferentOutputs(t *testing.T) {
 	for _, output := range outputs {
 		t.Run(output, func(t *testing.T) {
 			config := DefaultConfig()
-			config.Logging.Output = output
+			outputCopy := output
+			config.Logging.Output = &outputCopy
 
 			runtime := NewRuntime(config)
 

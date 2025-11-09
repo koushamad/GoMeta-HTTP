@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 // TestDagIntegration tests the complete integration of the Dag module
@@ -19,7 +20,7 @@ func TestDagIntegration(t *testing.T) {
 	}
 
 	// Setup
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -56,7 +57,7 @@ func TestDagEndToEnd(t *testing.T) {
 		t.Skip("Skipping end-to-end test in short mode")
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -78,7 +79,7 @@ func TestDagEndToEnd(t *testing.T) {
 
 // BenchmarkDag benchmarks the module's performance
 func BenchmarkDag(b *testing.B) {
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 

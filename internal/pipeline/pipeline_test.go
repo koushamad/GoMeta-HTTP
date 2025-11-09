@@ -2,36 +2,11 @@ package pipeline
 
 import (
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/kousha/gometa/core"
 )
-
-// contains checks if a string contains a substring
-func contains(s, substr string) bool {
-	return strings.Contains(s, substr)
-}
-
-// mockModule is a test module implementation
-type mockModule struct {
-	name         string
-	processError error
-	processFunc  func(*core.Context) error
-}
-
-func (m *mockModule) Name() string                       { return m.name }
-func (m *mockModule) DependsOn() []string                { return nil }
-func (m *mockModule) Priority() int                      { return core.PriorityNormal }
-func (m *mockModule) Init(ctx *core.Context) error       { return nil }
-func (m *mockModule) Shutdown(ctx *core.Context) error   { return nil }
-func (m *mockModule) Process(ctx *core.Context) error {
-	if m.processFunc != nil {
-		return m.processFunc(ctx)
-	}
-	return m.processError
-}
 
 func TestNewPipeline(t *testing.T) {
 	cfg := core.DefaultConfig()
@@ -64,7 +39,7 @@ func TestPipeline_AddStage(t *testing.T) {
 	pipeline := NewPipeline("test", ctx)
 
 	module := &mockModule{name: "module"}
-	stage := core.NewStage("test-stage", []core.Module{module})
+	stage := NewStage("test-stage", []core.Module{module})
 
 	err := pipeline.AddStage(stage)
 	if err != nil {
@@ -83,7 +58,7 @@ func TestPipeline_GetStage(t *testing.T) {
 	pipeline := NewPipeline("test", ctx)
 
 	module := &mockModule{name: "module"}
-	stage := core.NewStage("findable", []core.Module{module})
+	stage := NewStage("findable", []core.Module{module})
 	pipeline.AddStage(stage)
 
 	found, ok := pipeline.GetStage("findable")
@@ -145,8 +120,8 @@ func TestPipeline_Execute_Success(t *testing.T) {
 	module1 := &mockModule{name: "module1"}
 	module2 := &mockModule{name: "module2"}
 
-	stage1 := core.NewStage("stage1", []core.Module{module1})
-	stage2 := core.NewStage("stage2", []core.Module{module2})
+	stage1 := NewStage("stage1", []core.Module{module1})
+	stage2 := NewStage("stage2", []core.Module{module2})
 
 	pipeline.AddStage(stage1)
 	pipeline.AddStage(stage2)
@@ -187,8 +162,8 @@ func TestPipeline_Execute_Failure(t *testing.T) {
 	module1 := &mockModule{name: "module1"}
 	module2 := &mockModule{name: "module2", processError: errors.New("stage 2 failed")}
 
-	stage1 := core.NewStage("stage1", []core.Module{module1})
-	stage2 := core.NewStage("stage2", []core.Module{module2})
+	stage1 := NewStage("stage1", []core.Module{module1})
+	stage2 := NewStage("stage2", []core.Module{module2})
 
 	pipeline.AddStage(stage1)
 	pipeline.AddStage(stage2)
@@ -227,7 +202,7 @@ func TestPipeline_Metrics(t *testing.T) {
 	pipeline := NewPipeline("test", ctx)
 
 	module := &mockModule{name: "module"}
-	stage := core.NewStage("stage", []core.Module{module})
+	stage := NewStage("stage", []core.Module{module})
 	pipeline.AddStage(stage)
 
 	pipeline.Execute()
@@ -252,7 +227,7 @@ func TestPipeline_Summary(t *testing.T) {
 	pipeline := NewPipeline("summary-test", ctx)
 
 	module := &mockModule{name: "module"}
-	stage := core.NewStage("stage", []core.Module{module})
+	stage := NewStage("stage", []core.Module{module})
 	pipeline.AddStage(stage)
 
 	pipeline.Execute()
@@ -287,7 +262,7 @@ func TestPipeline_Reset(t *testing.T) {
 	pipeline := NewPipeline("test", ctx)
 
 	module := &mockModule{name: "module"}
-	stage := core.NewStage("stage", []core.Module{module})
+	stage := NewStage("stage", []core.Module{module})
 	pipeline.AddStage(stage)
 
 	// Execute first time
@@ -336,7 +311,7 @@ func TestPipelineBuilder_WithStage(t *testing.T) {
 	ctx := core.NewContext(cfg, logger)
 
 	module := &mockModule{name: "module"}
-	stage := core.NewStage("custom", []core.Module{module})
+	stage := NewStage("custom", []core.Module{module})
 
 	pipeline, err := NewPipelineBuilder("test", ctx).
 		WithStage(stage).
@@ -445,7 +420,7 @@ func TestPipelineBuilder_WithCustomStage(t *testing.T) {
 	ctx := core.NewContext(cfg, logger)
 
 	module := &mockModule{name: "custom-module"}
-	hooks := &core.StageHooks{
+	hooks := &StageHooks{
 		BeforeStage: func(ctx *core.Context) error { return nil },
 	}
 
@@ -577,8 +552,8 @@ func TestPipelineBuilder_DuplicateStageError(t *testing.T) {
 
 	// Try to add two init stages (same name)
 	module := &mockModule{name: "module"}
-	stage1 := core.NewInitStage([]core.Module{module})
-	stage2 := core.NewInitStage([]core.Module{module})
+	stage1 := NewInitStage([]core.Module{module})
+	stage2 := NewInitStage([]core.Module{module})
 
 	_, err := NewPipelineBuilder("test", ctx).
 		WithStage(stage1).

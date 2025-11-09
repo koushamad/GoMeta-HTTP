@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 // LoadTest performs load testing on the GoMeta runtime
@@ -17,7 +18,7 @@ func TestLoadTest_ConcurrentModuleExecution(t *testing.T) {
 	}
 
 	// Create runtime with test config
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	runtime := core.NewRuntime(config)
 
 	// Register test modules
@@ -125,7 +126,7 @@ func TestLoadTest_MemoryUsage(t *testing.T) {
 		t.Skip("Skipping memory load test in short mode")
 	}
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	iterations := 10000
 
 	for i := 0; i < iterations; i++ {
@@ -146,7 +147,7 @@ func TestLoadTest_ContextStress(t *testing.T) {
 		t.Skip("Skipping context stress test in short mode")
 	}
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	ctx := core.NewContext(config, core.NewLogger(config.Logging))
 
 	concurrency := 1000
@@ -184,7 +185,7 @@ func TestLoadTest_EventBusStress(t *testing.T) {
 		t.Skip("Skipping event bus stress test in short mode")
 	}
 
-	config := core.DefaultConfig()
+	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
 	bus := core.NewEventBus(logger)
 

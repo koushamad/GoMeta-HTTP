@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 )
 
 // IntegrationTestEnvironment provides isolated test environment

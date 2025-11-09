@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/generator"
 	"github.com/kousha/gometa/modules/parser"
 	"github.com/kousha/gometa/modules/template"
@@ -53,7 +54,7 @@ func TestE2E_Generator_FullPipeline(t *testing.T) {
 	t.Log("✓ Verified module metadata")
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -197,7 +198,7 @@ func TestE2E_Generator_MultipleTargets(t *testing.T) {
 	t.Log("✓ Created generator with multiple targets")
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -305,7 +306,7 @@ func TestE2E_Generator_DryRunMode(t *testing.T) {
 	t.Log("✓ Created generator in dry run mode")
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 
@@ -404,7 +405,7 @@ func TestE2E_Generator_Events(t *testing.T) {
 	t.Log("✓ Created generator module")
 
 	// Create context
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	logger := core.NewLogger(cfg.Logging)
 	ctx := core.NewContext(cfg, logger)
 

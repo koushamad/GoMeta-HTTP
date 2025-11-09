@@ -43,7 +43,8 @@ func ExampleRuntime_Register() {
 	cfg.Paths.Models = "/tmp/models"
 	cfg.Paths.Generated = "/tmp/generated"
 	cfg.Paths.Templates = "/tmp/templates"
-	cfg.Paths.Plugins = "/tmp/plugins"
+	pluginsPath := "/tmp/plugins"
+	cfg.Paths.Plugins = &pluginsPath
 
 	// Create runtime
 	runtime := NewRuntime(cfg)
@@ -77,7 +78,8 @@ func ExampleRuntime_Run() {
 	cfg.Paths.Models = "/tmp/models"
 	cfg.Paths.Generated = "/tmp/generated"
 	cfg.Paths.Templates = "/tmp/templates"
-	cfg.Paths.Plugins = "/tmp/plugins"
+	pluginsPath := "/tmp/plugins"
+	cfg.Paths.Plugins = &pluginsPath
 
 	// Create runtime
 	runtime := NewRuntime(cfg)

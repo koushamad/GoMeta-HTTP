@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/admin"
 	"github.com/kousha/gometa/modules/cli"
 	"github.com/kousha/gometa/modules/parser"
@@ -52,7 +53,7 @@ type Product struct {
 	}
 
 	// Setup configuration
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = adminDir
@@ -157,7 +158,7 @@ type Order struct {
 		}
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = adminDir
@@ -217,7 +218,7 @@ type Task struct {
 		t.Fatalf("failed to write model file: %v", err)
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = cliDir
@@ -320,7 +321,7 @@ type Project struct {
 		}
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = cliDir
@@ -375,7 +376,7 @@ type Entity struct {
 		t.Fatalf("failed to write model file: %v", err)
 	}
 
-	cfg := core.DefaultConfig()
+	cfg := config.DefaultConfig()
 	cfg.Project.Module = "github.com/test/project"
 	cfg.Paths.Models = modelDir
 	cfg.Paths.Generated = adminDir
