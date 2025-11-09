@@ -197,7 +197,7 @@ func TestLoadTest_EventBusStress(t *testing.T) {
 
 	// Subscribe handlers
 	for i := 0; i < 10; i++ {
-		bus.Subscribe("test.event", func(event core.Event) {
+		bus.Subscribe("test.event", func(event events.Event) {
 			received.Add(1)
 		})
 	}
