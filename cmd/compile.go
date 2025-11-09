@@ -2,10 +2,10 @@ package cmd
 
 import (
 	"fmt"
-	"log/slog"
 
 	"github.com/kousha/gometa/core"
 	"github.com/kousha/gometa/internal/config"
+	"github.com/kousha/gometa/internal/runtime"
 	"github.com/kousha/gometa/modules/builder"
 	"github.com/kousha/gometa/modules/generator"
 	"github.com/kousha/gometa/modules/parser"
@@ -52,53 +52,44 @@ func runCompile(cmd *cobra.Command, args []string) error {
 	logger := core.NewLogger(config.Logging)
 
 	// Create runtime
-	runtime := core.NewRuntime(config)
+	rt := runtime.NewRuntime(config)
 
 	logger.Info("Starting code generation pipeline")
 
 	// Register modules in dependency order
 	// 1. Parser - parses models
-	if err := runtime.Register(parser.NewParser()); err != nil {
+	if err := rt.RegisterModule(parser.NewParser()); err != nil {
 		return fmt.Errorf("failed to register parser: %w", err)
 	}
 
 	// 2. Template - loads templates
-	if err := runtime.Register(template.NewTemplateModule()); err != nil {
+	if err := rt.RegisterModule(template.NewTemplateModule()); err != nil {
 		return fmt.Errorf("failed to register template module: %w", err)
 	}
 
 	// 3. Generator - generates code from templates
-	if err := runtime.Register(generator.New()); err != nil {
+	if err := rt.RegisterModule(generator.New()); err != nil {
 		return fmt.Errorf("failed to register generator: %w", err)
 	}
 
 	// 4. Route Generator - generates route registration for Echo
-	if err := runtime.Register(scaffold.NewRouteGenerator()); err != nil {
+	if err := rt.RegisterModule(scaffold.NewRouteGenerator()); err != nil {
 		return fmt.Errorf("failed to register route generator: %w", err)
 	}
 
 	// 5. Builder - builds executable (if enabled)
 	if !noBuild && !generateOnly {
-		if err := runtime.Register(builder.New()); err != nil {
+		if err := rt.RegisterModule(builder.New()); err != nil {
 			return fmt.Errorf("failed to register builder: %w", err)
 		}
 	}
 
-	// Initialize modules
-	if err := runtime.Init(); err != nil {
-		return fmt.Errorf("failed to initialize runtime: %w", err)
-	}
+	// Create context for execution
+	ctx := core.NewContext(config, logger)
 
-	// Run modules
-	if err := runtime.Run(); err != nil {
-		return fmt.Errorf("failed to run modules: %w", err)
-	}
-
-	// Shutdown
-	if err := runtime.Shutdown(); err != nil {
-		logger.Error("Failed to shutdown runtime",
-			slog.Any("error", err),
-		)
+	// Run the complete pipeline (handles Init -> Process -> Shutdown internally)
+	if err := rt.Run(ctx); err != nil {
+		return fmt.Errorf("pipeline execution failed: %w", err)
 	}
 
 	// Success message

@@ -1,9 +1,10 @@
-package context
+package context_test
 
 import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/context"
 	"log/slog"
 	"os"
 )
@@ -12,7 +13,7 @@ import (
 func TestContextSet(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	ctx.Set("test_key", "test_value")
 
@@ -25,7 +26,7 @@ func TestContextSet(t *testing.T) {
 func TestContextGet(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	ctx.Set("test_key", "test_value")
 	value, ok := ctx.Get("test_key")
@@ -42,7 +43,7 @@ func TestContextGet(t *testing.T) {
 func TestContextGetMissing(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	_, ok := ctx.Get("nonexistent")
 	if ok {
@@ -54,7 +55,7 @@ func TestContextGetMissing(t *testing.T) {
 func TestContextHas(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	ctx.Set("test_key", "test_value")
 
@@ -70,7 +71,7 @@ func TestContextHas(t *testing.T) {
 func TestContextDelete(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	ctx.Set("test_key", "test_value")
 	ctx.Delete("test_key")
@@ -84,7 +85,7 @@ func TestContextDelete(t *testing.T) {
 func TestContextMustGet(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	ctx.Set("test_key", 42)
 	value := ctx.MustGet("test_key")
@@ -98,7 +99,7 @@ func TestContextMustGet(t *testing.T) {
 func TestContextMustGetPanic(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	defer func() {
 		if r := recover(); r == nil {
@@ -113,7 +114,7 @@ func TestContextMustGetPanic(t *testing.T) {
 func TestContextGetString(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	ctx.Set("name", "test_name")
 	val, ok := ctx.GetString("name")
@@ -127,7 +128,7 @@ func TestContextGetString(t *testing.T) {
 func TestContextGetStringWrongType(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	ctx.Set("count", 42)
 	_, ok := ctx.GetString("count")
@@ -141,7 +142,7 @@ func TestContextGetStringWrongType(t *testing.T) {
 func TestContextGetInt(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	ctx.Set("count", 42)
 	val, ok := ctx.GetInt("count")
@@ -155,7 +156,7 @@ func TestContextGetInt(t *testing.T) {
 func TestContextGetBool(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	ctx.Set("enabled", true)
 	val, ok := ctx.GetBool("enabled")
@@ -169,7 +170,7 @@ func TestContextGetBool(t *testing.T) {
 func TestContextGetFloat64(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	ctx.Set("price", 99.99)
 	val, ok := ctx.GetFloat64("price")
@@ -183,7 +184,7 @@ func TestContextGetFloat64(t *testing.T) {
 func TestContextGetStringSlice(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tags := []string{"tag1", "tag2", "tag3"}
 	ctx.Set("tags", tags)
@@ -198,7 +199,7 @@ func TestContextGetStringSlice(t *testing.T) {
 func TestContextGetStringMap(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	metadata := map[string]interface{}{"key1": "value1", "key2": 42}
 	ctx.Set("metadata", metadata)
@@ -213,22 +214,22 @@ func TestContextGetStringMap(t *testing.T) {
 func TestTypedKeys(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	// Create typed keys
-	stringKey := NewKey[string]("test.string")
-	intKey := NewKey[int]("test.int")
+	stringKey := context.NewKey[string]("test.string")
+	intKey := context.NewKey[int]("test.int")
 
 	// Test SetTyped and GetTyped
-	SetTyped(ctx, stringKey, "typed_value")
-	SetTyped(ctx, intKey, 123)
+	context.SetTyped(ctx, stringKey, "typed_value")
+	context.SetTyped(ctx, intKey, 123)
 
-	strVal, ok := GetTyped(ctx, stringKey)
+	strVal, ok := context.GetTyped(ctx, stringKey)
 	if !ok || strVal != "typed_value" {
 		t.Errorf("GetTyped failed for string: expected 'typed_value', got '%s'", strVal)
 	}
 
-	intVal, ok := GetTyped(ctx, intKey)
+	intVal, ok := context.GetTyped(ctx, intKey)
 	if !ok || intVal != 123 {
 		t.Errorf("GetTyped failed for int: expected 123, got %d", intVal)
 	}
@@ -238,18 +239,18 @@ func TestTypedKeys(t *testing.T) {
 func TestTypedKeyHasDelete(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
-	key := NewKey[string]("test.key")
-	SetTyped(ctx, key, "value")
+	key := context.NewKey[string]("test.key")
+	context.SetTyped(ctx, key, "value")
 
-	if !HasTyped(ctx, key) {
+	if !context.HasTyped(ctx, key) {
 		t.Error("HasTyped returned false for existing key")
 	}
 
-	DeleteTyped(ctx, key)
+	context.DeleteTyped(ctx, key)
 
-	if HasTyped(ctx, key) {
+	if context.HasTyped(ctx, key) {
 		t.Error("HasTyped returned true after delete")
 	}
 }
@@ -258,7 +259,7 @@ func TestTypedKeyHasDelete(t *testing.T) {
 func TestTransaction(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 	tx.Set("key1", "value1")
@@ -283,7 +284,7 @@ func TestTransaction(t *testing.T) {
 func TestTransactionRollback(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 	tx.Set("key1", "value1")
@@ -299,7 +300,7 @@ func TestTransactionRollback(t *testing.T) {
 func TestTransactionReadYourWrites(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 	tx.Set("key1", "value1")
@@ -315,7 +316,7 @@ func TestTransactionReadYourWrites(t *testing.T) {
 func TestTransactionDelete(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	ctx.Set("key1", "value1")
 	tx := ctx.BeginTransaction()
@@ -334,7 +335,7 @@ func TestTransactionDelete(t *testing.T) {
 func TestTransactionDoubleCommit(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 	tx.Set("key1", "value1")
@@ -353,7 +354,7 @@ func TestTransactionDoubleCommit(t *testing.T) {
 func TestConcurrentContextAccess(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	done := make(chan bool)
 
@@ -379,7 +380,7 @@ func TestConcurrentContextAccess(t *testing.T) {
 
 // TestTypedKeyString tests Key.String() method
 func TestTypedKeyString(t *testing.T) {
-	key := NewKey[string]("test.key.name")
+	key := context.NewKey[string]("test.key.name")
 	if key.String() != "test.key.name" {
 		t.Errorf("Key.String() failed: expected 'test.key.name', got '%s'", key.String())
 	}
@@ -389,12 +390,12 @@ func TestTypedKeyString(t *testing.T) {
 func TestGetTypedWrongType(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	// Store int, try to retrieve as string
 	ctx.Set("value", 42)
-	key := NewKey[string]("value")
-	_, ok := GetTyped(ctx, key)
+	key := context.NewKey[string]("value")
+	_, ok := context.GetTyped(ctx, key)
 
 	if ok {
 		t.Error("GetTyped should return false for type mismatch")
@@ -405,7 +406,7 @@ func TestGetTypedWrongType(t *testing.T) {
 func TestTransactionHas(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 	tx.Set("key1", "value1")
@@ -422,7 +423,7 @@ func TestTransactionHas(t *testing.T) {
 func TestTransactionIsCommitted(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 
@@ -441,7 +442,7 @@ func TestTransactionIsCommitted(t *testing.T) {
 func TestTransactionIsRolledBack(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 
@@ -460,7 +461,7 @@ func TestTransactionIsRolledBack(t *testing.T) {
 func TestTransactionData(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 	tx.Set("key1", "value1")
@@ -480,7 +481,7 @@ func TestTransactionData(t *testing.T) {
 func TestTransactionSetAfterCommit(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 	tx.Commit()
@@ -498,7 +499,7 @@ func TestTransactionSetAfterCommit(t *testing.T) {
 func TestTransactionSetAfterRollback(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 	tx.Rollback()
@@ -516,7 +517,7 @@ func TestTransactionSetAfterRollback(t *testing.T) {
 func TestTransactionDeleteAfterCommit(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 	tx.Commit()
@@ -534,7 +535,7 @@ func TestTransactionDeleteAfterCommit(t *testing.T) {
 func TestTransactionDeleteAfterRollback(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 	tx.Rollback()
@@ -552,7 +553,7 @@ func TestTransactionDeleteAfterRollback(t *testing.T) {
 func TestTransactionCommitAfterRollback(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 	tx.Rollback()
@@ -567,7 +568,7 @@ func TestTransactionCommitAfterRollback(t *testing.T) {
 func TestTransactionRollbackAfterCommit(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	tx := ctx.BeginTransaction()
 	tx.Commit()
@@ -585,7 +586,7 @@ func TestTransactionRollbackAfterCommit(t *testing.T) {
 func TestGetStringMissing(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	_, ok := ctx.GetString("nonexistent")
 	if ok {
@@ -597,7 +598,7 @@ func TestGetStringMissing(t *testing.T) {
 func TestGetIntMissing(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	_, ok := ctx.GetInt("nonexistent")
 	if ok {
@@ -609,7 +610,7 @@ func TestGetIntMissing(t *testing.T) {
 func TestGetBoolMissing(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	_, ok := ctx.GetBool("nonexistent")
 	if ok {
@@ -621,7 +622,7 @@ func TestGetBoolMissing(t *testing.T) {
 func TestGetFloat64Missing(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	_, ok := ctx.GetFloat64("nonexistent")
 	if ok {
@@ -633,7 +634,7 @@ func TestGetFloat64Missing(t *testing.T) {
 func TestGetStringSliceMissing(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	_, ok := ctx.GetStringSlice("nonexistent")
 	if ok {
@@ -645,7 +646,7 @@ func TestGetStringSliceMissing(t *testing.T) {
 func TestGetStringMapMissing(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	_, ok := ctx.GetStringMap("nonexistent")
 	if ok {

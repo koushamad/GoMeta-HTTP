@@ -1,85 +1,56 @@
 package core
 
-import "fmt"
+import (
+	"log/slog"
 
-// ContextHelpers provides reusable context operations
-type ContextHelpers struct{}
+	internalconfig "github.com/kousha/gometa/internal/config"
+	internalcontext "github.com/kousha/gometa/internal/context"
+	"github.com/kousha/gometa/internal/logger"
+	"github.com/kousha/gometa/internal/output"
+)
 
-// GetStringOrDefault retrieves a string value from context with a default fallback
-func (h *ContextHelpers) GetStringOrDefault(ctx *Context, key string, defaultValue string) string {
-	value, ok := ctx.Get(key)
-	if !ok {
-		return defaultValue
-	}
+// Config is a type alias for backward compatibility.
+type Config = internalconfig.Config
 
-	str, ok := value.(string)
-	if !ok {
-		return defaultValue
-	}
-
-	return str
+// DefaultConfig returns the default configuration.
+// This is a compatibility helper that wraps internal/config.
+func DefaultConfig() *Config {
+	return internalconfig.DefaultConfig()
 }
 
-// MustGetString retrieves a string value from context or returns an error
-func (h *ContextHelpers) MustGetString(ctx *Context, key string) (string, error) {
-	value, ok := ctx.Get(key)
-	if !ok {
-		return "", fmt.Errorf("required key '%s' not found in context", key)
+// NewLogger creates a new logger from logging configuration.
+// This is a compatibility helper that wraps internal/logger.
+func NewLogger(config internalconfig.LoggingConfig) *slog.Logger {
+	output := "stdout"
+	if config.Output != nil {
+		output = *config.Output
 	}
 
-	str, ok := value.(string)
-	if !ok {
-		return "", fmt.Errorf("value for key '%s' is not a string", key)
+	loggerConfig := logger.Config{
+		Level:  config.Level,
+		Format: config.Format,
+		Output: output,
 	}
 
-	return str, nil
+	adapter := logger.New(loggerConfig)
+
+	// Extract the underlying *slog.Logger
+	if slogAdapter, ok := adapter.(*logger.SlogAdapter); ok {
+		return slogAdapter.Slog()
+	}
+
+	// Fallback: create a default logger
+	return slog.Default()
 }
 
-// GetBoolOrDefault retrieves a bool value from context with a default fallback
-func (h *ContextHelpers) GetBoolOrDefault(ctx *Context, key string, defaultValue bool) bool {
-	value, ok := ctx.Get(key)
-	if !ok {
-		return defaultValue
-	}
-
-	b, ok := value.(bool)
-	if !ok {
-		return defaultValue
-	}
-
-	return b
+// NewContext creates a new context with the provided config and logger.
+// This is a compatibility helper that wraps internal/context.
+func NewContext(config *internalconfig.Config, log *slog.Logger) *Context {
+	return internalcontext.NewContext(config, log)
 }
 
-// GetIntOrDefault retrieves an int value from context with a default fallback
-func (h *ContextHelpers) GetIntOrDefault(ctx *Context, key string, defaultValue int) int {
-	value, ok := ctx.Get(key)
-	if !ok {
-		return defaultValue
-	}
-
-	i, ok := value.(int)
-	if !ok {
-		return defaultValue
-	}
-
-	return i
+// NewCLIOutput creates a new CLI output formatter.
+// This is a compatibility helper that wraps internal/output.
+func NewCLIOutput(logger *slog.Logger) *output.CLIOutput {
+	return output.NewCLIOutput(logger)
 }
-
-// SetIfNotExists sets a value in context only if the key doesn't already exist
-func (h *ContextHelpers) SetIfNotExists(ctx *Context, key string, value interface{}) bool {
-	_, exists := ctx.Get(key)
-	if exists {
-		return false
-	}
-
-	ctx.Set(key, value)
-	return true
-}
-
-// NewContextHelpers creates a new context helpers instance
-func NewContextHelpers() *ContextHelpers {
-	return &ContextHelpers{}
-}
-
-// Global helpers instance for convenience
-var Helpers = NewContextHelpers()

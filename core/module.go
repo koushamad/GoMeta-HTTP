@@ -1,5 +1,13 @@
 package core
 
+import (
+	internalcontext "github.com/kousha/gometa/internal/context"
+)
+
+// Context is a type alias for backward compatibility.
+// The actual implementation is in internal/context.
+type Context = internalcontext.Context
+
 // Module defines the interface that all modules must implement
 type Module interface {
 	// Name returns the module name
@@ -51,15 +59,3 @@ const (
 	// metrics collection, performance profiling, debugging tools
 	PriorityLow = 3
 )
-
-// NoDependencies returns an empty dependency list for modules with no dependencies.
-// This is a convenience helper for clarity in module implementations.
-func NoDependencies() []string {
-	return []string{}
-}
-
-// DefaultPriority returns the default priority for modules that don't specify one.
-// Default is PriorityHigh, suitable for most core modules.
-func DefaultPriority() int {
-	return PriorityHigh
-}

@@ -1,54 +1,24 @@
 package core
 
-// Predefined lifecycle event names
-// These constants ensure type safety and prevent typos in event publishing
-// and subscription throughout the GoMeta pipeline
+// Event name constants for module lifecycle events.
+// These events are published by modules to the EventBus for coordination.
 
 const (
-	// Module lifecycle events - fired during module processing
+	// EventBeforeParse is published before parsing begins
+	EventBeforeParse = "parser.before"
 
-	// EventBeforeParse is published before the parser module starts processing
-	// Data payload: map with "model_dir" key
-	EventBeforeParse = "before.parse"
+	// EventAfterParse is published after parsing completes
+	EventAfterParse = "parser.after"
 
-	// EventAfterParse is published after parser completes successfully
-	// Data payload: parsed models array
-	EventAfterParse = "after.parse"
+	// EventBeforeGenerate is published before code generation begins
+	EventBeforeGenerate = "generator.before"
 
-	// EventBeforeGenerate is published before the generator module starts
-	// Data payload: map with generation configuration
-	EventBeforeGenerate = "before.generate"
+	// EventAfterGenerate is published after code generation completes
+	EventAfterGenerate = "generator.after"
 
-	// EventAfterGenerate is published after generator completes successfully
-	// Data payload: map with generated files information
-	EventAfterGenerate = "after.generate"
+	// EventBeforeBuild is published before building begins
+	EventBeforeBuild = "builder.before"
 
-	// EventBeforeBuild is published before the builder module starts
-	// Data payload: map with build configuration
-	EventBeforeBuild = "before.build"
-
-	// EventAfterBuild is published after builder completes successfully
-	// Data payload: map with build artifacts information
-	EventAfterBuild = "after.build"
-
-	// Module status events - fired during module lifecycle
-
-	// EventModuleError is published when any module encounters an error
-	// Data payload: error object or error message
-	EventModuleError = "module.error"
-
-	// EventModuleComplete is published when any module completes successfully
-	// Data payload: module name and execution duration
-	EventModuleComplete = "module.complete"
+	// EventAfterBuild is published after building completes
+	EventAfterBuild = "builder.after"
 )
-
-// Usage Example:
-//
-// Publishing an event:
-//   ctx.EventBus.Publish(core.EventAfterParse, "parser", models)
-//
-// Subscribing to an event:
-//   ctx.EventBus.Subscribe(core.EventAfterParse, func(event core.Event) {
-//       models := event.Data.([]Model)
-//       log.Printf("Received %d models", len(models))
-//   })

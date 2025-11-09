@@ -19,7 +19,7 @@ func (p *Parser) Name() string {
 
 // DependsOn returns the names of modules this module depends on
 func (p *Parser) DependsOn() []string {
-	return core.NoDependencies()
+	return []string{}
 }
 
 // Priority returns the execution priority for this module.

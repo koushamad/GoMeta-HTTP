@@ -1,0 +1,420 @@
+// Package runtime provides the core runtime orchestration for GoMeta.
+//
+// The Runtime manages the complete module lifecycle, coordinating module registration,
+// dependency resolution, pipeline execution, and staged processing. It serves as the
+// main entry point for executing GoMeta's modular code generation pipeline.
+//
+// Architecture Overview:
+//
+// The Runtime coordinates four key components:
+//   - Registry: Manages module registration and dependency resolution using DAG
+//   - Pipeline: Orchestrates stage-based execution with hooks and metrics
+//   - Stages: Logical groupings of modules (Init, Validate, Process, Finalize)
+//   - Config: Configuration data shared across all modules
+//
+// Execution Flow:
+//
+//  1. Module Registration Phase:
+//     - Modules are registered via RegisterModule()
+//     - Registry validates dependencies and builds DAG
+//     - Circular dependencies are detected and rejected
+//
+//  2. Pipeline Configuration Phase:
+//     - UseStages() enables staged execution (optional)
+//     - Modules are grouped into logical stages
+//     - Stage hooks can be configured for lifecycle events
+//
+//  3. Execution Phase:
+//     - Run() executes the complete pipeline
+//     - Modules execute in dependency order (topological sort)
+//     - Each module goes through: Init → Process → Shutdown
+//     - Context carries shared state between modules
+//
+// Example Usage:
+//
+//	// Create configuration and logger
+//	cfg := config.Load("gometa.yaml")
+//	logger := logger.New(cfg.Logging)
+//
+//	// Create runtime
+//	rt := runtime.NewRuntime(cfg, logger)
+//
+//	// Register modules (order doesn't matter - DAG handles it)
+//	rt.RegisterModule(parser.New())
+//	rt.RegisterModule(generator.New())
+//	rt.RegisterModule(builder.New())
+//
+//	// Optional: Enable staged execution
+//	rt.UseStages()
+//
+//	// Execute pipeline
+//	ctx := core.NewContext(cfg, logger)
+//	if err := rt.Run(ctx); err != nil {
+//	    log.Fatal(err)
+//	}
+//
+// Staged Execution:
+//
+// When UseStages() is enabled, modules are executed in logical stages:
+//
+//   - Init Stage: Setup and initialization modules
+//   - Validate Stage: Validation and verification modules
+//   - Process Stage: Core processing modules (parser, generator)
+//   - Finalize Stage: Cleanup and output modules
+//
+// Stages execute sequentially, with lifecycle hooks available at each transition:
+//   - BeforeStage: Called before stage execution
+//   - AfterStage: Called after successful stage completion
+//   - OnError: Called when a module in the stage fails
+//
+// Thread Safety:
+//
+// The Runtime is not thread-safe for concurrent registration. All modules
+// must be registered before calling Run(). The Run() method can be called
+// multiple times sequentially with different contexts.
+package runtime
+
+import (
+	"fmt"
+
+	"github.com/kousha/gometa/core"
+	internalconfig "github.com/kousha/gometa/internal/config"
+	"github.com/kousha/gometa/internal/pipeline"
+)
+
+// Runtime orchestrates the complete module lifecycle and execution pipeline.
+//
+// The Runtime is the main entry point for executing GoMeta's code generation
+// pipeline. It manages module registration, dependency resolution, and
+// coordinated execution through either direct module execution or staged
+// pipeline execution.
+//
+// Key Responsibilities:
+//   - Module registration and validation
+//   - Dependency resolution via DAG-based registry
+//   - Pipeline orchestration with stage support
+//   - Configuration management and distribution
+//
+// The Runtime coordinates between:
+//   - Registry (core.Registry): Module registration and DAG-based dependency resolution
+//   - Pipeline (internal/pipeline.Pipeline): Stage-based execution with hooks and metrics
+//   - Config (internal/config.Config): Configuration data shared across modules
+//
+// Fields are not directly exported. Use the provided methods to interact
+// with the runtime components.
+type Runtime struct {
+	// registry manages module registration and dependency resolution.
+	// Uses DAG (Directed Acyclic Graph) to ensure proper execution order.
+	registry *core.Registry
+
+	// pipeline orchestrates staged execution with lifecycle hooks.
+	// Only used when UseStages() is called to enable staged execution.
+	pipeline *pipeline.Pipeline
+
+	// stages contains the pipeline stages when staged execution is enabled.
+	// Each stage groups related modules and provides lifecycle hooks.
+	stages []*pipeline.Stage
+
+	// config holds the configuration data shared across all modules.
+	// Loaded from gometa.yaml and available in Context during execution.
+	config *internalconfig.Config
+}
+
+// NewRuntime creates a new Runtime instance with the provided configuration.
+//
+// The Runtime is initialized with:
+//   - Empty module registry (ready for registration)
+//   - No pipeline (created when UseStages() is called)
+//   - No stages (added when UseStages() is called)
+//   - Provided configuration (available to all modules)
+//
+// Parameters:
+//   - config: Configuration loaded from gometa.yaml (or defaults)
+//
+// Returns:
+//   - *Runtime: Initialized runtime ready for module registration
+//
+// Example:
+//
+//	cfg, err := config.Load("gometa.yaml")
+//	if err != nil {
+//	    log.Fatal(err)
+//	}
+//	rt := runtime.NewRuntime(cfg)
+func NewRuntime(config *internalconfig.Config) *Runtime {
+	return &Runtime{
+		registry: core.NewRegistry(),
+		pipeline: nil, // Created when UseStages() is called
+		stages:   make([]*pipeline.Stage, 0),
+		config:   config,
+	}
+}
+
+// RegisterModule registers a module with the runtime.
+//
+// Modules are registered with the internal registry, which performs:
+//   - Duplicate name detection (error if module already registered)
+//   - Self-reference validation (error if module depends on itself)
+//   - Dependency validation (error if dependency not registered)
+//   - DAG node creation for dependency resolution
+//
+// Module registration order does not matter. The registry's DAG automatically
+// determines the correct execution order based on dependencies declared in
+// DependsOn().
+//
+// Parameters:
+//   - module: Module implementing core.Module interface
+//
+// Returns:
+//   - error: Registration error (duplicate, self-reference, missing dependency)
+//
+// Example:
+//
+//	// Register modules in any order
+//	rt.RegisterModule(generator.New()) // Depends on "parser"
+//	rt.RegisterModule(parser.New())    // No dependencies
+//	rt.RegisterModule(builder.New())   // Depends on "generator"
+//
+// The registry will automatically order them: parser → generator → builder
+func (r *Runtime) RegisterModule(module core.Module) error {
+	return r.registry.Register(module)
+}
+
+// Run executes the complete runtime pipeline with the provided context.
+//
+// Execution behavior depends on whether staged execution is enabled:
+//
+// Without stages (default):
+//  1. Resolve module execution order via DAG topological sort
+//  2. Execute each module in dependency order: Init → Process → Shutdown
+//  3. Stop on first module failure
+//  4. Return error if any module fails
+//
+// With stages (UseStages() called):
+//  1. Execute pipeline with all configured stages
+//  2. Each stage executes its modules with lifecycle hooks
+//  3. Stages execute sequentially: Init → Validate → Process → Finalize
+//  4. Stop on first stage failure (unless OnError hook handles it)
+//  5. Return error if any stage fails
+//
+// The provided Context is shared across all modules and contains:
+//   - Config: Configuration from gometa.yaml
+//   - Logger: Structured logger for all modules
+//   - Data: Thread-safe key-value store for module communication
+//   - EventBus: Pub/sub event system for decoupled communication
+//
+// Parameters:
+//   - ctx: Shared context for all module execution
+//
+// Returns:
+//   - error: Execution error from modules, stages, or dependency resolution
+//
+// Example:
+//
+//	ctx := core.NewContext(cfg, logger)
+//	if err := rt.Run(ctx); err != nil {
+//	    log.Fatalf("Runtime execution failed: %v", err)
+//	}
+func (r *Runtime) Run(ctx *core.Context) error {
+	// Check if staged execution is enabled
+	if r.pipeline != nil {
+		// Execute via pipeline with stages
+		ctx.Logger.Info("executing runtime with staged pipeline")
+		return r.pipeline.Execute()
+	}
+
+	// Direct execution without stages
+	ctx.Logger.Info("executing runtime with direct module execution")
+
+	// Get execution order from registry via DAG topological sort
+	modules, err := r.registry.GetExecutionOrder()
+	if err != nil {
+		return fmt.Errorf("failed to resolve module execution order: %w", err)
+	}
+
+	// Handle empty registry (no modules registered)
+	if len(modules) == 0 {
+		ctx.Logger.Info("no modules registered, execution complete")
+		return nil
+	}
+
+	// Create executor for safe module execution with panic recovery
+	executor := NewExecutor()
+
+	// Execute each module in dependency order
+	for _, module := range modules {
+		ctx.Logger.Info("executing module", "module", module.Name())
+
+		// Execute module through complete lifecycle: Init → Process → Shutdown
+		metrics, err := executor.ExecuteModule(module, ctx)
+		if err != nil {
+			// Log execution failure with metrics
+			ctx.Logger.Error("module execution failed",
+				"module", module.Name(),
+				"error", err,
+				"duration", metrics.TotalDuration,
+				"init_duration", metrics.InitDuration,
+				"process_duration", metrics.ProcessDuration,
+				"shutdown_duration", metrics.ShutdownDuration)
+
+			// Stop execution on first error (fail-fast)
+			return fmt.Errorf("module '%s' execution failed: %w", module.Name(), err)
+		}
+
+		// Log successful execution with metrics
+		ctx.Logger.Info("module execution completed",
+			"module", module.Name(),
+			"duration", metrics.TotalDuration,
+			"init_duration", metrics.InitDuration,
+			"process_duration", metrics.ProcessDuration,
+			"shutdown_duration", metrics.ShutdownDuration)
+	}
+
+	ctx.Logger.Info("runtime execution completed successfully", "modules_executed", len(modules))
+	return nil
+}
+
+// UseStages enables staged pipeline execution and returns the Runtime for chaining.
+//
+// When staged execution is enabled:
+//   - A Pipeline is created with the runtime configuration
+//   - Standard stages are added: Init, Validate, Process, Finalize
+//   - Modules are grouped into stages based on their purpose
+//   - Each stage can have lifecycle hooks (BeforeStage, AfterStage, OnError)
+//
+// Staged execution provides:
+//   - Better error isolation (failure in one stage doesn't affect others)
+//   - Per-stage metrics and monitoring
+//   - Stage-specific recovery strategies
+//   - Clear separation of concerns (init vs process vs finalize)
+//
+// This method is optional. If not called, modules execute directly in
+// dependency order without stage groupings.
+//
+// Returns:
+//   - *Runtime: The same runtime instance (for method chaining)
+//
+// Example:
+//
+//	rt := runtime.NewRuntime(cfg)
+//	rt.RegisterModule(parser.New())
+//	rt.RegisterModule(generator.New())
+//	rt.UseStages() // Enable staged execution
+//	rt.Run(ctx)    // Executes via pipeline with stages
+//
+// Method Chaining Example:
+//
+//	err := runtime.NewRuntime(cfg).
+//	    RegisterModule(parser.New()).
+//	    RegisterModule(generator.New()).
+//	    UseStages().
+//	    Run(ctx)
+func (r *Runtime) UseStages() *Runtime {
+	// Create logger for pipeline context
+	logger := core.NewLogger(r.config.Logging)
+
+	// Create context for pipeline execution
+	// Note: core.Config is an alias for internalconfig.Config, so we can use r.config directly
+	ctx := core.NewContext(r.config, logger)
+
+	// Create pipeline with name and context
+	r.pipeline = pipeline.NewPipeline("gometa-pipeline", ctx)
+
+	// Get all registered modules
+	allModules := r.registry.All()
+
+	// Categorize modules by priority into stage groups
+	// PriorityCritical (0) → Init
+	// PriorityHigh (1) → Validate
+	// PriorityNormal (2) → Process
+	// PriorityLow (3) → Finalize
+	initModules := make([]core.Module, 0)
+	validateModules := make([]core.Module, 0)
+	processModules := make([]core.Module, 0)
+	finalizeModules := make([]core.Module, 0)
+
+	for _, module := range allModules {
+		switch module.Priority() {
+		case core.PriorityCritical:
+			initModules = append(initModules, module)
+		case core.PriorityHigh:
+			validateModules = append(validateModules, module)
+		case core.PriorityNormal:
+			processModules = append(processModules, module)
+		case core.PriorityLow:
+			finalizeModules = append(finalizeModules, module)
+		default:
+			// Default to Process stage for unknown priorities
+			processModules = append(processModules, module)
+		}
+	}
+
+	// Create standard stages (empty stages are allowed)
+	initStage := pipeline.NewInitStage(initModules)
+	validateStage := pipeline.NewValidateStage(validateModules)
+	processStage := pipeline.NewProcessStage(processModules)
+	finalizeStage := pipeline.NewFinalizeStage(finalizeModules)
+
+	// Add stages to pipeline in execution order
+	r.pipeline.AddStage(initStage)
+	r.pipeline.AddStage(validateStage)
+	r.pipeline.AddStage(processStage)
+	r.pipeline.AddStage(finalizeStage)
+
+	// Store stages for external access
+	r.stages = []*pipeline.Stage{initStage, validateStage, processStage, finalizeStage}
+
+	// Return runtime for method chaining
+	return r
+}
+
+// GetRegistry returns the internal module registry.
+//
+// The registry provides access to:
+//   - Registered modules (via Get, All)
+//   - Execution order (via GetExecutionOrder)
+//   - Parallel groups (via GetParallelGroups)
+//   - Dependency validation (via Validate)
+//
+// This method is useful for:
+//   - Inspecting registered modules
+//   - Debugging dependency resolution
+//   - Building custom execution strategies
+//   - Testing and validation
+//
+// Returns:
+//   - *core.Registry: The internal module registry
+//
+// Example:
+//
+//	registry := rt.GetRegistry()
+//	modules := registry.All()
+//	for _, module := range modules {
+//	    fmt.Printf("Module: %s\n", module.Name())
+//	}
+func (r *Runtime) GetRegistry() *core.Registry {
+	return r.registry
+}
+
+// GetPipeline returns the internal pipeline (if staged execution is enabled).
+//
+// The pipeline provides access to:
+//   - Stage management (GetStage, AllStages)
+//   - Execution metrics (Metrics)
+//   - Pipeline summary (Summary)
+//   - Pipeline reset (Reset)
+//
+// This method returns nil if UseStages() has not been called.
+//
+// Returns:
+//   - *pipeline.Pipeline: The internal pipeline, or nil if not using stages
+//
+// Example:
+//
+//	if pipeline := rt.GetPipeline(); pipeline != nil {
+//	    metrics := pipeline.Metrics()
+//	    fmt.Printf("Stages executed: %d\n", metrics.SuccessfulStages)
+//	}
+func (r *Runtime) GetPipeline() *pipeline.Pipeline {
+	return r.pipeline
+}

@@ -9,6 +9,8 @@ import (
 
 	"github.com/kousha/gometa/core"
 	"github.com/kousha/gometa/internal/config"
+	"github.com/kousha/gometa/internal/events"
+	"github.com/kousha/gometa/internal/runtime"
 )
 
 // LoadTest performs load testing on the GoMeta runtime
@@ -19,20 +21,19 @@ func TestLoadTest_ConcurrentModuleExecution(t *testing.T) {
 
 	// Create runtime with test config
 	config := config.DefaultConfig()
-	runtime := core.NewRuntime(config)
+	rt := runtime.NewRuntime(config)
 
 	// Register test modules
 	for i := 0; i < 10; i++ {
 		module := NewLoadTestModule(fmt.Sprintf("module-%d", i))
-		if err := runtime.Register(module); err != nil {
+		if err := rt.RegisterModule(module); err != nil {
 			t.Fatalf("Failed to register module: %v", err)
 		}
 	}
 
-	// Initialize runtime
-	if err := runtime.Init(); err != nil {
-		t.Fatalf("Failed to initialize runtime: %v", err)
-	}
+	// Create context for runtime
+	logger := core.NewLogger(config.Logging)
+	ctx := core.NewContext(config, logger)
 
 	// Run load test
 	concurrency := 100
@@ -48,7 +49,7 @@ func TestLoadTest_ConcurrentModuleExecution(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for j := 0; j < iterations/concurrency; j++ {
-				if err := runtime.Run(); err != nil {
+				if err := rt.Run(ctx); err != nil {
 					errors.Add(1)
 				} else {
 					successes.Add(1)
@@ -130,12 +131,13 @@ func TestLoadTest_MemoryUsage(t *testing.T) {
 	iterations := 10000
 
 	for i := 0; i < iterations; i++ {
-		runtime := core.NewRuntime(config)
+		rt := runtime.NewRuntime(config)
 		module := NewLoadTestModule(fmt.Sprintf("module-%d", i))
-		runtime.Register(module)
-		runtime.Init()
-		runtime.Run()
-		runtime.Shutdown()
+		rt.RegisterModule(module)
+
+		logger := core.NewLogger(config.Logging)
+		ctx := core.NewContext(config, logger)
+		rt.Run(ctx)
 	}
 
 	t.Logf("Completed %d iterations without memory issues", iterations)
@@ -187,7 +189,7 @@ func TestLoadTest_EventBusStress(t *testing.T) {
 
 	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
-	bus := core.NewEventBus(logger)
+	bus := events.NewEventBus(logger)
 
 	concurrency := 100
 	eventsPerGoroutine := 1000
@@ -195,7 +197,7 @@ func TestLoadTest_EventBusStress(t *testing.T) {
 
 	// Subscribe handlers
 	for i := 0; i < 10; i++ {
-		bus.Subscribe("test.event", func(event core.Event) {
+		bus.Subscribe("test.event", func(event events.Event) {
 			received.Add(1)
 		})
 	}
