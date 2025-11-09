@@ -310,14 +310,61 @@ func (r *Runtime) Run(ctx *core.Context) error {
 //	    UseStages().
 //	    Run(ctx)
 func (r *Runtime) UseStages() *Runtime {
-	// Implementation will be added in Task 1.9.6 (UseStages implementation)
-	//
-	// Planned implementation:
-	//   1. Create Pipeline with configuration
-	//   2. Create standard stages (Init, Validate, Process, Finalize)
-	//   3. Add stages to pipeline
-	//   4. Store stages in r.stages
-	//   5. Return r for chaining
+	// Create logger for pipeline context
+	logger := core.NewLogger(r.config.Logging)
+
+	// Create context for pipeline execution
+	// Note: core.Config is an alias for internalconfig.Config, so we can use r.config directly
+	ctx := core.NewContext(r.config, logger)
+
+	// Create pipeline with name and context
+	r.pipeline = pipeline.NewPipeline("gometa-pipeline", ctx)
+
+	// Get all registered modules
+	allModules := r.registry.All()
+
+	// Categorize modules by priority into stage groups
+	// PriorityCritical (0) → Init
+	// PriorityHigh (1) → Validate
+	// PriorityNormal (2) → Process
+	// PriorityLow (3) → Finalize
+	initModules := make([]core.Module, 0)
+	validateModules := make([]core.Module, 0)
+	processModules := make([]core.Module, 0)
+	finalizeModules := make([]core.Module, 0)
+
+	for _, module := range allModules {
+		switch module.Priority() {
+		case core.PriorityCritical:
+			initModules = append(initModules, module)
+		case core.PriorityHigh:
+			validateModules = append(validateModules, module)
+		case core.PriorityNormal:
+			processModules = append(processModules, module)
+		case core.PriorityLow:
+			finalizeModules = append(finalizeModules, module)
+		default:
+			// Default to Process stage for unknown priorities
+			processModules = append(processModules, module)
+		}
+	}
+
+	// Create standard stages (empty stages are allowed)
+	initStage := pipeline.NewInitStage(initModules)
+	validateStage := pipeline.NewValidateStage(validateModules)
+	processStage := pipeline.NewProcessStage(processModules)
+	finalizeStage := pipeline.NewFinalizeStage(finalizeModules)
+
+	// Add stages to pipeline in execution order
+	r.pipeline.AddStage(initStage)
+	r.pipeline.AddStage(validateStage)
+	r.pipeline.AddStage(processStage)
+	r.pipeline.AddStage(finalizeStage)
+
+	// Store stages for external access
+	r.stages = []*pipeline.Stage{initStage, validateStage, processStage, finalizeStage}
+
+	// Return runtime for method chaining
 	return r
 }
 
