@@ -83,8 +83,8 @@ func TestDefaultConfig(t *testing.T) {
 	}
 
 	// Check paths defaults
-	if config.Paths.Models != "./app" {
-		t.Errorf("Expected models path './app', got %s", config.Paths.Models)
+	if config.Paths.Models != "./app/models" {
+		t.Errorf("Expected models path './app/models', got %s", config.Paths.Models)
 	}
 	if config.Paths.Generated != "./generated" {
 		t.Errorf("Expected generated path './generated', got %s", config.Paths.Generated)
@@ -330,8 +330,8 @@ func TestLoadConfigWithDefaults(t *testing.T) {
 	if config.Project.Name != "gometa" {
 		t.Errorf("Expected project name 'gometa', got %s", config.Project.Name)
 	}
-	if config.Paths.Models != "./app" {
-		t.Errorf("Expected models path './app', got %s", config.Paths.Models)
+	if config.Paths.Models != "./app/models" {
+		t.Errorf("Expected models path './app/models', got %s", config.Paths.Models)
 	}
 }
 
@@ -809,8 +809,8 @@ func TestConfigWatch(t *testing.T) {
 		t.Fatal("Expected error from unimplemented Watch function")
 	}
 
-	// Verify the error message
-	expectedMsg := "configuration watching not yet implemented"
+	// Verify the error message (config package returns metadata error)
+	expectedMsg := "cannot watch config: metadata not set (was config loaded via Load()?)"
 	if err.Error() != expectedMsg {
 		t.Errorf("Expected error message '%s', got '%s'", expectedMsg, err.Error())
 	}
