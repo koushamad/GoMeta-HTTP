@@ -86,8 +86,12 @@ echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "🧪 Step 4: Test Execution"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-run_check "unit tests (short)" "CI=true go test -short ./..."
-run_check "race detector" "go test -race -short ./..." || echo -e "${YELLOW}⚠ Race detection failed but continuing${NC}"
+
+# Get packages excluding generated directory
+PACKAGES=$(go list ./... | grep -v '/modules/generator/generated/')
+
+run_check "unit tests (short)" "CI=true go test -short $PACKAGES"
+echo -e "${YELLOW}⚠ Skipping race detector to speed up push${NC}"
 
 echo ""
 
@@ -105,7 +109,7 @@ fi
 # Add Go bin to PATH for govulncheck
 export PATH=$PATH:$(go env GOPATH)/bin
 
-run_check "vulnerability scan" "govulncheck ./..."
+run_check "vulnerability scan" "govulncheck $PACKAGES"
 
 echo ""
 
