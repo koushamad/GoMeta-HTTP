@@ -227,9 +227,16 @@ func TestConfigWatch_ReloadMetrics(t *testing.T) {
 
 	time.Sleep(100 * time.Millisecond)
 	os.WriteFile(cfgFile, []byte(makeConfig(tmpDir, "2.0.0")), 0644)
-	time.Sleep(600 * time.Millisecond)
 
-	cnt, errs, last = cfg.ReloadMetrics()
+	// Wait for watcher to detect change with retry logic (up to 1 second)
+	for i := 0; i < 10; i++ {
+		time.Sleep(100 * time.Millisecond)
+		cnt, errs, last = cfg.ReloadMetrics()
+		if cnt > 0 && !last.IsZero() {
+			break
+		}
+	}
+
 	if cnt != 1 || last.IsZero() {
 		t.Errorf("metrics: count=%d, last=%v", cnt, last)
 	}
