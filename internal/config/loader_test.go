@@ -42,6 +42,11 @@ plugins:
 	os.MkdirAll(filepath.Join(tmpDir, "templates"), 0755)
 	os.MkdirAll(filepath.Join(tmpDir, "plugins"), 0755)
 
+	// Change to tmpDir so relative paths work
+	originalWD, _ := os.Getwd()
+	os.Chdir(tmpDir)
+	defer os.Chdir(originalWD)
+
 	// Load the config
 	cfg, err := Load(configPath)
 	if err != nil {
@@ -186,6 +191,11 @@ plugins:
 	os.MkdirAll(filepath.Join(tmpDir, "templates"), 0755)
 	os.MkdirAll(filepath.Join(tmpDir, "plugins"), 0755)
 
+	// Change to tmpDir so relative paths work
+	originalWD, _ := os.Getwd()
+	os.Chdir(tmpDir)
+	defer os.Chdir(originalWD)
+
 	// Set environment variable
 	os.Setenv("GOMETA_PROJECT_NAME", "env-override-app")
 	defer os.Unsetenv("GOMETA_PROJECT_NAME")
@@ -244,6 +254,11 @@ func TestLoadJSON(t *testing.T) {
 	os.MkdirAll(filepath.Join(tmpDir, "generated"), 0755)
 	os.MkdirAll(filepath.Join(tmpDir, "templates"), 0755)
 	os.MkdirAll(filepath.Join(tmpDir, "plugins"), 0755)
+
+	// Change to tmpDir so relative paths work
+	originalWD, _ := os.Getwd()
+	os.Chdir(tmpDir)
+	defer os.Chdir(originalWD)
 
 	cfg, err := Load(configPath)
 	if err != nil {
