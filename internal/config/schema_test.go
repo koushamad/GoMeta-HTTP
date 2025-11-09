@@ -34,6 +34,12 @@ func overlappingPaths() *Config {
 
 // TestValidate tests the main Validate() function
 func TestValidate(t *testing.T) {
+	// Create required directories for validation
+	os.MkdirAll("./templates", 0755)
+	os.MkdirAll("./plugins", 0755)
+	os.MkdirAll("./app/models", 0755)
+	os.MkdirAll("./generated", 0755)
+
 	tests := []struct {
 		name        string
 		config      *Config

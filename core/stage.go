@@ -7,17 +7,21 @@ import (
 	"time"
 )
 
-// StageHooks defines callback functions for stage lifecycle events
+// StageHooks defines callback functions for stage lifecycle events.
+// All hooks are optional and will only be called if non-nil.
 type StageHooks struct {
 	// BeforeStage is called before executing the stage's modules
 	BeforeStage func(ctx *Context) error
 	// AfterStage is called after successfully executing all the stage's modules
 	AfterStage func(ctx *Context) error
 	// OnError is called when a module in the stage fails
+	// If OnError returns nil, the stage continues with the next module
+	// If OnError returns an error, the stage stops and fails
 	OnError func(ctx *Context, err error) error
 }
 
-// StageMetrics tracks execution statistics for a stage
+// StageMetrics tracks execution statistics for a stage.
+// All fields are thread-safe and can be accessed concurrently.
 type StageMetrics struct {
 	Name            string
 	Status          StageStatus
@@ -47,7 +51,9 @@ const (
 	StageSkipped StageStatus = "skipped"
 )
 
-// Stage represents a logical pipeline stage containing multiple modules
+// Stage represents a logical pipeline stage containing multiple modules.
+// Stages execute modules sequentially and track execution metrics.
+// All Stage methods are thread-safe and can be called from multiple goroutines.
 type Stage struct {
 	name    string
 	modules []Module
@@ -57,7 +63,8 @@ type Stage struct {
 	mu      sync.RWMutex
 }
 
-// NewStage creates a new pipeline stage with the given name and modules
+// NewStage creates a new pipeline stage with the given name and modules.
+// The stage is enabled by default and has no hooks configured.
 func NewStage(name string, modules []Module) *Stage {
 	return &Stage{
 		name:    name,
@@ -158,8 +165,16 @@ func (s *Stage) Metrics() StageMetrics {
 	}
 }
 
-// Execute runs the stage's lifecycle: BeforeStage hook -> modules -> AfterStage hook
-// If any module fails, the OnError hook is called and the stage stops
+// Execute runs the stage's lifecycle:
+//  1. Check if stage is enabled (skip if disabled)
+//  2. Execute BeforeStage hook (fail if error)
+//  3. Execute each module sequentially:
+//     - Call module.Process(ctx)
+//     - On error: call OnError hook (continue if returns nil, fail if returns error)
+//  4. Execute AfterStage hook (fail if error)
+//  5. Update metrics and return
+//
+// Returns error if any hook or module fails (unless OnError hook handles it)
 func (s *Stage) Execute(ctx *Context) error {
 	s.mu.Lock()
 	if !s.enabled {
@@ -269,144 +284,4 @@ func (s *Stage) Execute(ctx *Context) error {
 
 	ctx.Logger.Info("Stage completed successfully", slog.String("stage", s.name), slog.Duration("duration", s.metrics.Duration))
 	return nil
-}
-
-// StageManager manages a collection of pipeline stages
-type StageManager struct {
-	stages  []*Stage
-	metrics map[string]*StageMetrics
-	mu      sync.RWMutex
-}
-
-// NewStageManager creates a new stage manager
-func NewStageManager() *StageManager {
-	return &StageManager{
-		stages:  make([]*Stage, 0),
-		metrics: make(map[string]*StageMetrics),
-	}
-}
-
-// AddStage adds a stage to the manager
-func (sm *StageManager) AddStage(stage *Stage) error {
-	if stage == nil {
-		return fmt.Errorf("cannot add nil stage")
-	}
-
-	sm.mu.Lock()
-	defer sm.mu.Unlock()
-
-	// Check for duplicate stage names
-	for _, existing := range sm.stages {
-		if existing.Name() == stage.Name() {
-			return fmt.Errorf("stage with name '%s' already registered", stage.Name())
-		}
-	}
-
-	sm.stages = append(sm.stages, stage)
-	return nil
-}
-
-// GetStage retrieves a stage by name
-func (sm *StageManager) GetStage(name string) (*Stage, bool) {
-	sm.mu.RLock()
-	defer sm.mu.RUnlock()
-
-	for _, stage := range sm.stages {
-		if stage.Name() == name {
-			return stage, true
-		}
-	}
-	return nil, false
-}
-
-// AllStages returns all registered stages
-func (sm *StageManager) AllStages() []*Stage {
-	sm.mu.RLock()
-	defer sm.mu.RUnlock()
-
-	stages := make([]*Stage, len(sm.stages))
-	copy(stages, sm.stages)
-	return stages
-}
-
-// ExecuteAll executes all enabled stages sequentially
-// Returns error if any stage fails (unless error is handled by that stage's OnError hook)
-func (sm *StageManager) ExecuteAll(ctx *Context) error {
-	stages := sm.AllStages()
-
-	for _, stage := range stages {
-		ctx.Logger.Info("Starting stage", slog.String("stage", stage.Name()))
-
-		if err := stage.Execute(ctx); err != nil {
-			ctx.Logger.Error("Stage execution failed", slog.String("stage", stage.Name()), slog.Any("error", err))
-			return err
-		}
-
-		ctx.Logger.Info("Stage completed", slog.String("stage", stage.Name()))
-	}
-
-	return nil
-}
-
-// GetMetrics returns metrics for all stages
-func (sm *StageManager) GetMetrics() map[string]StageMetrics {
-	sm.mu.RLock()
-	defer sm.mu.RUnlock()
-
-	metrics := make(map[string]StageMetrics)
-	for _, stage := range sm.stages {
-		metrics[stage.Name()] = stage.Metrics()
-	}
-	return metrics
-}
-
-// Summary returns a summary of all stage metrics
-func (sm *StageManager) Summary() map[string]interface{} {
-	sm.mu.RLock()
-	defer sm.mu.RUnlock()
-
-	totalDuration := time.Duration(0)
-	successCount := 0
-	failedCount := 0
-	skippedCount := 0
-	totalModules := 0
-	totalExecutedModules := 0
-
-	stageMetrics := make([]map[string]interface{}, 0)
-
-	for _, stage := range sm.stages {
-		metrics := stage.Metrics()
-		totalDuration += metrics.Duration
-		totalModules += metrics.ModuleCount
-		totalExecutedModules += metrics.ModulesExecuted
-
-		switch metrics.Status {
-		case StageSuccess:
-			successCount++
-		case StageFailed:
-			failedCount++
-		case StageSkipped:
-			skippedCount++
-		}
-
-		stageMetrics = append(stageMetrics, map[string]interface{}{
-			"name":             metrics.Name,
-			"status":           string(metrics.Status),
-			"duration_ms":      metrics.Duration.Milliseconds(),
-			"modules_executed": metrics.ModulesExecuted,
-			"modules_failed":   metrics.ModulesFailed,
-			"modules_total":    metrics.ModuleCount,
-		})
-	}
-
-	return map[string]interface{}{
-		"total_stages":           len(sm.stages),
-		"successful_stages":      successCount,
-		"failed_stages":          failedCount,
-		"skipped_stages":         skippedCount,
-		"total_duration_ms":      totalDuration.Milliseconds(),
-		"total_modules":          totalModules,
-		"total_executed_modules": totalExecutedModules,
-		"stages":                 stageMetrics,
-	}
 }

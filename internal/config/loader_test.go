@@ -36,6 +36,17 @@ plugins:
 		t.Fatalf("Failed to create test config file: %v", err)
 	}
 
+	// Create required directories for validation
+	os.MkdirAll(filepath.Join(tmpDir, "app/models"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "generated"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "templates"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "plugins"), 0755)
+
+	// Change to tmpDir so relative paths work
+	originalWD, _ := os.Getwd()
+	os.Chdir(tmpDir)
+	defer os.Chdir(originalWD)
+
 	// Load the config
 	cfg, err := Load(configPath)
 	if err != nil {
@@ -88,6 +99,12 @@ func TestLoadWithDefaults(t *testing.T) {
 	if err := os.Chdir(tmpDir); err != nil {
 		t.Fatalf("Failed to change to temp directory: %v", err)
 	}
+
+	// Create directories required by default config
+	os.MkdirAll("./templates", 0755)
+	os.MkdirAll("./plugins", 0755)
+	os.MkdirAll("./app/models", 0755)
+	os.MkdirAll("./generated", 0755)
 
 	// Test 1: No config file (should use defaults)
 	cfg, err := LoadWithDefaults()
@@ -168,6 +185,17 @@ plugins:
 		t.Fatalf("Failed to create test config file: %v", err)
 	}
 
+	// Create required directories for validation
+	os.MkdirAll(filepath.Join(tmpDir, "app/models"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "generated"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "templates"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "plugins"), 0755)
+
+	// Change to tmpDir so relative paths work
+	originalWD, _ := os.Getwd()
+	os.Chdir(tmpDir)
+	defer os.Chdir(originalWD)
+
 	// Set environment variable
 	os.Setenv("GOMETA_PROJECT_NAME", "env-override-app")
 	defer os.Unsetenv("GOMETA_PROJECT_NAME")
@@ -220,6 +248,17 @@ func TestLoadJSON(t *testing.T) {
 	if err := os.WriteFile(configPath, []byte(jsonContent), 0644); err != nil {
 		t.Fatalf("Failed to create test config file: %v", err)
 	}
+
+	// Create required directories for validation
+	os.MkdirAll(filepath.Join(tmpDir, "app/models"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "generated"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "templates"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "plugins"), 0755)
+
+	// Change to tmpDir so relative paths work
+	originalWD, _ := os.Getwd()
+	os.Chdir(tmpDir)
+	defer os.Chdir(originalWD)
 
 	cfg, err := Load(configPath)
 	if err != nil {

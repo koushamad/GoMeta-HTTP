@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
-	"github.com/kousha/gometa/internal/config"
 )
 
 // IntegrationTestEnvironment provides isolated test environment
@@ -56,7 +55,6 @@ func NewIntegrationEnvironment(t *testing.T) *IntegrationTestEnvironment {
 		Logging: core.LoggingConfig{
 			Level:  "debug",
 			Format: "json",
-			Output: filepath.Join(tempDir, "test.log"),
 		},
 	}
 

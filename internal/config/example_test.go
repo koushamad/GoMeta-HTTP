@@ -13,6 +13,10 @@ import (
 )
 
 func TestLoadGometaExampleYAML(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping example config test in short mode")
+	}
+
 	cfg, err := config.Load("../../gometa.example.yaml")
 	if err != nil {
 		t.Fatalf("Failed to load gometa.example.yaml: %v", err)

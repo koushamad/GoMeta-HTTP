@@ -7,10 +7,10 @@ import (
 
 // Runtime controls the full lifecycle of the framework
 type Runtime struct {
-	registry     *Registry
-	context      *Context
-	stageManager *StageManager
-	useStages    bool // Flag to enable/disable stage-based execution
+	registry    *Registry
+	context     *Context
+	coordinator *Coordinator
+	useStages   bool // Flag to enable/disable stage-based execution
 }
 
 // RuntimeMode determines how the runtime executes modules
@@ -33,10 +33,10 @@ func NewRuntime(config *Config) *Runtime {
 	logger := NewLogger(config.Logging)
 
 	return &Runtime{
-		registry:     NewRegistry(),
-		context:      NewContext(config, logger),
-		stageManager: NewStageManager(),
-		useStages:    false, // Default to module-based execution for backward compatibility
+		registry:    NewRegistry(),
+		context:     NewContext(config, logger),
+		coordinator: NewCoordinator(),
+		useStages:   false, // Default to module-based execution for backward compatibility
 	}
 }
 
@@ -117,17 +117,17 @@ func (r *Runtime) AddStage(stage *Stage) error {
 	if stage == nil {
 		return fmt.Errorf("cannot add nil stage")
 	}
-	return r.stageManager.AddStage(stage)
+	return r.coordinator.AddStage(stage)
 }
 
 // GetStage retrieves a stage by name
 func (r *Runtime) GetStage(name string) (*Stage, bool) {
-	return r.stageManager.GetStage(name)
+	return r.coordinator.GetStage(name)
 }
 
 // GetAllStages returns all registered stages
 func (r *Runtime) GetAllStages() []*Stage {
-	return r.stageManager.AllStages()
+	return r.coordinator.AllStages()
 }
 
 // EnableStageMode enables pipeline stage-based execution
@@ -149,15 +149,15 @@ func (r *Runtime) IsStageMode() bool {
 // This is used when stage-based execution is enabled
 func (r *Runtime) RunStages() error {
 	r.context.Logger.Info("Running pipeline stages")
-	return r.stageManager.ExecuteAll(r.context)
+	return r.coordinator.ExecuteAll(r.context)
 }
 
-// StageMetrics returns metrics for all stages
-func (r *Runtime) StageMetrics() map[string]StageMetrics {
-	return r.stageManager.GetMetrics()
+// CoordinatorMetrics returns metrics from the pipeline coordinator
+func (r *Runtime) CoordinatorMetrics() CoordinatorMetrics {
+	return r.coordinator.Metrics()
 }
 
 // StageSummary returns a summary of all stage metrics
 func (r *Runtime) StageSummary() map[string]interface{} {
-	return r.stageManager.Summary()
+	return r.coordinator.Summary()
 }
