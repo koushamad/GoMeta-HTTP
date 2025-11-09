@@ -1,4 +1,4 @@
-package context
+package context_test
 
 import (
 	"log/slog"
@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/context"
+	"github.com/kousha/gometa/internal/events"
 )
 
 // TestNewContext verifies basic context initialization
@@ -14,7 +16,7 @@ func TestNewContext(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	if ctx == nil {
 		t.Fatal("NewContext returned nil")
@@ -43,7 +45,7 @@ func TestNewContextNilConfig(t *testing.T) {
 		}
 	}()
 
-	NewContext(nil, logger)
+	context.NewContext(nil, logger)
 }
 
 // TestNewContextNilLogger verifies panic when logger is nil
@@ -56,7 +58,7 @@ func TestNewContextNilLogger(t *testing.T) {
 		}
 	}()
 
-	NewContext(cfg, nil)
+	context.NewContext(cfg, nil)
 }
 
 // TestContextConfigIntegration verifies Config integration
@@ -65,16 +67,15 @@ func TestContextConfigIntegration(t *testing.T) {
 	cfg.Project.Name = "TestProject"
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
-	// Config is stored as interface{}, need type assertion
-	config, ok := ctx.Config.(*core.Config)
-	if !ok {
-		t.Fatal("Context.Config is not *core.Config")
+	// Verify Config is set correctly
+	if ctx.Config == nil {
+		t.Fatal("Context.Config is nil")
 	}
 
-	if config.Project.Name != "TestProject" {
-		t.Errorf("Expected 'TestProject', got '%s'", config.Project.Name)
+	if ctx.Config.Project.Name != "TestProject" {
+		t.Errorf("Expected 'TestProject', got '%s'", ctx.Config.Project.Name)
 	}
 }
 
@@ -83,7 +84,7 @@ func TestContextLoggerIntegration(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	// Verify logger works (should not panic)
 	ctx.Logger.Info("test message")
@@ -94,10 +95,10 @@ func TestContextEventBusIntegration(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	done := make(chan bool, 1)
-	ctx.EventBus.Subscribe("test.event", func(e core.Event) {
+	ctx.EventBus.Subscribe("test.event", func(e events.Event) {
 		done <- true
 	})
 
@@ -120,7 +121,7 @@ func TestContextConcurrentCreation(t *testing.T) {
 
 	for i := 0; i < 10; i++ {
 		go func() {
-			ctx := NewContext(cfg, logger)
+			ctx := context.NewContext(cfg, logger)
 			if ctx == nil {
 				t.Error("NewContext returned nil in goroutine")
 			}
@@ -138,7 +139,7 @@ func TestContextFieldAccess(t *testing.T) {
 	cfg := core.DefaultConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
-	ctx := NewContext(cfg, logger)
+	ctx := context.NewContext(cfg, logger)
 
 	// Verify all exported fields accessible
 	_ = ctx.Config
