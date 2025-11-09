@@ -89,6 +89,12 @@ func TestLoadWithDefaults(t *testing.T) {
 		t.Fatalf("Failed to change to temp directory: %v", err)
 	}
 
+	// Create directories required by default config
+	os.MkdirAll("./templates", 0755)
+	os.MkdirAll("./plugins", 0755)
+	os.MkdirAll("./app/models", 0755)
+	os.MkdirAll("./generated", 0755)
+
 	// Test 1: No config file (should use defaults)
 	cfg, err := LoadWithDefaults()
 	if err != nil {

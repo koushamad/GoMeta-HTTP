@@ -41,3 +41,4 @@ coverage.out
 internal/**/*.tmp
 internal/**/.DS_Store
 modules/builder/main
+modules/generator/generated/*
