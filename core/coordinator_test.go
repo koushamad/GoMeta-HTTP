@@ -1,26 +1,24 @@
-package pipeline
+package core
 
 import (
 	"errors"
 	"testing"
 	"time"
-
-	"github.com/kousha/gometa/core"
 )
 
 // mockModule is a test module implementation
-type mockModule struct {
+type coordinatorMockModule struct {
 	name         string
 	processError error
-	processFunc  func(*core.Context) error
+	processFunc  func(*Context) error
 }
 
-func (m *mockModule) Name() string                     { return m.name }
-func (m *mockModule) DependsOn() []string              { return nil }
-func (m *mockModule) Priority() int                    { return core.PriorityNormal }
-func (m *mockModule) Init(ctx *core.Context) error     { return nil }
-func (m *mockModule) Shutdown(ctx *core.Context) error { return nil }
-func (m *mockModule) Process(ctx *core.Context) error {
+func (m *coordinatorMockModule) Name() string                 { return m.name }
+func (m *coordinatorMockModule) DependsOn() []string          { return nil }
+func (m *coordinatorMockModule) Priority() int                { return PriorityNormal }
+func (m *coordinatorMockModule) Init(ctx *Context) error      { return nil }
+func (m *coordinatorMockModule) Shutdown(ctx *Context) error  { return nil }
+func (m *coordinatorMockModule) Process(ctx *Context) error {
 	if m.processFunc != nil {
 		return m.processFunc(ctx)
 	}
@@ -52,8 +50,8 @@ func TestNewCoordinator(t *testing.T) {
 
 func TestCoordinator_AddStage(t *testing.T) {
 	coordinator := NewCoordinator()
-	module := &mockModule{name: "test-module"}
-	stage := NewStage("test-stage", []core.Module{module})
+	module := &coordinatorMockModule{name: "test-module"}
+	stage := NewStage("test-stage", []Module{module})
 
 	err := coordinator.AddStage(stage)
 	if err != nil {
@@ -99,9 +97,9 @@ func TestCoordinator_AddStage_Nil(t *testing.T) {
 
 func TestCoordinator_AddStage_Duplicate(t *testing.T) {
 	coordinator := NewCoordinator()
-	module := &mockModule{name: "test-module"}
-	stage1 := NewStage("duplicate", []core.Module{module})
-	stage2 := NewStage("duplicate", []core.Module{module})
+	module := &coordinatorMockModule{name: "test-module"}
+	stage1 := NewStage("duplicate", []Module{module})
+	stage2 := NewStage("duplicate", []Module{module})
 
 	// Add first stage
 	err := coordinator.AddStage(stage1)
@@ -128,8 +126,8 @@ func TestCoordinator_AddStage_Duplicate(t *testing.T) {
 
 func TestCoordinator_GetStage(t *testing.T) {
 	coordinator := NewCoordinator()
-	module := &mockModule{name: "test-module"}
-	stage := NewStage("findable", []core.Module{module})
+	module := &coordinatorMockModule{name: "test-module"}
+	stage := NewStage("findable", []Module{module})
 
 	coordinator.AddStage(stage)
 
@@ -154,10 +152,10 @@ func TestCoordinator_GetStage(t *testing.T) {
 
 func TestCoordinator_AllStages(t *testing.T) {
 	coordinator := NewCoordinator()
-	module1 := &mockModule{name: "module1"}
-	module2 := &mockModule{name: "module2"}
-	stage1 := NewStage("stage1", []core.Module{module1})
-	stage2 := NewStage("stage2", []core.Module{module2})
+	module1 := &coordinatorMockModule{name: "module1"}
+	module2 := &coordinatorMockModule{name: "module2"}
+	stage1 := NewStage("stage1", []Module{module1})
+	stage2 := NewStage("stage2", []Module{module2})
 
 	coordinator.AddStage(stage1)
 	coordinator.AddStage(stage2)
@@ -185,12 +183,12 @@ func TestCoordinator_AllStages(t *testing.T) {
 
 func TestCoordinator_CoordinateStage_Success(t *testing.T) {
 	coordinator := NewCoordinator()
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
-	module := &mockModule{name: "success-module", processError: nil}
-	stage := NewStage("success-stage", []core.Module{module})
+	module := &coordinatorMockModule{name: "success-module", processError: nil}
+	stage := NewStage("success-stage", []Module{module})
 
 	err := coordinator.CoordinateStage(ctx, stage)
 	if err != nil {
@@ -215,13 +213,13 @@ func TestCoordinator_CoordinateStage_Success(t *testing.T) {
 
 func TestCoordinator_CoordinateStage_Failure(t *testing.T) {
 	coordinator := NewCoordinator()
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	expectedErr := errors.New("module processing failed")
-	module := &mockModule{name: "failing-module", processError: expectedErr}
-	stage := NewStage("failing-stage", []core.Module{module})
+	module := &coordinatorMockModule{name: "failing-module", processError: expectedErr}
+	stage := NewStage("failing-stage", []Module{module})
 
 	err := coordinator.CoordinateStage(ctx, stage)
 	if err == nil {
@@ -240,12 +238,12 @@ func TestCoordinator_CoordinateStage_Failure(t *testing.T) {
 
 func TestCoordinator_CoordinateStage_Skipped(t *testing.T) {
 	coordinator := NewCoordinator()
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
-	module := &mockModule{name: "module"}
-	stage := NewStage("skipped-stage", []core.Module{module})
+	module := &coordinatorMockModule{name: "module"}
+	stage := NewStage("skipped-stage", []Module{module})
 	stage.Disable() // Disable the stage
 
 	err := coordinator.CoordinateStage(ctx, stage)
@@ -265,18 +263,18 @@ func TestCoordinator_CoordinateStage_Skipped(t *testing.T) {
 
 func TestCoordinator_ExecuteAll_Success(t *testing.T) {
 	coordinator := NewCoordinator()
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	// Create multiple stages
-	module1 := &mockModule{name: "module1"}
-	module2 := &mockModule{name: "module2"}
-	module3 := &mockModule{name: "module3"}
+	module1 := &coordinatorMockModule{name: "module1"}
+	module2 := &coordinatorMockModule{name: "module2"}
+	module3 := &coordinatorMockModule{name: "module3"}
 
-	stage1 := NewStage("stage1", []core.Module{module1})
-	stage2 := NewStage("stage2", []core.Module{module2})
-	stage3 := NewStage("stage3", []core.Module{module3})
+	stage1 := NewStage("stage1", []Module{module1})
+	stage2 := NewStage("stage2", []Module{module2})
+	stage3 := NewStage("stage3", []Module{module3})
 
 	coordinator.AddStage(stage1)
 	coordinator.AddStage(stage2)
@@ -311,18 +309,18 @@ func TestCoordinator_ExecuteAll_Success(t *testing.T) {
 
 func TestCoordinator_ExecuteAll_StopsOnFailure(t *testing.T) {
 	coordinator := NewCoordinator()
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	// Create stages where second one fails
-	module1 := &mockModule{name: "module1"}
-	module2 := &mockModule{name: "module2", processError: errors.New("stage 2 failed")}
-	module3 := &mockModule{name: "module3"}
+	module1 := &coordinatorMockModule{name: "module1"}
+	module2 := &coordinatorMockModule{name: "module2", processError: errors.New("stage 2 failed")}
+	module3 := &coordinatorMockModule{name: "module3"}
 
-	stage1 := NewStage("stage1", []core.Module{module1})
-	stage2 := NewStage("stage2", []core.Module{module2})
-	stage3 := NewStage("stage3", []core.Module{module3})
+	stage1 := NewStage("stage1", []Module{module1})
+	stage2 := NewStage("stage2", []Module{module2})
+	stage3 := NewStage("stage3", []Module{module3})
 
 	coordinator.AddStage(stage1)
 	coordinator.AddStage(stage2)
@@ -351,17 +349,17 @@ func TestCoordinator_ExecuteAll_StopsOnFailure(t *testing.T) {
 
 func TestCoordinator_ExecuteAll_WithSkippedStages(t *testing.T) {
 	coordinator := NewCoordinator()
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
-	module1 := &mockModule{name: "module1"}
-	module2 := &mockModule{name: "module2"}
-	module3 := &mockModule{name: "module3"}
+	module1 := &coordinatorMockModule{name: "module1"}
+	module2 := &coordinatorMockModule{name: "module2"}
+	module3 := &coordinatorMockModule{name: "module3"}
 
-	stage1 := NewStage("stage1", []core.Module{module1})
-	stage2 := NewStage("stage2", []core.Module{module2})
-	stage3 := NewStage("stage3", []core.Module{module3})
+	stage1 := NewStage("stage1", []Module{module1})
+	stage2 := NewStage("stage2", []Module{module2})
+	stage3 := NewStage("stage3", []Module{module3})
 
 	// Disable middle stage
 	stage2.Disable()
@@ -390,15 +388,15 @@ func TestCoordinator_ExecuteAll_WithSkippedStages(t *testing.T) {
 
 func TestCoordinator_Metrics(t *testing.T) {
 	coordinator := NewCoordinator()
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
-	module1 := &mockModule{name: "module1"}
-	module2 := &mockModule{name: "module2", processError: errors.New("fail")}
+	module1 := &coordinatorMockModule{name: "module1"}
+	module2 := &coordinatorMockModule{name: "module2", processError: errors.New("fail")}
 
-	stage1 := NewStage("stage1", []core.Module{module1})
-	stage2 := NewStage("stage2", []core.Module{module2})
+	stage1 := NewStage("stage1", []Module{module1})
+	stage2 := NewStage("stage2", []Module{module2})
 
 	coordinator.AddStage(stage1)
 	coordinator.AddStage(stage2)
@@ -429,15 +427,15 @@ func TestCoordinator_Metrics(t *testing.T) {
 
 func TestCoordinator_Summary(t *testing.T) {
 	coordinator := NewCoordinator()
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
-	module1 := &mockModule{name: "module1"}
-	module2 := &mockModule{name: "module2"}
+	module1 := &coordinatorMockModule{name: "module1"}
+	module2 := &coordinatorMockModule{name: "module2"}
 
-	stage1 := NewStage("stage1", []core.Module{module1})
-	stage2 := NewStage("stage2", []core.Module{module2})
+	stage1 := NewStage("stage1", []Module{module1})
+	stage2 := NewStage("stage2", []Module{module2})
 
 	coordinator.AddStage(stage1)
 	coordinator.AddStage(stage2)
@@ -477,12 +475,12 @@ func TestCoordinator_Summary(t *testing.T) {
 
 func TestCoordinator_Reset(t *testing.T) {
 	coordinator := NewCoordinator()
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
-	module := &mockModule{name: "module"}
-	stage := NewStage("stage", []core.Module{module})
+	module := &coordinatorMockModule{name: "module"}
+	stage := NewStage("stage", []Module{module})
 
 	coordinator.AddStage(stage)
 	coordinator.ExecuteAll(ctx)
@@ -532,8 +530,8 @@ func TestCoordinator_ConcurrentAccess(t *testing.T) {
 	done := make(chan bool, 10)
 	for i := 0; i < 10; i++ {
 		go func(id int) {
-			module := &mockModule{name: "module"}
-			stage := NewStage(string(rune(65+id)), []core.Module{module}) // A, B, C, ...
+			module := &coordinatorMockModule{name: "module"}
+			stage := NewStage(string(rune(65+id)), []Module{module}) // A, B, C, ...
 			coordinator.AddStage(stage)
 			done <- true
 		}(i)
@@ -567,22 +565,22 @@ func TestCoordinator_ConcurrentAccess(t *testing.T) {
 
 func TestCoordinator_MetricsAggregation(t *testing.T) {
 	coordinator := NewCoordinator()
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	// Create stages with varying module counts
-	modules1 := []core.Module{
-		&mockModule{name: "m1"},
-		&mockModule{name: "m2"},
+	modules1 := []Module{
+		&coordinatorMockModule{name: "m1"},
+		&coordinatorMockModule{name: "m2"},
 	}
-	modules2 := []core.Module{
-		&mockModule{name: "m3"},
-		&mockModule{name: "m4"},
-		&mockModule{name: "m5"},
+	modules2 := []Module{
+		&coordinatorMockModule{name: "m3"},
+		&coordinatorMockModule{name: "m4"},
+		&coordinatorMockModule{name: "m5"},
 	}
-	modules3 := []core.Module{
-		&mockModule{name: "m6"},
+	modules3 := []Module{
+		&coordinatorMockModule{name: "m6"},
 	}
 
 	stage1 := NewStage("stage1", modules1)

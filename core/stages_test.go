@@ -1,11 +1,9 @@
-package pipeline
+package core
 
 import (
 	"errors"
 	"strings"
 	"testing"
-
-	"github.com/kousha/gometa/core"
 )
 
 // contains checks if a string contains a substring
@@ -15,7 +13,7 @@ func contains(s, substr string) bool {
 
 func TestNewInitStage(t *testing.T) {
 	module := &mockModule{name: "init-module"}
-	modules := []core.Module{module}
+	modules := []Module{module}
 
 	stage := NewInitStage(modules)
 
@@ -33,12 +31,12 @@ func TestNewInitStage(t *testing.T) {
 }
 
 func TestNewInitStage_BeforeHook(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	module := &mockModule{name: "module"}
-	stage := NewInitStage([]core.Module{module})
+	stage := NewInitStage([]Module{module})
 
 	// Execute stage to trigger hooks
 	err := stage.Execute(ctx)
@@ -57,14 +55,14 @@ func TestNewInitStage_BeforeHook(t *testing.T) {
 }
 
 func TestNewInitStage_OnError(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	// Create module that fails
 	expectedErr := errors.New("init module failed")
-	module := &mockModule{name: "failing-module", processError: expectedErr}
-	stage := NewInitStage([]core.Module{module})
+	module := &mockModule{name: "failing-module", procErr: expectedErr}
+	stage := NewInitStage([]Module{module})
 
 	// Execute should fail because OnError hook returns error
 	err := stage.Execute(ctx)
@@ -80,7 +78,7 @@ func TestNewInitStage_OnError(t *testing.T) {
 
 func TestNewValidateStage(t *testing.T) {
 	module := &mockModule{name: "validate-module"}
-	modules := []core.Module{module}
+	modules := []Module{module}
 
 	stage := NewValidateStage(modules)
 
@@ -98,12 +96,12 @@ func TestNewValidateStage(t *testing.T) {
 }
 
 func TestNewValidateStage_Success(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	module := &mockModule{name: "module"}
-	stage := NewValidateStage([]core.Module{module})
+	stage := NewValidateStage([]Module{module})
 
 	err := stage.Execute(ctx)
 	if err != nil {
@@ -130,13 +128,13 @@ func TestNewValidateStage_Success(t *testing.T) {
 }
 
 func TestNewValidateStage_OnError(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	expectedErr := errors.New("validation failed")
-	module := &mockModule{name: "module", processError: expectedErr}
-	stage := NewValidateStage([]core.Module{module})
+	module := &mockModule{name: "module", procErr: expectedErr}
+	stage := NewValidateStage([]Module{module})
 
 	err := stage.Execute(ctx)
 	if err == nil {
@@ -151,7 +149,7 @@ func TestNewValidateStage_OnError(t *testing.T) {
 
 func TestNewProcessStage(t *testing.T) {
 	module := &mockModule{name: "process-module"}
-	modules := []core.Module{module}
+	modules := []Module{module}
 
 	stage := NewProcessStage(modules)
 
@@ -169,12 +167,12 @@ func TestNewProcessStage(t *testing.T) {
 }
 
 func TestNewProcessStage_RequiresValidation(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	module := &mockModule{name: "module"}
-	stage := NewProcessStage([]core.Module{module})
+	stage := NewProcessStage([]Module{module})
 
 	// Execute without validation flag should fail
 	err := stage.Execute(ctx)
@@ -190,15 +188,15 @@ func TestNewProcessStage_RequiresValidation(t *testing.T) {
 }
 
 func TestNewProcessStage_Success(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	// Set validation flag
 	ctx.Set("pipeline.validated", true)
 
 	module := &mockModule{name: "module"}
-	stage := NewProcessStage([]core.Module{module})
+	stage := NewProcessStage([]Module{module})
 
 	err := stage.Execute(ctx)
 	if err != nil {
@@ -225,16 +223,16 @@ func TestNewProcessStage_Success(t *testing.T) {
 }
 
 func TestNewProcessStage_OnError(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	// Set validation flag
 	ctx.Set("pipeline.validated", true)
 
 	expectedErr := errors.New("processing failed")
-	module := &mockModule{name: "module", processError: expectedErr}
-	stage := NewProcessStage([]core.Module{module})
+	module := &mockModule{name: "module", procErr: expectedErr}
+	stage := NewProcessStage([]Module{module})
 
 	err := stage.Execute(ctx)
 	if err == nil {
@@ -249,7 +247,7 @@ func TestNewProcessStage_OnError(t *testing.T) {
 
 func TestNewFinalizeStage(t *testing.T) {
 	module := &mockModule{name: "finalize-module"}
-	modules := []core.Module{module}
+	modules := []Module{module}
 
 	stage := NewFinalizeStage(modules)
 
@@ -267,15 +265,15 @@ func TestNewFinalizeStage(t *testing.T) {
 }
 
 func TestNewFinalizeStage_Success(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	// Set processed flag
 	ctx.Set("pipeline.processed", true)
 
 	module := &mockModule{name: "module"}
-	stage := NewFinalizeStage([]core.Module{module})
+	stage := NewFinalizeStage([]Module{module})
 
 	err := stage.Execute(ctx)
 	if err != nil {
@@ -302,13 +300,13 @@ func TestNewFinalizeStage_Success(t *testing.T) {
 }
 
 func TestNewFinalizeStage_WarnsWithoutProcessing(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	// Don't set processed flag - should log warning but continue
 	module := &mockModule{name: "module"}
-	stage := NewFinalizeStage([]core.Module{module})
+	stage := NewFinalizeStage([]Module{module})
 
 	err := stage.Execute(ctx)
 	if err != nil {
@@ -326,16 +324,16 @@ func TestNewFinalizeStage_WarnsWithoutProcessing(t *testing.T) {
 }
 
 func TestNewFinalizeStage_OnError_ContinuesOnError(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	// Set processed flag
 	ctx.Set("pipeline.processed", true)
 
 	// Create module that fails
-	module := &mockModule{name: "module", processError: errors.New("finalize error")}
-	stage := NewFinalizeStage([]core.Module{module})
+	module := &mockModule{name: "module", procErr: errors.New("finalize error")}
+	stage := NewFinalizeStage([]Module{module})
 
 	// Execute should succeed because finalize OnError returns nil (best effort)
 	err := stage.Execute(ctx)
@@ -352,18 +350,18 @@ func TestNewFinalizeStage_OnError_ContinuesOnError(t *testing.T) {
 
 func TestNewCustomStage(t *testing.T) {
 	module := &mockModule{name: "custom-module"}
-	modules := []core.Module{module}
+	modules := []Module{module}
 
 	customHooks := &StageHooks{
-		BeforeStage: func(ctx *core.Context) error {
+		BeforeStage: func(ctx *Context) error {
 			ctx.Set("custom.before", true)
 			return nil
 		},
-		AfterStage: func(ctx *core.Context) error {
+		AfterStage: func(ctx *Context) error {
 			ctx.Set("custom.after", true)
 			return nil
 		},
-		OnError: func(ctx *core.Context, err error) error {
+		OnError: func(ctx *Context, err error) error {
 			return err // Propagate errors
 		},
 	}
@@ -384,24 +382,24 @@ func TestNewCustomStage(t *testing.T) {
 }
 
 func TestNewCustomStage_HooksExecute(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	module := &mockModule{name: "module"}
 
 	customHooks := &StageHooks{
-		BeforeStage: func(ctx *core.Context) error {
+		BeforeStage: func(ctx *Context) error {
 			ctx.Set("custom.before", "executed")
 			return nil
 		},
-		AfterStage: func(ctx *core.Context) error {
+		AfterStage: func(ctx *Context) error {
 			ctx.Set("custom.after", "executed")
 			return nil
 		},
 	}
 
-	stage := NewCustomStage("custom", []core.Module{module}, customHooks)
+	stage := NewCustomStage("custom", []Module{module}, customHooks)
 
 	err := stage.Execute(ctx)
 	if err != nil {
@@ -422,16 +420,16 @@ func TestNewCustomStage_HooksExecute(t *testing.T) {
 
 func TestNewCustomStage_NilHooks(t *testing.T) {
 	module := &mockModule{name: "module"}
-	stage := NewCustomStage("custom", []core.Module{module}, nil)
+	stage := NewCustomStage("custom", []Module{module}, nil)
 
 	if stage == nil {
 		t.Fatal("NewCustomStage with nil hooks returned nil")
 	}
 
 	// Should work with nil hooks
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	err := stage.Execute(ctx)
 	if err != nil {
@@ -440,10 +438,10 @@ func TestNewCustomStage_NilHooks(t *testing.T) {
 }
 
 func TestStandardPipeline(t *testing.T) {
-	initModules := []core.Module{&mockModule{name: "init1"}, &mockModule{name: "init2"}}
-	validateModules := []core.Module{&mockModule{name: "validate1"}}
-	processModules := []core.Module{&mockModule{name: "process1"}, &mockModule{name: "process2"}}
-	finalizeModules := []core.Module{&mockModule{name: "finalize1"}}
+	initModules := []Module{&mockModule{name: "init1"}, &mockModule{name: "init2"}}
+	validateModules := []Module{&mockModule{name: "validate1"}}
+	processModules := []Module{&mockModule{name: "process1"}, &mockModule{name: "process2"}}
+	finalizeModules := []Module{&mockModule{name: "finalize1"}}
 
 	coordinator := StandardPipeline(initModules, validateModules, processModules, finalizeModules)
 
@@ -482,10 +480,10 @@ func TestStandardPipeline(t *testing.T) {
 
 func TestStandardPipeline_EmptyStages(t *testing.T) {
 	// Test with some stages empty
-	initModules := []core.Module{&mockModule{name: "init1"}}
-	var validateModules []core.Module // Empty
-	processModules := []core.Module{&mockModule{name: "process1"}}
-	var finalizeModules []core.Module // Empty
+	initModules := []Module{&mockModule{name: "init1"}}
+	var validateModules []Module // Empty
+	processModules := []Module{&mockModule{name: "process1"}}
+	var finalizeModules []Module // Empty
 
 	coordinator := StandardPipeline(initModules, validateModules, processModules, finalizeModules)
 
@@ -517,9 +515,9 @@ func TestStandardPipeline_AllEmpty(t *testing.T) {
 }
 
 func TestStandardPipeline_EndToEnd(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	// Create modules for each stage
 	initModule := &mockModule{name: "init-module"}
@@ -528,10 +526,10 @@ func TestStandardPipeline_EndToEnd(t *testing.T) {
 	finalizeModule := &mockModule{name: "finalize-module"}
 
 	coordinator := StandardPipeline(
-		[]core.Module{initModule},
-		[]core.Module{validateModule},
-		[]core.Module{processModule},
-		[]core.Module{finalizeModule},
+		[]Module{initModule},
+		[]Module{validateModule},
+		[]Module{processModule},
+		[]Module{finalizeModule},
 	)
 
 	// Execute full pipeline
@@ -572,20 +570,20 @@ func TestStandardPipeline_EndToEnd(t *testing.T) {
 }
 
 func TestStandardPipeline_StopsOnValidationFailure(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	initModule := &mockModule{name: "init-module"}
-	validateModule := &mockModule{name: "validate-module", processError: errors.New("validation error")}
+	validateModule := &mockModule{name: "validate-module", procErr: errors.New("validation error")}
 	processModule := &mockModule{name: "process-module"}
 	finalizeModule := &mockModule{name: "finalize-module"}
 
 	coordinator := StandardPipeline(
-		[]core.Module{initModule},
-		[]core.Module{validateModule},
-		[]core.Module{processModule},
-		[]core.Module{finalizeModule},
+		[]Module{initModule},
+		[]Module{validateModule},
+		[]Module{processModule},
+		[]Module{finalizeModule},
 	)
 
 	err := coordinator.ExecuteAll(ctx)
@@ -615,21 +613,21 @@ func TestStandardPipeline_StopsOnValidationFailure(t *testing.T) {
 }
 
 func TestStandardPipeline_FinalizeContinuesOnError(t *testing.T) {
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
+	cfg := DefaultConfig()
+	logger := NewLogger(cfg.Logging)
+	ctx := NewContext(cfg, logger)
 
 	initModule := &mockModule{name: "init-module"}
 	validateModule := &mockModule{name: "validate-module"}
 	processModule := &mockModule{name: "process-module"}
 	// Finalize module fails
-	finalizeModule := &mockModule{name: "finalize-module", processError: errors.New("finalize error")}
+	finalizeModule := &mockModule{name: "finalize-module", procErr: errors.New("finalize error")}
 
 	coordinator := StandardPipeline(
-		[]core.Module{initModule},
-		[]core.Module{validateModule},
-		[]core.Module{processModule},
-		[]core.Module{finalizeModule},
+		[]Module{initModule},
+		[]Module{validateModule},
+		[]Module{processModule},
+		[]Module{finalizeModule},
 	)
 
 	// Pipeline should succeed despite finalize error (best effort)

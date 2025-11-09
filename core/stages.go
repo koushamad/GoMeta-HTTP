@@ -1,9 +1,7 @@
-package pipeline
+package core
 
 import (
 	"fmt"
-
-	"github.com/kousha/gometa/core"
 )
 
 // StageDefinition represents a standard pipeline stage configuration.
@@ -12,7 +10,7 @@ import (
 type StageDefinition struct {
 	Name        string
 	Description string
-	Modules     []core.Module
+	Modules     []Module
 	Hooks       *StageHooks
 }
 
@@ -25,20 +23,20 @@ type StageDefinition struct {
 //   - OnError: Log initialization errors and stop pipeline
 //
 // This stage should be first in the pipeline.
-func NewInitStage(modules []core.Module) *Stage {
+func NewInitStage(modules []Module) *Stage {
 	stage := NewStage("init", modules)
 
 	hooks := &StageHooks{
-		BeforeStage: func(ctx *core.Context) error {
+		BeforeStage: func(ctx *Context) error {
 			ctx.Logger.Info("Starting initialization stage")
 			ctx.Set("pipeline.phase", "init")
 			return nil
 		},
-		AfterStage: func(ctx *core.Context) error {
+		AfterStage: func(ctx *Context) error {
 			ctx.Logger.Info("Initialization stage completed successfully")
 			return nil
 		},
-		OnError: func(ctx *core.Context, err error) error {
+		OnError: func(ctx *Context, err error) error {
 			ctx.Logger.Error("Initialization stage failed - pipeline cannot continue", "error", err)
 			// Return error to stop pipeline - initialization is critical
 			return fmt.Errorf("initialization failed: %w", err)
@@ -59,21 +57,21 @@ func NewInitStage(modules []core.Module) *Stage {
 //   - OnError: Log validation errors and stop pipeline
 //
 // This stage should run after initialization, before processing.
-func NewValidateStage(modules []core.Module) *Stage {
+func NewValidateStage(modules []Module) *Stage {
 	stage := NewStage("validate", modules)
 
 	hooks := &StageHooks{
-		BeforeStage: func(ctx *core.Context) error {
+		BeforeStage: func(ctx *Context) error {
 			ctx.Logger.Info("Starting validation stage")
 			ctx.Set("pipeline.phase", "validate")
 			return nil
 		},
-		AfterStage: func(ctx *core.Context) error {
+		AfterStage: func(ctx *Context) error {
 			ctx.Logger.Info("Validation stage completed successfully")
 			ctx.Set("pipeline.validated", true)
 			return nil
 		},
-		OnError: func(ctx *core.Context, err error) error {
+		OnError: func(ctx *Context, err error) error {
 			ctx.Logger.Error("Validation stage failed - pipeline cannot continue", "error", err)
 			// Return error to stop pipeline - validation failures are critical
 			return fmt.Errorf("validation failed: %w", err)
@@ -94,11 +92,11 @@ func NewValidateStage(modules []core.Module) *Stage {
 //   - OnError: Log processing errors and stop pipeline
 //
 // This stage should run after validation, before finalization.
-func NewProcessStage(modules []core.Module) *Stage {
+func NewProcessStage(modules []Module) *Stage {
 	stage := NewStage("process", modules)
 
 	hooks := &StageHooks{
-		BeforeStage: func(ctx *core.Context) error {
+		BeforeStage: func(ctx *Context) error {
 			ctx.Logger.Info("Starting processing stage")
 			ctx.Set("pipeline.phase", "process")
 
@@ -110,12 +108,12 @@ func NewProcessStage(modules []core.Module) *Stage {
 
 			return nil
 		},
-		AfterStage: func(ctx *core.Context) error {
+		AfterStage: func(ctx *Context) error {
 			ctx.Logger.Info("Processing stage completed successfully")
 			ctx.Set("pipeline.processed", true)
 			return nil
 		},
-		OnError: func(ctx *core.Context, err error) error {
+		OnError: func(ctx *Context, err error) error {
 			ctx.Logger.Error("Processing stage failed", "error", err)
 			// Return error to stop pipeline - processing failures are critical
 			return fmt.Errorf("processing failed: %w", err)
@@ -138,11 +136,11 @@ func NewProcessStage(modules []core.Module) *Stage {
 // This stage should be last in the pipeline.
 // Unlike other stages, finalization errors don't stop the pipeline
 // by default (best effort cleanup).
-func NewFinalizeStage(modules []core.Module) *Stage {
+func NewFinalizeStage(modules []Module) *Stage {
 	stage := NewStage("finalize", modules)
 
 	hooks := &StageHooks{
-		BeforeStage: func(ctx *core.Context) error {
+		BeforeStage: func(ctx *Context) error {
 			ctx.Logger.Info("Starting finalization stage")
 			ctx.Set("pipeline.phase", "finalize")
 
@@ -154,12 +152,12 @@ func NewFinalizeStage(modules []core.Module) *Stage {
 
 			return nil
 		},
-		AfterStage: func(ctx *core.Context) error {
+		AfterStage: func(ctx *Context) error {
 			ctx.Logger.Info("Finalization stage completed successfully")
 			ctx.Set("pipeline.complete", true)
 			return nil
 		},
-		OnError: func(ctx *core.Context, err error) error {
+		OnError: func(ctx *Context, err error) error {
 			ctx.Logger.Error("Finalization stage encountered error - continuing with best effort", "error", err)
 			// Return nil to continue - finalization is best effort
 			// We log the error but don't stop the pipeline
@@ -178,20 +176,20 @@ func NewFinalizeStage(modules []core.Module) *Stage {
 // Example:
 //
 //	stage := NewCustomStage("custom", modules, &StageHooks{
-//	    BeforeStage: func(ctx *core.Context) error {
+//	    BeforeStage: func(ctx *Context) error {
 //	        // Custom setup
 //	        return nil
 //	    },
-//	    AfterStage: func(ctx *core.Context) error {
+//	    AfterStage: func(ctx *Context) error {
 //	        // Custom cleanup
 //	        return nil
 //	    },
-//	    OnError: func(ctx *core.Context, err error) error {
+//	    OnError: func(ctx *Context, err error) error {
 //	        // Custom error handling
 //	        return err
 //	    },
 //	})
-func NewCustomStage(name string, modules []core.Module, hooks *StageHooks) *Stage {
+func NewCustomStage(name string, modules []Module, hooks *StageHooks) *Stage {
 	stage := NewStage(name, modules)
 	if hooks != nil {
 		stage.SetHooks(hooks)
@@ -214,13 +212,13 @@ func NewCustomStage(name string, modules []core.Module, hooks *StageHooks) *Stag
 // Example:
 //
 //	coordinator := StandardPipeline(
-//	    []core.Module{configModule, loggerModule},
-//	    []core.Module{validatorModule},
-//	    []core.Module{parserModule, generatorModule},
-//	    []core.Module{writerModule, cleanupModule},
+//	    []Module{configModule, loggerModule},
+//	    []Module{validatorModule},
+//	    []Module{parserModule, generatorModule},
+//	    []Module{writerModule, cleanupModule},
 //	)
 //	err := coordinator.ExecuteAll(ctx)
-func StandardPipeline(initModules, validateModules, processModules, finalizeModules []core.Module) *Coordinator {
+func StandardPipeline(initModules, validateModules, processModules, finalizeModules []Module) *Coordinator {
 	coordinator := NewCoordinator()
 
 	// Add stages in execution order

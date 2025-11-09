@@ -26,6 +26,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed - Stage Migration to Core Package (2025-11-09)
+
+#### Pipeline Package Refactoring
+- **Stage Types Moved to Core Package**:
+  - Moved `Stage`, `StageMetrics`, `StageStatus`, `StageHooks` from `internal/pipeline` to `core`
+  - Moved `Coordinator` and `CoordinatorMetrics` from `internal/pipeline` to `core`
+  - Moved `StageDefinition` and standard stage constructors (`NewInitStage`, `NewValidateStage`, etc.) to `core`
+  - Eliminated circular dependency between `core` and `internal/pipeline`
+
+- **Runtime API Updates**:
+  - Changed `Runtime.StageMetrics()` to `Runtime.CoordinatorMetrics()` returning `core.CoordinatorMetrics`
+  - Updated `Runtime.AddStage()`, `Runtime.GetStage()`, `Runtime.GetAllStages()` to use `*core.Stage`
+  - Maintained backward compatibility for all public Runtime APIs
+
+- **Test Organization**:
+  - Renamed `mockModule` in `core/coordinator_test.go` to `coordinatorMockModule` to avoid conflicts
+  - Added `mockModule` implementation to `internal/pipeline/pipeline_test.go`
+  - All tests passing with zero race conditions detected
+
+#### Files Changed
+- **Deleted**: `core/stage.go`, `core/stage_test.go` (old versions)
+- **Added**: `core/stage.go`, `core/stage_test.go`, `core/stages.go`, `core/stages_test.go` (migrated from pipeline)
+- **Added**: `core/coordinator.go`, `core/coordinator_test.go` (migrated from pipeline)
+- **Modified**: `core/runtime.go`, `core/runtime_test.go` (updated to use core.Coordinator)
+- **Modified**: `internal/pipeline/pipeline.go`, `internal/pipeline/pipeline_test.go` (updated to use core.Stage)
+- **Fixed**: `internal/pipeline/pipeline_integration_test.go` (removed unused ctx variable)
+
+#### Quality Metrics
+- All tests passing (excluding pre-existing failures in modules/builder and generated code)
+- Zero race conditions detected (`go test -race ./core/... ./internal/pipeline/...`)
+- Build successful for all core and pipeline packages
+- No circular import dependencies
+
+#### Migration Tasks Completed
+- Task #333: Verified pipeline_test.go exists
+- Task #334: Fixed unused import in pipeline_integration_test.go
+- Task #335: Updated core/runtime.go to use pipeline.Coordinator
+- Task #336: Updated core/runtime_test.go Stage references
+- Task #337: Deleted old core/stage.go and core/stage_test.go
+- All tests verified passing with race detection
+- Build verified successful
+
 ### Added - PR #2: GitHub Actions CI/CD Workflows (2025-10-29)
 
 #### GoMeta Repository Workflows

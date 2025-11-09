@@ -12,7 +12,7 @@ import (
 // processing pipelines with built-in error handling, metrics, and lifecycle management.
 type Pipeline struct {
 	name        string
-	coordinator *Coordinator
+	coordinator *core.Coordinator
 	context     *core.Context
 }
 
@@ -21,7 +21,7 @@ type Pipeline struct {
 func NewPipeline(name string, ctx *core.Context) *Pipeline {
 	return &Pipeline{
 		name:        name,
-		coordinator: NewCoordinator(),
+		coordinator: core.NewCoordinator(),
 		context:     ctx,
 	}
 }
@@ -38,17 +38,17 @@ func (p *Pipeline) Context() *core.Context {
 
 // AddStage adds a stage to the pipeline.
 // Stages are executed in the order they are added.
-func (p *Pipeline) AddStage(stage *Stage) error {
+func (p *Pipeline) AddStage(stage *core.Stage) error {
 	return p.coordinator.AddStage(stage)
 }
 
 // GetStage retrieves a stage by name
-func (p *Pipeline) GetStage(name string) (*Stage, bool) {
+func (p *Pipeline) GetStage(name string) (*core.Stage, bool) {
 	return p.coordinator.GetStage(name)
 }
 
 // AllStages returns all registered stages
-func (p *Pipeline) AllStages() []*Stage {
+func (p *Pipeline) AllStages() []*core.Stage {
 	return p.coordinator.AllStages()
 }
 
@@ -110,7 +110,7 @@ func (p *Pipeline) Execute() error {
 }
 
 // Metrics returns the pipeline metrics from the coordinator
-func (p *Pipeline) Metrics() CoordinatorMetrics {
+func (p *Pipeline) Metrics() core.CoordinatorMetrics {
 	return p.coordinator.Metrics()
 }
 
@@ -152,7 +152,7 @@ func (p *Pipeline) Reset() {
 type PipelineBuilder struct {
 	name    string
 	ctx     *core.Context
-	stages  []*Stage
+	stages  []*core.Stage
 	autoAdd bool // Automatically add standard stages
 }
 
@@ -161,13 +161,13 @@ func NewPipelineBuilder(name string, ctx *core.Context) *PipelineBuilder {
 	return &PipelineBuilder{
 		name:    name,
 		ctx:     ctx,
-		stages:  make([]*Stage, 0),
+		stages:  make([]*core.Stage, 0),
 		autoAdd: false,
 	}
 }
 
 // WithStage adds a stage to the builder
-func (b *PipelineBuilder) WithStage(stage *Stage) *PipelineBuilder {
+func (b *PipelineBuilder) WithStage(stage *core.Stage) *PipelineBuilder {
 	b.stages = append(b.stages, stage)
 	return b
 }
@@ -175,7 +175,7 @@ func (b *PipelineBuilder) WithStage(stage *Stage) *PipelineBuilder {
 // WithInitStage adds an init stage with the given modules
 func (b *PipelineBuilder) WithInitStage(modules []core.Module) *PipelineBuilder {
 	if len(modules) > 0 {
-		b.stages = append(b.stages, NewInitStage(modules))
+		b.stages = append(b.stages, core.NewInitStage(modules))
 	}
 	return b
 }
@@ -183,7 +183,7 @@ func (b *PipelineBuilder) WithInitStage(modules []core.Module) *PipelineBuilder 
 // WithValidateStage adds a validate stage with the given modules
 func (b *PipelineBuilder) WithValidateStage(modules []core.Module) *PipelineBuilder {
 	if len(modules) > 0 {
-		b.stages = append(b.stages, NewValidateStage(modules))
+		b.stages = append(b.stages, core.NewValidateStage(modules))
 	}
 	return b
 }
@@ -191,7 +191,7 @@ func (b *PipelineBuilder) WithValidateStage(modules []core.Module) *PipelineBuil
 // WithProcessStage adds a process stage with the given modules
 func (b *PipelineBuilder) WithProcessStage(modules []core.Module) *PipelineBuilder {
 	if len(modules) > 0 {
-		b.stages = append(b.stages, NewProcessStage(modules))
+		b.stages = append(b.stages, core.NewProcessStage(modules))
 	}
 	return b
 }
@@ -199,15 +199,15 @@ func (b *PipelineBuilder) WithProcessStage(modules []core.Module) *PipelineBuild
 // WithFinalizeStage adds a finalize stage with the given modules
 func (b *PipelineBuilder) WithFinalizeStage(modules []core.Module) *PipelineBuilder {
 	if len(modules) > 0 {
-		b.stages = append(b.stages, NewFinalizeStage(modules))
+		b.stages = append(b.stages, core.NewFinalizeStage(modules))
 	}
 	return b
 }
 
 // WithCustomStage adds a custom stage with the given name, modules, and hooks
-func (b *PipelineBuilder) WithCustomStage(name string, modules []core.Module, hooks *StageHooks) *PipelineBuilder {
+func (b *PipelineBuilder) WithCustomStage(name string, modules []core.Module, hooks *core.StageHooks) *PipelineBuilder {
 	if len(modules) > 0 {
-		b.stages = append(b.stages, NewCustomStage(name, modules, hooks))
+		b.stages = append(b.stages, core.NewCustomStage(name, modules, hooks))
 	}
 	return b
 }

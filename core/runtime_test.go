@@ -1785,13 +1785,13 @@ func TestStageMetricsRetrieval(t *testing.T) {
 	assertNoError(t, err)
 
 	// Get metrics
-	metrics := rt.StageMetrics()
-	if metrics == nil {
-		t.Fatal("StageMetrics should return non-nil map")
-	}
+	metrics := rt.CoordinatorMetrics()
 
-	// Verify test-stage metrics exist - check map length to avoid copying StageMetrics (contains mutex)
-	if len(metrics) != 1 {
-		t.Errorf("Expected 1 stage in metrics, got %d", len(metrics))
+	// Verify metrics are populated correctly
+	if metrics.TotalStages != 1 {
+		t.Errorf("Expected 1 total stage, got %d", metrics.TotalStages)
+	}
+	if metrics.SuccessfulStages != 1 {
+		t.Errorf("Expected 1 successful stage, got %d", metrics.SuccessfulStages)
 	}
 }

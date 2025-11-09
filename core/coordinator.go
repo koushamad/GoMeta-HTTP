@@ -1,12 +1,10 @@
-package pipeline
+package core
 
 import (
 	"fmt"
 	"log/slog"
 	"sync"
 	"time"
-
-	"github.com/kousha/gometa/core"
 )
 
 // CoordinatorMetrics tracks execution statistics for the entire pipeline
@@ -104,7 +102,7 @@ func (c *Coordinator) AllStages() []*Stage {
 // It handles stage execution, error tracking, and metrics aggregation.
 //
 // Returns error if stage execution fails (unless handled by stage's OnError hook)
-func (c *Coordinator) CoordinateStage(ctx *core.Context, stage *Stage) error {
+func (c *Coordinator) CoordinateStage(ctx *Context, stage *Stage) error {
 	// Log stage coordination start
 	ctx.Logger.Info("Coordinating stage execution",
 		slog.String("stage", stage.Name()),
@@ -152,7 +150,7 @@ func (c *Coordinator) CoordinateStage(ctx *core.Context, stage *Stage) error {
 // Execution stops at the first stage failure unless the stage's OnError hook handles it.
 //
 // Returns error if any stage fails (unless error is handled by that stage's OnError hook)
-func (c *Coordinator) ExecuteAll(ctx *core.Context) error {
+func (c *Coordinator) ExecuteAll(ctx *Context) error {
 	c.metrics.mu.Lock()
 	c.metrics.StartTime = time.Now()
 	c.metrics.mu.Unlock()

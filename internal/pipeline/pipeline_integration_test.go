@@ -15,16 +15,16 @@ func TestPipelineIntegration(t *testing.T) {
 		t.Skip("Skipping integration test in short mode")
 	}
 
-	// Setup
-	cfg := core.DefaultConfig()
-	logger := core.NewLogger(cfg.Logging)
-	ctx := core.NewContext(cfg, logger)
-	_ = ctx // TODO: Use ctx in actual tests
-
 	// Test basic module initialization and execution
 	t.Run("module_initialization", func(t *testing.T) {
-		// TODO: Add initialization tests
-		t.Log("Testing module initialization")
+		cfg := core.DefaultConfig()
+		logger := core.NewLogger(cfg.Logging)
+		ctx := core.NewContext(cfg, logger)
+
+		// Verify context is properly initialized
+		if ctx == nil {
+			t.Fatal("context should not be nil")
+		}
 	})
 
 	t.Run("module_process", func(t *testing.T) {

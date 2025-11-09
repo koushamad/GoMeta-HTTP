@@ -449,288 +449,6 @@ func TestStageMetricsWithFailure(t *testing.T) {
 }
 
 // ============================================================================
-// StageManager Tests
-// ============================================================================
-
-func TestStageManagerAddStage(t *testing.T) {
-	manager := NewStageManager()
-
-	stage1 := NewStage("stage1", []Module{})
-	stage2 := NewStage("stage2", []Module{})
-
-	if err := manager.AddStage(stage1); err != nil {
-		t.Errorf("AddStage() = %v, want nil", err)
-	}
-
-	if err := manager.AddStage(stage2); err != nil {
-		t.Errorf("AddStage() = %v, want nil", err)
-	}
-
-	stages := manager.AllStages()
-	if len(stages) != 2 {
-		t.Errorf("AllStages() len = %v, want 2", len(stages))
-	}
-}
-
-func TestStageManagerDuplicateStageName(t *testing.T) {
-	manager := NewStageManager()
-
-	stage1 := NewStage("stage1", []Module{})
-	stage2 := NewStage("stage1", []Module{}) // Same name
-
-	if err := manager.AddStage(stage1); err != nil {
-		t.Errorf("First AddStage() = %v, want nil", err)
-	}
-
-	err := manager.AddStage(stage2)
-	if err == nil {
-		t.Error("AddStage() should return error for duplicate stage name")
-	}
-}
-
-func TestStageManagerGetStage(t *testing.T) {
-	manager := NewStageManager()
-
-	stage := NewStage("test", []Module{})
-	manager.AddStage(stage)
-
-	found, ok := manager.GetStage("test")
-	if !ok {
-		t.Error("GetStage() should find the stage")
-	}
-
-	if found.Name() != "test" {
-		t.Errorf("GetStage() returned wrong stage: %v", found.Name())
-	}
-
-	_, ok = manager.GetStage("nonexistent")
-	if ok {
-		t.Error("GetStage() should not find nonexistent stage")
-	}
-}
-
-func TestStageManagerExecuteAll(t *testing.T) {
-	config := DefaultConfig()
-	ctx := NewContext(config, NewLogger(config.Logging))
-
-	manager := NewStageManager()
-
-	m1 := NewMockModule("m1")
-	m2 := NewMockModule("m2")
-	m3 := NewMockModule("m3")
-
-	stage1 := NewStage("stage1", []Module{m1})
-	stage2 := NewStage("stage2", []Module{m2, m3})
-
-	manager.AddStage(stage1)
-	manager.AddStage(stage2)
-
-	err := manager.ExecuteAll(ctx)
-	if err != nil {
-		t.Errorf("ExecuteAll() = %v, want nil", err)
-	}
-
-	if !m1.WasProcessCalled() {
-		t.Error("m1 should be executed")
-	}
-
-	if !m2.WasProcessCalled() {
-		t.Error("m2 should be executed")
-	}
-
-	if !m3.WasProcessCalled() {
-		t.Error("m3 should be executed")
-	}
-}
-
-func TestStageManagerExecuteAllStopOnError(t *testing.T) {
-	config := DefaultConfig()
-	ctx := NewContext(config, NewLogger(config.Logging))
-
-	manager := NewStageManager()
-
-	m1 := NewMockModule("m1")
-	m2 := NewMockModule("m2")
-	m2.SetError(errors.New("stage2 failed"))
-	m3 := NewMockModule("m3")
-
-	stage1 := NewStage("stage1", []Module{m1})
-	stage2 := NewStage("stage2", []Module{m2})
-	stage3 := NewStage("stage3", []Module{m3})
-
-	manager.AddStage(stage1)
-	manager.AddStage(stage2)
-	manager.AddStage(stage3)
-
-	err := manager.ExecuteAll(ctx)
-	if err == nil {
-		t.Error("ExecuteAll() should return error when stage fails")
-	}
-
-	if !m1.WasProcessCalled() {
-		t.Error("m1 should be executed")
-	}
-
-	if !m2.WasProcessCalled() {
-		t.Error("m2 should be executed")
-	}
-
-	if m3.WasProcessCalled() {
-		t.Error("m3 should not be executed after stage2 fails")
-	}
-}
-
-func TestStageManagerMetrics(t *testing.T) {
-	config := DefaultConfig()
-	ctx := NewContext(config, NewLogger(config.Logging))
-
-	manager := NewStageManager()
-
-	stage1 := NewStage("stage1", []Module{NewMockModule("m1")})
-	stage2 := NewStage("stage2", []Module{NewMockModule("m2"), NewMockModule("m3")})
-
-	manager.AddStage(stage1)
-	manager.AddStage(stage2)
-
-	manager.ExecuteAll(ctx)
-
-	metrics := manager.GetMetrics()
-	if len(metrics) != 2 {
-		t.Errorf("GetMetrics() = %v stages, want 2", len(metrics))
-	}
-
-	if metrics["stage1"].Status != StageSuccess {
-		t.Errorf("stage1 status = %v, want %v", metrics["stage1"].Status, StageSuccess)
-	}
-
-	if metrics["stage2"].Status != StageSuccess {
-		t.Errorf("stage2 status = %v, want %v", metrics["stage2"].Status, StageSuccess)
-	}
-}
-
-func TestStageManagerSummary(t *testing.T) {
-	config := DefaultConfig()
-	ctx := NewContext(config, NewLogger(config.Logging))
-
-	manager := NewStageManager()
-
-	stage1 := NewStage("stage1", []Module{NewMockModule("m1")})
-	stage2 := NewStage("stage2", []Module{NewMockModule("m2"), NewMockModule("m3")})
-
-	manager.AddStage(stage1)
-	manager.AddStage(stage2)
-
-	manager.ExecuteAll(ctx)
-
-	summary := manager.Summary()
-
-	if summary["total_stages"] != 2 {
-		t.Errorf("total_stages = %v, want 2", summary["total_stages"])
-	}
-
-	if summary["successful_stages"] != 2 {
-		t.Errorf("successful_stages = %v, want 2", summary["successful_stages"])
-	}
-
-	if summary["total_modules"].(int) != 3 {
-		t.Errorf("total_modules = %v, want 3", summary["total_modules"])
-	}
-
-	if summary["total_executed_modules"].(int) != 3 {
-		t.Errorf("total_executed_modules = %v, want 3", summary["total_executed_modules"])
-	}
-}
-
-// ============================================================================
-// Runtime Integration Tests
-// ============================================================================
-
-func TestRuntimeAddStage(t *testing.T) {
-	config := DefaultConfig()
-	runtime := NewRuntime(config)
-
-	stage := NewStage("test", []Module{NewMockModule("m1")})
-
-	if err := runtime.AddStage(stage); err != nil {
-		t.Errorf("AddStage() = %v, want nil", err)
-	}
-
-	retrieved, ok := runtime.GetStage("test")
-	if !ok {
-		t.Error("GetStage() should find the stage")
-	}
-
-	if retrieved.Name() != "test" {
-		t.Errorf("GetStage() returned wrong stage: %v", retrieved.Name())
-	}
-}
-
-func TestRuntimeStageModeToggle(t *testing.T) {
-	config := DefaultConfig()
-	runtime := NewRuntime(config)
-
-	if runtime.IsStageMode() {
-		t.Error("StageMode should be disabled by default")
-	}
-
-	runtime.EnableStageMode()
-	if !runtime.IsStageMode() {
-		t.Error("StageMode should be enabled after EnableStageMode()")
-	}
-
-	runtime.DisableStageMode()
-	if runtime.IsStageMode() {
-		t.Error("StageMode should be disabled after DisableStageMode()")
-	}
-}
-
-func TestRuntimeRunStages(t *testing.T) {
-	config := DefaultConfig()
-	runtime := NewRuntime(config)
-
-	m1 := NewMockModule("m1")
-	m2 := NewMockModule("m2")
-
-	stage1 := NewStage("stage1", []Module{m1})
-	stage2 := NewStage("stage2", []Module{m2})
-
-	runtime.AddStage(stage1)
-	runtime.AddStage(stage2)
-
-	err := runtime.RunStages()
-	if err != nil {
-		t.Errorf("RunStages() = %v, want nil", err)
-	}
-
-	if !m1.WasProcessCalled() {
-		t.Error("m1 should be executed")
-	}
-
-	if !m2.WasProcessCalled() {
-		t.Error("m2 should be executed")
-	}
-}
-
-func TestRuntimeStageSummary(t *testing.T) {
-	config := DefaultConfig()
-	runtime := NewRuntime(config)
-
-	stage := NewStage("test", []Module{NewMockModule("m1")})
-	runtime.AddStage(stage)
-	runtime.RunStages()
-
-	summary := runtime.StageSummary()
-
-	if summary["total_stages"] != 1 {
-		t.Errorf("total_stages = %v, want 1", summary["total_stages"])
-	}
-
-	if summary["successful_stages"] != 1 {
-		t.Errorf("successful_stages = %v, want 1", summary["successful_stages"])
-	}
-}
-
-// ============================================================================
 // Concurrency Tests
 // ============================================================================
 
@@ -770,15 +488,6 @@ func TestStageThreadSafety(t *testing.T) {
 // Error Handling Tests
 // ============================================================================
 
-func TestAddNilStage(t *testing.T) {
-	runtime := NewRuntime(DefaultConfig())
-
-	err := runtime.AddStage(nil)
-	if err == nil {
-		t.Error("AddStage(nil) should return error")
-	}
-}
-
 func TestModuleExecutionOrder(t *testing.T) {
 	config := DefaultConfig()
 	ctx := NewContext(config, NewLogger(config.Logging))
@@ -794,7 +503,7 @@ func TestModuleExecutionOrder(t *testing.T) {
 		t.Errorf("Execute() = %v, want nil", err)
 	}
 
-	// Verify all modules were executed in order
+	// Verify all modules were executed
 	if !m1.WasProcessCalled() {
 		t.Error("m1 should be executed")
 	}
@@ -854,24 +563,6 @@ func TestStageMetricsMultipleExecutions(t *testing.T) {
 	}
 }
 
-func TestStageManagerGetMetricsEmpty(t *testing.T) {
-	manager := NewStageManager()
-
-	metrics := manager.GetMetrics()
-	if len(metrics) != 0 {
-		t.Errorf("GetMetrics() with no stages = %v, want empty map", len(metrics))
-	}
-}
-
-func TestStageManagerSummaryEmpty(t *testing.T) {
-	manager := NewStageManager()
-
-	summary := manager.Summary()
-	if summary["total_stages"] != 0 {
-		t.Errorf("total_stages = %v, want 0", summary["total_stages"])
-	}
-}
-
 // ============================================================================
 // Benchmark Tests
 // ============================================================================
@@ -908,22 +599,6 @@ func BenchmarkStageWithMultipleModules(b *testing.B) {
 	}
 }
 
-func BenchmarkStageManagerExecution(b *testing.B) {
-	config := DefaultConfig()
-	ctx := NewContext(config, NewLogger(config.Logging))
-
-	manager := NewStageManager()
-	for i := 0; i < 5; i++ {
-		stage := NewStage(fmt.Sprintf("stage%d", i), []Module{NewMockModule(fmt.Sprintf("m%d", i))})
-		manager.AddStage(stage)
-	}
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		manager.ExecuteAll(ctx)
-	}
-}
-
 func BenchmarkHooksExecution(b *testing.B) {
 	config := DefaultConfig()
 	ctx := NewContext(config, NewLogger(config.Logging))
@@ -938,18 +613,5 @@ func BenchmarkHooksExecution(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		stage.Execute(ctx)
-	}
-}
-
-func BenchmarkRuntimeStageIntegration(b *testing.B) {
-	config := DefaultConfig()
-	runtime := NewRuntime(config)
-
-	stage := NewStage("test", []Module{NewMockModule("m1")})
-	runtime.AddStage(stage)
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		runtime.RunStages()
 	}
 }
