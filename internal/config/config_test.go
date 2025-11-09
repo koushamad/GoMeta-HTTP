@@ -1213,7 +1213,7 @@ func TestStructFieldDocumentation(t *testing.T) {
 		structType     interface{}
 		expectedFields int
 	}{
-		{"Config", Config{}, 6},
+		{"Config", Config{}, 8}, // Updated: added Apps and Database fields
 		{"ProjectConfig", ProjectConfig{}, 3},
 		{"PathsConfig", PathsConfig{}, 4},
 		{"LoggingConfig", LoggingConfig{}, 3},
