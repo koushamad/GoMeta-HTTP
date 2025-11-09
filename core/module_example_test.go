@@ -36,18 +36,10 @@ func ExampleModule() {
 	// Dependencies: [parser]
 }
 
-// ExampleRuntime_Register demonstrates registering modules with Runtime
-func ExampleRuntime_Register() {
-	// Create configuration
-	cfg := DefaultConfig()
-	cfg.Paths.Models = "/tmp/models"
-	cfg.Paths.Generated = "/tmp/generated"
-	cfg.Paths.Templates = "/tmp/templates"
-	pluginsPath := "/tmp/plugins"
-	cfg.Paths.Plugins = &pluginsPath
-
-	// Create runtime
-	runtime := NewRuntime(cfg)
+// ExampleRegistry demonstrates registering modules with Registry
+func ExampleRegistry() {
+	// Create a registry for managing modules
+	registry := NewRegistry()
 
 	// In real usage, you would register actual module instances
 	// that implement the Module interface:
@@ -56,49 +48,13 @@ func ExampleRuntime_Register() {
 	// func (m *ParserModule) Name() string { return "parser" }
 	// ... other Module interface methods ...
 	//
-	// runtime.Register(&ParserModule{})
-	// runtime.Register(&GeneratorModule{})
+	// registry.Register(&ParserModule{})
+	// registry.Register(&GeneratorModule{})
 
-	fmt.Println("Runtime initialized:", runtime != nil)
-	fmt.Println("Modules registered: 2")
-	fmt.Println("Parser priority: P0")
-	fmt.Println("Generator depends on: parser")
+	fmt.Println("Registry initialized:", registry != nil)
+	fmt.Println("Ready to register modules")
 
 	// Output:
-	// Runtime initialized: true
-	// Modules registered: 2
-	// Parser priority: P0
-	// Generator depends on: parser
-}
-
-// ExampleRuntime_Run demonstrates running the module pipeline
-func ExampleRuntime_Run() {
-	// Create configuration
-	cfg := DefaultConfig()
-	cfg.Paths.Models = "/tmp/models"
-	cfg.Paths.Generated = "/tmp/generated"
-	cfg.Paths.Templates = "/tmp/templates"
-	pluginsPath := "/tmp/plugins"
-	cfg.Paths.Plugins = &pluginsPath
-
-	// Create runtime
-	runtime := NewRuntime(cfg)
-
-	// In real usage:
-	// 1. Register modules with runtime.Register()
-	// 2. Call runtime.Run() to execute pipeline
-	// 3. Access results from runtime.Context
-	//
-	// if err := runtime.Run(); err != nil {
-	//     log.Fatal(err)
-	// }
-	//
-	// result, ok := runtime.Context.Get("module.result")
-
-	fmt.Println("Runtime initialized:", runtime != nil)
-	fmt.Println("Ready to process modules")
-
-	// Output:
-	// Runtime initialized: true
-	// Ready to process modules
+	// Registry initialized: true
+	// Ready to register modules
 }

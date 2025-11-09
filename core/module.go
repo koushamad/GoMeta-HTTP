@@ -1,5 +1,13 @@
 package core
 
+import (
+	internalcontext "github.com/kousha/gometa/internal/context"
+)
+
+// Context is a type alias for backward compatibility.
+// The actual implementation is in internal/context.
+type Context = internalcontext.Context
+
 // Module defines the interface that all modules must implement
 type Module interface {
 	// Name returns the module name
