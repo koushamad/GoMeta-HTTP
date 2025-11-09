@@ -9,6 +9,7 @@ import (
 
 	"github.com/kousha/gometa/core"
 	"github.com/kousha/gometa/internal/config"
+	"github.com/kousha/gometa/internal/events"
 	"github.com/kousha/gometa/internal/runtime"
 )
 
@@ -188,7 +189,7 @@ func TestLoadTest_EventBusStress(t *testing.T) {
 
 	config := config.DefaultConfig()
 	logger := core.NewLogger(config.Logging)
-	bus := core.NewEventBus(logger)
+	bus := events.NewEventBus(logger)
 
 	concurrency := 100
 	eventsPerGoroutine := 1000

@@ -207,7 +207,7 @@ func TestRegisterModule_MissingDependency(t *testing.T) {
 	}
 
 	// Check for MissingDependencyError type
-	var missingDepErr *core.MissingDependencyError
+	var missingDepErr *dag.MissingDependencyError
 	if !strings.Contains(err.Error(), "missing module") {
 		t.Errorf("Expected missing dependency error, got: %v", err)
 	}
@@ -221,7 +221,7 @@ func TestRegisterModule_MissingDependency(t *testing.T) {
 	}
 
 	// Type assertion to verify error type
-	if errors, ok := err.(*core.MissingDependencyError); ok {
+	if errors, ok := err.(*dag.MissingDependencyError); ok {
 		if errors.Module != "test-module" {
 			t.Errorf("Expected module 'test-module', got '%s'", missingDepErr.Module)
 		}
