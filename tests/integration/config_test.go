@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/kousha/gometa/core"
 	"github.com/kousha/gometa/internal/config"
 )
 
