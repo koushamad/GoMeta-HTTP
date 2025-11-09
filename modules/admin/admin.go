@@ -10,12 +10,16 @@ import (
 
 // AdminModule generates admin panel metadata from parsed structs
 type AdminModule struct {
+	*core.BaseModule
 	config *AdminConfig
 }
 
 // New creates a new admin module with default configuration
 func New() *AdminModule {
 	return &AdminModule{
+		BaseModule: core.NewBaseModule("admin").
+			WithDependencies("parser").
+			WithPriority(core.PriorityNormal),
 		config: DefaultAdminConfig(),
 	}
 }
@@ -23,24 +27,11 @@ func New() *AdminModule {
 // NewWithConfig creates an admin module with custom configuration
 func NewWithConfig(config *AdminConfig) *AdminModule {
 	return &AdminModule{
+		BaseModule: core.NewBaseModule("admin").
+			WithDependencies("parser").
+			WithPriority(core.PriorityNormal),
 		config: config,
 	}
-}
-
-// Name returns the module name
-func (a *AdminModule) Name() string {
-	return "admin"
-}
-
-// DependsOn returns the names of modules this module depends on
-func (a *AdminModule) DependsOn() []string {
-	return []string{"parser"} // template is optional
-}
-
-// Priority returns the execution priority for this module.
-// Admin is an extension module with normal priority.
-func (a *AdminModule) Priority() int {
-	return core.PriorityNormal // P2
 }
 
 // Init initializes the admin module

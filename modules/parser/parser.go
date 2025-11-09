@@ -5,32 +5,21 @@ import (
 )
 
 // Parser module reads model files and extracts metadata
-type Parser struct{}
+type Parser struct {
+	*core.BaseModule
+}
 
 // NewParser creates a new parser module
 func NewParser() *Parser {
-	return &Parser{}
-}
-
-// Name returns the module name
-func (p *Parser) Name() string {
-	return "parser"
-}
-
-// DependsOn returns the names of modules this module depends on
-func (p *Parser) DependsOn() []string {
-	return []string{}
-}
-
-// Priority returns the execution priority for this module.
-// Parser is a core module with high priority.
-func (p *Parser) Priority() int {
-	return core.PriorityHigh
+	return &Parser{
+		BaseModule: core.NewBaseModule("parser").
+			WithPriority(core.PriorityHigh),
+	}
 }
 
 // Init initializes the parser module
 func (p *Parser) Init(ctx *core.Context) error {
-	ctx.Logger.Info("Parser module initialized", "module", "parser")
+	ctx.Logger.Info("Parser module initialized", "module", p.Name())
 	return nil
 }
 

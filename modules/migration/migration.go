@@ -20,29 +20,18 @@ type Migration struct {
 
 // MigrationModule manages database migrations
 type MigrationModule struct {
+	*core.BaseModule
 	registry *MigrationRegistry
 }
 
 // NewMigrationModule creates a new migration module
 func NewMigrationModule() *MigrationModule {
 	return &MigrationModule{
+		BaseModule: core.NewBaseModule("migration").
+			WithDependencies("parser").
+			WithPriority(core.PriorityNormal),
 		registry: NewMigrationRegistry(),
 	}
-}
-
-// Name returns the module name
-func (m *MigrationModule) Name() string {
-	return "migration"
-}
-
-// DependsOn returns the names of modules this module depends on
-func (m *MigrationModule) DependsOn() []string {
-	return []string{"parser"}
-}
-
-// Priority returns the execution priority for this module
-func (m *MigrationModule) Priority() int {
-	return core.PriorityNormal
 }
 
 // Init initializes the migration module

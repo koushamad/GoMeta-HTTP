@@ -11,6 +11,7 @@ import (
 
 // CompilerModule implements the Module interface for compilation pipeline
 type CompilerModule struct {
+	*core.BaseModule
 	config   *CompilerConfig
 	stamper  *VersionStamper
 	executor *BuildExecutor
@@ -19,6 +20,9 @@ type CompilerModule struct {
 // New creates a new compiler module with default configuration
 func New() *CompilerModule {
 	return &CompilerModule{
+		BaseModule: core.NewBaseModule("compiler").
+			WithDependencies("builder").
+			WithPriority(core.PriorityCritical),
 		config: DefaultConfig(),
 	}
 }
@@ -26,23 +30,11 @@ func New() *CompilerModule {
 // NewWithConfig creates a new compiler module with custom configuration
 func NewWithConfig(config *CompilerConfig) *CompilerModule {
 	return &CompilerModule{
+		BaseModule: core.NewBaseModule("compiler").
+			WithDependencies("builder").
+			WithPriority(core.PriorityCritical),
 		config: config,
 	}
-}
-
-// Name returns the module name
-func (m *CompilerModule) Name() string {
-	return "compiler"
-}
-
-// DependsOn returns the module dependencies
-func (m *CompilerModule) DependsOn() []string {
-	return []string{"builder"} // Runs after builder validates packages
-}
-
-// Priority returns the module priority
-func (m *CompilerModule) Priority() int {
-	return core.PriorityCritical // Critical module
 }
 
 // Init initializes the compiler module

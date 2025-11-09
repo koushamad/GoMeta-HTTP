@@ -10,6 +10,7 @@ import (
 
 // Builder module handles compilation validation and artifact management for generated Go code
 type Builder struct {
+	*core.BaseModule
 	// config holds the builder configuration
 	config *BuilderConfig
 	// compiler compiles Go code
@@ -25,6 +26,9 @@ type Builder struct {
 // New creates a new Builder module with default configuration
 func New() *Builder {
 	return &Builder{
+		BaseModule: core.NewBaseModule("builder").
+			WithDependencies("generator").
+			WithPriority(core.PriorityCritical),
 		config:    DefaultBuilderConfig(),
 		collector: NewResultCollector(),
 	}
@@ -33,25 +37,12 @@ func New() *Builder {
 // NewWithConfig creates a new Builder module with custom configuration
 func NewWithConfig(config *BuilderConfig) *Builder {
 	return &Builder{
+		BaseModule: core.NewBaseModule("builder").
+			WithDependencies("generator").
+			WithPriority(core.PriorityCritical),
 		config:    config,
 		collector: NewResultCollector(),
 	}
-}
-
-// Name returns the module name
-func (b *Builder) Name() string {
-	return "builder"
-}
-
-// DependsOn returns the modules this module depends on
-func (b *Builder) DependsOn() []string {
-	return []string{"generator"}
-}
-
-// Priority returns the execution priority for this module
-// Builder is a critical module (P0) that must run after code generation
-func (b *Builder) Priority() int {
-	return core.PriorityCritical
 }
 
 // Init initializes the builder module
