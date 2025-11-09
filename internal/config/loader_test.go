@@ -36,6 +36,12 @@ plugins:
 		t.Fatalf("Failed to create test config file: %v", err)
 	}
 
+	// Create required directories for validation
+	os.MkdirAll(filepath.Join(tmpDir, "app/models"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "generated"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "templates"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "plugins"), 0755)
+
 	// Load the config
 	cfg, err := Load(configPath)
 	if err != nil {
@@ -174,6 +180,12 @@ plugins:
 		t.Fatalf("Failed to create test config file: %v", err)
 	}
 
+	// Create required directories for validation
+	os.MkdirAll(filepath.Join(tmpDir, "app/models"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "generated"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "templates"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "plugins"), 0755)
+
 	// Set environment variable
 	os.Setenv("GOMETA_PROJECT_NAME", "env-override-app")
 	defer os.Unsetenv("GOMETA_PROJECT_NAME")
@@ -226,6 +238,12 @@ func TestLoadJSON(t *testing.T) {
 	if err := os.WriteFile(configPath, []byte(jsonContent), 0644); err != nil {
 		t.Fatalf("Failed to create test config file: %v", err)
 	}
+
+	// Create required directories for validation
+	os.MkdirAll(filepath.Join(tmpDir, "app/models"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "generated"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "templates"), 0755)
+	os.MkdirAll(filepath.Join(tmpDir, "plugins"), 0755)
 
 	cfg, err := Load(configPath)
 	if err != nil {
