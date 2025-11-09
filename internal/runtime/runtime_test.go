@@ -7,6 +7,7 @@ import (
 
 	"github.com/kousha/gometa/core"
 	internalconfig "github.com/kousha/gometa/internal/config"
+	"github.com/kousha/gometa/internal/dag"
 )
 
 // Mock module with dependencies for testing
@@ -176,7 +177,7 @@ func TestRegisterModule_SelfReference(t *testing.T) {
 	}
 
 	// Check for SelfReferenceError type
-	var selfRefErr *core.SelfReferenceError
+	var selfRefErr *dag.SelfReferenceError
 	if !strings.Contains(err.Error(), "cannot depend on itself") {
 		t.Errorf("Expected self-reference error, got: %v", err)
 	}
@@ -187,7 +188,7 @@ func TestRegisterModule_SelfReference(t *testing.T) {
 	}
 
 	// Type assertion to verify error type
-	if errors, ok := err.(*core.SelfReferenceError); ok {
+	if errors, ok := err.(*dag.SelfReferenceError); ok {
 		if errors.Module != "test-module" {
 			t.Errorf("Expected module 'test-module', got '%s'", selfRefErr.Module)
 		}

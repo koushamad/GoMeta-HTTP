@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/events"
 	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/plugins"
 )
@@ -340,7 +341,7 @@ func TestPluginModuleEventPublishing(t *testing.T) {
 
 	// Track published events using a channel for proper synchronization
 	eventReceived := make(chan bool, 1)
-	ctx.EventBus.Subscribe("plugin.discovered", func(event core.Event) {
+	ctx.EventBus.Subscribe("plugin.discovered", func(event events.Event) {
 		select {
 		case eventReceived <- true:
 		default:

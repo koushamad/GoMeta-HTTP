@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/events"
 	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/parser"
 )
@@ -282,15 +283,15 @@ func _TestAdminModule_EventPublishing_DISABLED(t *testing.T) {
 	var entityEventCount int
 	var completeEventReceived bool
 
-	ctx.EventBus.Subscribe("admin.init", func(event core.Event) {
+	ctx.EventBus.Subscribe("admin.init", func(event events.Event) {
 		initEventReceived = true
 	})
 
-	ctx.EventBus.Subscribe("admin.entity_processed", func(event core.Event) {
+	ctx.EventBus.Subscribe("admin.entity_processed", func(event events.Event) {
 		entityEventCount++
 	})
 
-	ctx.EventBus.Subscribe("admin.complete", func(event core.Event) {
+	ctx.EventBus.Subscribe("admin.complete", func(event events.Event) {
 		completeEventReceived = true
 	})
 

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/events"
 	"github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/modules/parser"
 )
@@ -386,19 +387,19 @@ func TestPolicyModule_EventPublishing(t *testing.T) {
 	eventsCaptured := make(map[string]bool)
 
 	// Subscribe to events
-	ctx.EventBus.Subscribe("policy.before_process", func(event core.Event) {
+	ctx.EventBus.Subscribe("policy.before_process", func(event events.Event) {
 		mu.Lock()
 		eventsCaptured["before_process"] = true
 		mu.Unlock()
 	})
 
-	ctx.EventBus.Subscribe("policy.parsed", func(event core.Event) {
+	ctx.EventBus.Subscribe("policy.parsed", func(event events.Event) {
 		mu.Lock()
 		eventsCaptured["parsed"] = true
 		mu.Unlock()
 	})
 
-	ctx.EventBus.Subscribe("policy.shutdown", func(event core.Event) {
+	ctx.EventBus.Subscribe("policy.shutdown", func(event events.Event) {
 		mu.Lock()
 		eventsCaptured["shutdown"] = true
 		mu.Unlock()

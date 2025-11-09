@@ -9,6 +9,7 @@ import (
 
 	"github.com/kousha/gometa/core"
 	internalconfig "github.com/kousha/gometa/internal/config"
+	"github.com/kousha/gometa/internal/events"
 )
 
 // Mock module for testing
@@ -410,7 +411,7 @@ func TestExecuteModule_EventPublishing(t *testing.T) {
 		module := newMockModule("test-module")
 		done := make(chan bool, 1)
 
-		ctx.EventBus.Subscribe("module.success", func(event core.Event) {
+		ctx.EventBus.Subscribe("module.success", func(event events.Event) {
 			eventData, ok := event.Data.(map[string]interface{})
 			if !ok {
 				t.Error("Event data is not map[string]interface{}")
@@ -447,7 +448,7 @@ func TestExecuteModule_EventPublishing(t *testing.T) {
 		module.processErr = errors.New("process failed")
 		done := make(chan bool, 1)
 
-		ctx.EventBus.Subscribe("module.process_failed", func(event core.Event) {
+		ctx.EventBus.Subscribe("module.process_failed", func(event events.Event) {
 			eventData, ok := event.Data.(map[string]interface{})
 			if !ok {
 				t.Error("Event data is not map[string]interface{}")
@@ -485,7 +486,7 @@ func TestExecuteModule_EventPublishing(t *testing.T) {
 		panicDone := make(chan bool, 1)
 		failedDone := make(chan bool, 1)
 
-		ctx.EventBus.Subscribe("module.panic", func(event core.Event) {
+		ctx.EventBus.Subscribe("module.panic", func(event events.Event) {
 			eventData, ok := event.Data.(map[string]interface{})
 			if !ok {
 				t.Error("Event data is not map[string]interface{}")
@@ -500,7 +501,7 @@ func TestExecuteModule_EventPublishing(t *testing.T) {
 			panicDone <- true
 		})
 
-		ctx.EventBus.Subscribe("module.process_failed", func(event core.Event) {
+		ctx.EventBus.Subscribe("module.process_failed", func(event events.Event) {
 			failedDone <- true
 		})
 

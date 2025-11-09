@@ -9,6 +9,7 @@ import (
 
 	"github.com/kousha/gometa/core"
 	"github.com/kousha/gometa/internal/config"
+	"github.com/kousha/gometa/internal/runtime"
 )
 
 // LoadTest performs load testing on the GoMeta runtime
@@ -19,18 +20,18 @@ func TestLoadTest_ConcurrentModuleExecution(t *testing.T) {
 
 	// Create runtime with test config
 	config := config.DefaultConfig()
-	runtime := core.NewRuntime(config)
+	rt := runtime.NewRuntime(config)
 
 	// Register test modules
 	for i := 0; i < 10; i++ {
 		module := NewLoadTestModule(fmt.Sprintf("module-%d", i))
-		if err := runtime.Register(module); err != nil {
+		if err := rt.Register(module); err != nil {
 			t.Fatalf("Failed to register module: %v", err)
 		}
 	}
 
 	// Initialize runtime
-	if err := runtime.Init(); err != nil {
+	if err := rt.Init(); err != nil {
 		t.Fatalf("Failed to initialize runtime: %v", err)
 	}
 
@@ -48,7 +49,7 @@ func TestLoadTest_ConcurrentModuleExecution(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for j := 0; j < iterations/concurrency; j++ {
-				if err := runtime.Run(); err != nil {
+				if err := rt.Run(); err != nil {
 					errors.Add(1)
 				} else {
 					successes.Add(1)
@@ -130,12 +131,12 @@ func TestLoadTest_MemoryUsage(t *testing.T) {
 	iterations := 10000
 
 	for i := 0; i < iterations; i++ {
-		runtime := core.NewRuntime(config)
+		rt := runtime.NewRuntime(config)
 		module := NewLoadTestModule(fmt.Sprintf("module-%d", i))
-		runtime.Register(module)
-		runtime.Init()
-		runtime.Run()
-		runtime.Shutdown()
+		rt.Register(module)
+		rt.Init()
+		rt.Run()
+		rt.Shutdown()
 	}
 
 	t.Logf("Completed %d iterations without memory issues", iterations)
