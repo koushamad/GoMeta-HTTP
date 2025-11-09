@@ -8,6 +8,7 @@ import (
 
 // TemplateModule is the template engine module
 type TemplateModule struct {
+	*core.BaseModule
 	registry *Registry
 	composer *Composer
 }
@@ -16,25 +17,12 @@ type TemplateModule struct {
 func NewTemplateModule() *TemplateModule {
 	registry := NewRegistry()
 	return &TemplateModule{
+		BaseModule: core.NewBaseModule("template").
+			WithDependencies("parser").
+			WithPriority(core.PriorityHigh),
 		registry: registry,
 		composer: NewComposer(registry),
 	}
-}
-
-// Name returns the module name
-func (m *TemplateModule) Name() string {
-	return "template"
-}
-
-// DependsOn returns the names of modules this module depends on
-func (m *TemplateModule) DependsOn() []string {
-	return []string{"parser"} // Depends on parser for struct metadata
-}
-
-// Priority returns the execution priority for this module.
-// Template is a core module with high priority.
-func (m *TemplateModule) Priority() int {
-	return core.PriorityHigh
 }
 
 // Init initializes the template module

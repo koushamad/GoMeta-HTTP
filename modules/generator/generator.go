@@ -13,6 +13,7 @@ import (
 
 // GeneratorModule orchestrates code generation from parsed structs
 type GeneratorModule struct {
+	*core.BaseModule
 	config    *GeneratorConfig
 	collector *ResultCollector
 }
@@ -20,6 +21,9 @@ type GeneratorModule struct {
 // New creates a new generator module with default configuration
 func New() *GeneratorModule {
 	return &GeneratorModule{
+		BaseModule: core.NewBaseModule("generator").
+			WithDependencies("parser", "template").
+			WithPriority(core.PriorityCritical),
 		config:    DefaultGeneratorConfig(),
 		collector: NewResultCollector(),
 	}
@@ -28,25 +32,12 @@ func New() *GeneratorModule {
 // NewWithConfig creates a generator module with custom configuration
 func NewWithConfig(config *GeneratorConfig) *GeneratorModule {
 	return &GeneratorModule{
+		BaseModule: core.NewBaseModule("generator").
+			WithDependencies("parser", "template").
+			WithPriority(core.PriorityCritical),
 		config:    config,
 		collector: NewResultCollector(),
 	}
-}
-
-// Name returns the module name
-func (g *GeneratorModule) Name() string {
-	return "generator"
-}
-
-// DependsOn returns the names of modules this module depends on
-func (g *GeneratorModule) DependsOn() []string {
-	return []string{"parser", "template"}
-}
-
-// Priority returns the execution priority for this module.
-// Generator is a critical module with highest priority.
-func (g *GeneratorModule) Priority() int {
-	return core.PriorityCritical
 }
 
 // Init initializes the generator module
