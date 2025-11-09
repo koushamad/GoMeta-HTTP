@@ -65,7 +65,7 @@ automation:
 
 # GoMeta-HTTP
 
-**GoMeta-HTTP** is the Go implementation repository for the GoMeta code generation framework. It provides a modular, extensible architecture with DAG-based dependency resolution, comprehensive error recovery, and production-ready quality standards (91.4% test coverage, zero vulnerabilities).
+**GoMeta-HTTP** is the Go implementation repository for the GoMeta code generation framework. It provides a modular, extensible architecture with DAG-based dependency resolution, comprehensive error handling with recovery patterns, and production-ready quality standards (91.4% test coverage, zero vulnerabilities, full CI/CD pipeline).
 
 ## Configuration Validation
 
@@ -111,6 +111,39 @@ plugins:
 ```
 
 For detailed validation documentation, see [VALIDATION.md](VALIDATION.md).
+
+## Error Handling
+
+GoMeta includes a comprehensive error handling system with structured error types, recovery patterns, and graceful degradation strategies. The error handling system:
+
+- Provides 12 structured error types for all common failure scenarios
+- Supports Go 1.13+ error wrapping and unwrapping
+- Includes recovery patterns (Must, MustRecover, Handle with fallback)
+- Categorizes errors (Operational, Configuration, Logical, External, Internal)
+- Offers recovery strategies (FailFast, Retry, Fallback, Log)
+- Integrates with structured logging (log/slog)
+
+### Quick Example
+
+```go
+import "github.com/kousha/gometa/errors"
+
+// Create a structured error
+err := errors.NewInvalidConfig("missing required field: database.host", nil)
+
+// Wrap with context
+err = errors.Wrap(err, "failed to load configuration")
+
+// Use recovery pattern
+result := errors.HandleWithFallback(
+    func() (string, error) {
+        return loadConfig()
+    },
+    "default-config",
+)
+```
+
+For complete error handling documentation, see [errors/README.md](errors/README.md).
 
 ---
 
