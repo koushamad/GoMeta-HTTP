@@ -15,10 +15,10 @@ type mockModule struct {
 	processFunc  func(*core.Context) error
 }
 
-func (m *mockModule) Name() string                 { return m.name }
-func (m *mockModule) DependsOn() []string          { return nil }
-func (m *mockModule) Priority() int                { return core.PriorityNormal }
-func (m *mockModule) Init(ctx *core.Context) error { return nil }
+func (m *mockModule) Name() string                     { return m.name }
+func (m *mockModule) DependsOn() []string              { return nil }
+func (m *mockModule) Priority() int                    { return core.PriorityNormal }
+func (m *mockModule) Init(ctx *core.Context) error     { return nil }
 func (m *mockModule) Shutdown(ctx *core.Context) error { return nil }
 func (m *mockModule) Process(ctx *core.Context) error {
 	if m.processFunc != nil {
