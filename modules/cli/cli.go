@@ -10,12 +10,16 @@ import (
 
 // CLIModule generates CLI metadata from parsed structs
 type CLIModule struct {
+	*core.BaseModule
 	config *CLIConfig
 }
 
 // New creates a new CLI module with default configuration
 func New() *CLIModule {
 	return &CLIModule{
+		BaseModule: core.NewBaseModule("cli").
+			WithDependencies("parser").
+			WithPriority(core.PriorityNormal),
 		config: DefaultCLIConfig(),
 	}
 }
@@ -23,23 +27,11 @@ func New() *CLIModule {
 // NewWithConfig creates a CLI module with custom configuration
 func NewWithConfig(config *CLIConfig) *CLIModule {
 	return &CLIModule{
+		BaseModule: core.NewBaseModule("cli").
+			WithDependencies("parser").
+			WithPriority(core.PriorityNormal),
 		config: config,
 	}
-}
-
-// Name returns the module name
-func (c *CLIModule) Name() string {
-	return "cli"
-}
-
-// DependsOn returns module dependencies
-func (c *CLIModule) DependsOn() []string {
-	return []string{"parser"} // Needs parsed struct data
-}
-
-// Priority returns module execution priority
-func (c *CLIModule) Priority() int {
-	return core.PriorityNormal // P2
 }
 
 // Init initializes the CLI module
