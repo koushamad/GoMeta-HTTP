@@ -10,6 +10,7 @@ import (
 
 // CommandRegModule generates CLI command registration code
 type CommandRegModule struct {
+	*core.BaseModule
 	config    *Config
 	generator Generator
 	assembler *Assembler
@@ -20,6 +21,9 @@ type CommandRegModule struct {
 // New creates a new command registration module with default config
 func New() *CommandRegModule {
 	return &CommandRegModule{
+		BaseModule: core.NewBaseModule("commandreg").
+			WithDependencies("cli").
+			WithPriority(core.PriorityNormal),
 		config:    DefaultConfig(),
 		assembler: NewAssembler(),
 		mapper:    NewActionMapper(),
@@ -30,26 +34,14 @@ func New() *CommandRegModule {
 // NewWithConfig creates a module with custom configuration
 func NewWithConfig(config *Config) *CommandRegModule {
 	return &CommandRegModule{
+		BaseModule: core.NewBaseModule("commandreg").
+			WithDependencies("cli").
+			WithPriority(core.PriorityNormal),
 		config:    config,
 		assembler: NewAssembler(),
 		mapper:    NewActionMapper(),
 		collector: NewResultCollector(),
 	}
-}
-
-// Name returns the module name
-func (m *CommandRegModule) Name() string {
-	return "commandreg"
-}
-
-// DependsOn returns module dependencies
-func (m *CommandRegModule) DependsOn() []string {
-	return []string{"cli"} // Depends on CLI Module Core (PO-059)
-}
-
-// Priority returns execution priority
-func (m *CommandRegModule) Priority() int {
-	return core.PriorityNormal // P2
 }
 
 // Init initializes the module
