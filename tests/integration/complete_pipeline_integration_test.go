@@ -236,7 +236,10 @@ type Comment struct {
 	// ===== Verification =====
 	t.Log("\n=== Pipeline Verification ===")
 	t.Logf("Execution order: %v", executionOrder)
-	t.Logf("Events received: %d", len(eventLog))
+	eventLogMutex.Lock()
+	eventCount := len(eventLog)
+	eventLogMutex.Unlock()
+	t.Logf("Events received: %d", eventCount)
 
 	// Verify context contains data from all modules
 	requiredKeys := []string{
