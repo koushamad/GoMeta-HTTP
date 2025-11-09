@@ -67,13 +67,13 @@ func NewExecutor() *Executor {
 //   - Success: Whether execution completed without errors
 //   - Error: Error if execution failed (nil on success)
 type ModuleMetrics struct {
-	ModuleName        string
-	InitDuration      time.Duration
-	ProcessDuration   time.Duration
-	ShutdownDuration  time.Duration
-	TotalDuration     time.Duration
-	Success           bool
-	Error             error
+	ModuleName       string
+	InitDuration     time.Duration
+	ProcessDuration  time.Duration
+	ShutdownDuration time.Duration
+	TotalDuration    time.Duration
+	Success          bool
+	Error            error
 }
 
 // ExecuteModule executes a module through its complete lifecycle with panic recovery.
