@@ -25,7 +25,7 @@ func TestLoadTest_ConcurrentModuleExecution(t *testing.T) {
 	// Register test modules
 	for i := 0; i < 10; i++ {
 		module := NewLoadTestModule(fmt.Sprintf("module-%d", i))
-		if err := rt.Register(module); err != nil {
+		if err := rt.RegisterModule(module); err != nil {
 			t.Fatalf("Failed to register module: %v", err)
 		}
 	}
@@ -133,7 +133,7 @@ func TestLoadTest_MemoryUsage(t *testing.T) {
 	for i := 0; i < iterations; i++ {
 		rt := runtime.NewRuntime(config)
 		module := NewLoadTestModule(fmt.Sprintf("module-%d", i))
-		rt.Register(module)
+		rt.RegisterModule(module)
 		rt.Init()
 		rt.Run()
 		rt.Shutdown()

@@ -189,8 +189,8 @@ func TestRegisterModule_SelfReference(t *testing.T) {
 
 	// Type assertion to verify error type
 	if errors, ok := err.(*dag.SelfReferenceError); ok {
-		if errors.Module != "test-module" {
-			t.Errorf("Expected module 'test-module', got '%s'", selfRefErr.Module)
+		if errors.Node != "test-module" {
+			t.Errorf("Expected module 'test-module', got '%s'", errors.Node)
 		}
 	}
 }
