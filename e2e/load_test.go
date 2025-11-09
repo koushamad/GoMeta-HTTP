@@ -30,10 +30,9 @@ func TestLoadTest_ConcurrentModuleExecution(t *testing.T) {
 		}
 	}
 
-	// Initialize runtime
-	if err := rt.Init(); err != nil {
-		t.Fatalf("Failed to initialize runtime: %v", err)
-	}
+	// Create context for runtime
+	logger := core.NewLogger(config.Logging)
+	ctx := core.NewContext(config, logger)
 
 	// Run load test
 	concurrency := 100
@@ -49,7 +48,7 @@ func TestLoadTest_ConcurrentModuleExecution(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for j := 0; j < iterations/concurrency; j++ {
-				if err := rt.Run(); err != nil {
+				if err := rt.Run(ctx); err != nil {
 					errors.Add(1)
 				} else {
 					successes.Add(1)
@@ -134,9 +133,10 @@ func TestLoadTest_MemoryUsage(t *testing.T) {
 		rt := runtime.NewRuntime(config)
 		module := NewLoadTestModule(fmt.Sprintf("module-%d", i))
 		rt.RegisterModule(module)
-		rt.Init()
-		rt.Run()
-		rt.Shutdown()
+
+		logger := core.NewLogger(config.Logging)
+		ctx := core.NewContext(config, logger)
+		rt.Run(ctx)
 	}
 
 	t.Logf("Completed %d iterations without memory issues", iterations)

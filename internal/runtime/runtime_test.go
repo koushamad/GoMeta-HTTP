@@ -177,7 +177,6 @@ func TestRegisterModule_SelfReference(t *testing.T) {
 	}
 
 	// Check for SelfReferenceError type
-	var selfRefErr *dag.SelfReferenceError
 	if !strings.Contains(err.Error(), "cannot depend on itself") {
 		t.Errorf("Expected self-reference error, got: %v", err)
 	}
