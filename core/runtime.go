@@ -1,3 +1,16 @@
+// Package core provides backward-compatible access to runtime functionality.
+//
+// DEPRECATED: The Runtime implementation in this package is deprecated.
+// New code should use "github.com/kousha/gometa/internal/runtime" directly.
+//
+// This implementation will be removed in Phase 2 (Task 1.10.5).
+// It is maintained only for backward compatibility during Phase 1.
+//
+// Migration guide:
+//   Old: import "github.com/kousha/gometa/core"
+//   New: import "github.com/kousha/gometa/internal/runtime"
+//
+// See docs/refactoring/MASTER_TASK_BREAKDOWN.md for details.
 package core
 
 import (
@@ -5,7 +18,16 @@ import (
 	"log/slog"
 )
 
-// Runtime controls the full lifecycle of the framework
+// Runtime controls the full lifecycle of the framework.
+//
+// DEPRECATED: Use internal/runtime.Runtime instead.
+// This implementation will be removed in Phase 2.
+//
+// The runtime in internal/runtime provides:
+//   - Better error recovery with panic handling via Executor
+//   - Improved pipeline support with internal/pipeline
+//   - Enhanced metrics and observability
+//   - Cleaner separation of concerns
 type Runtime struct {
 	registry    *Registry
 	context     *Context
@@ -23,7 +45,13 @@ const (
 	StageMode
 )
 
-// NewRuntime creates a new runtime instance
+// NewRuntime creates a new runtime instance.
+//
+// DEPRECATED: Use runtime.NewRuntime() from internal/runtime instead.
+// This function will be removed in Phase 2 (Task 1.10.5).
+//
+// The new runtime in internal/runtime provides better error handling
+// and panic recovery via the Executor pattern.
 func NewRuntime(config *Config) *Runtime {
 	// Handle nil config with defaults
 	if config == nil {
@@ -40,12 +68,17 @@ func NewRuntime(config *Config) *Runtime {
 	}
 }
 
-// Register adds a module to the runtime
+// Register adds a module to the runtime.
+//
+// DEPRECATED: Use RegisterModule() from internal/runtime.Runtime instead.
 func (r *Runtime) Register(module Module) error {
 	return r.registry.Register(module)
 }
 
-// Init initializes all registered modules in dependency order
+// Init initializes all registered modules in dependency order.
+//
+// DEPRECATED: The new API in internal/runtime.Run() handles Init automatically.
+// This separate Init() method will be removed in Phase 2.
 func (r *Runtime) Init() error {
 	r.context.Logger.Info("Initializing modules")
 
@@ -65,7 +98,10 @@ func (r *Runtime) Init() error {
 	return nil
 }
 
-// Run executes all modules in dependency order
+// Run executes all modules in dependency order.
+//
+// DEPRECATED: Use internal/runtime.Runtime.Run(ctx) which handles the complete
+// lifecycle (Init + Process + Shutdown) automatically via the Executor.
 func (r *Runtime) Run() error {
 	r.context.Logger.Info("Running modules")
 
@@ -85,7 +121,10 @@ func (r *Runtime) Run() error {
 	return nil
 }
 
-// Shutdown performs cleanup for all modules in reverse dependency order
+// Shutdown performs cleanup for all modules in reverse dependency order.
+//
+// DEPRECATED: The new API in internal/runtime.Run() handles Shutdown automatically.
+// This separate Shutdown() method will be removed in Phase 2.
 func (r *Runtime) Shutdown() error {
 	r.context.Logger.Info("Shutting down modules")
 
