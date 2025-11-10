@@ -12,17 +12,20 @@ import (
 
 // TestConfigValidateMethod tests the Config.Validate() method wrapper.
 func TestConfigValidateMethod(t *testing.T) {
+	tmpDir := t.TempDir()
+	createTestDirs(t, tmpDir)
+
 	cfg := &Config{
 		Version: "1.0",
 		Project: ProjectConfig{
 			Name:   "test",
 			Module: "github.com/test/test",
-			Root:   ".",
+			Root:   tmpDir,
 		},
 		Paths: PathsConfig{
-			Models:    "./models",
-			Generated: "./generated",
-			Templates: "./templates",
+			Models:    filepath.Join(tmpDir, "models"),
+			Generated: filepath.Join(tmpDir, "generated"),
+			Templates: filepath.Join(tmpDir, "templates"),
 		},
 		Logging: LoggingConfig{
 			Level:  "info",
@@ -165,50 +168,52 @@ func TestConfigReloadLoadFailure(t *testing.T) {
 // TestValidateBusinessRulesPathConflicts tests business rules validation.
 func TestValidateBusinessRulesPathConflicts(t *testing.T) {
 	tests := []struct {
-		name      string
-		config    *Config
-		expectErr bool
+		name       string
+		setupDirs  func(*testing.T) (string, PathsConfig)
+		expectErr  bool
 	}{
 		{
 			name: "models and generated same path",
-			config: &Config{
-				Version: "1.0",
-				Project: ProjectConfig{Name: "test", Module: "github.com/test/test", Root: "."},
-				Paths: PathsConfig{
-					Models:    "./app",
-					Generated: "./app", // Same!
-					Templates: "./templates",
-				},
-				Logging: LoggingConfig{Level: "info", Format: "text"},
+			setupDirs: func(t *testing.T) (string, PathsConfig) {
+				tmpDir := t.TempDir()
+				appDir := filepath.Join(tmpDir, "app")
+				templatesDir := filepath.Join(tmpDir, "templates")
+				os.MkdirAll(appDir, 0755)
+				os.MkdirAll(templatesDir, 0755)
+				return tmpDir, PathsConfig{
+					Models:    appDir,
+					Generated: appDir, // Same!
+					Templates: templatesDir,
+				}
 			},
 			expectErr: true,
 		},
 		{
 			name: "normalized paths same",
-			config: &Config{
-				Version: "1.0",
-				Project: ProjectConfig{Name: "test", Module: "github.com/test/test", Root: "."},
-				Paths: PathsConfig{
-					Models:    "./models/../models",
-					Generated: "./models", // Resolves to same
-					Templates: "./templates",
-				},
-				Logging: LoggingConfig{Level: "info", Format: "text"},
+			setupDirs: func(t *testing.T) (string, PathsConfig) {
+				tmpDir := t.TempDir()
+				modelsDir := filepath.Join(tmpDir, "models")
+				templatesDir := filepath.Join(tmpDir, "templates")
+				os.MkdirAll(modelsDir, 0755)
+				os.MkdirAll(templatesDir, 0755)
+				return tmpDir, PathsConfig{
+					Models:    filepath.Join(modelsDir, "..", "models"),
+					Generated: modelsDir, // Resolves to same
+					Templates: templatesDir,
+				}
 			},
 			expectErr: true,
 		},
 		{
 			name: "different paths",
-			config: &Config{
-				Version: "1.0",
-				Project: ProjectConfig{Name: "test", Module: "github.com/test/test", Root: "."},
-				Paths: PathsConfig{
-					Models:    "./models",
-					Generated: "./generated",
-					Templates: "./templates",
-				},
-				Logging: LoggingConfig{Level: "info", Format: "text"},
-				Modules: ModulesConfig{},
+			setupDirs: func(t *testing.T) (string, PathsConfig) {
+				tmpDir := t.TempDir()
+				createTestDirs(t, tmpDir)
+				return tmpDir, PathsConfig{
+					Models:    filepath.Join(tmpDir, "models"),
+					Generated: filepath.Join(tmpDir, "generated"),
+					Templates: filepath.Join(tmpDir, "templates"),
+				}
 			},
 			expectErr: false,
 		},
@@ -216,7 +221,16 @@ func TestValidateBusinessRulesPathConflicts(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := Validate(tt.config)
+			tmpDir, paths := tt.setupDirs(t)
+			config := &Config{
+				Version: "1.0",
+				Project: ProjectConfig{Name: "test", Module: "github.com/test/test", Root: tmpDir},
+				Paths:   paths,
+				Logging: LoggingConfig{Level: "info", Format: "text"},
+				Modules: ModulesConfig{},
+			}
+
+			err := Validate(config)
 			if (err != nil) != tt.expectErr {
 				t.Errorf("Validate() error = %v, expectErr %v", err, tt.expectErr)
 			}
