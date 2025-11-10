@@ -13,6 +13,7 @@ import (
 
 	"github.com/kousha/gometa/core"
 	"github.com/kousha/gometa/errors"
+	"github.com/kousha/gometa/internal/observability"
 )
 
 // RecoveryPolicy defines how the executor should handle module errors.
@@ -58,11 +59,12 @@ func DefaultRecoveryConfig() RecoveryConfig {
 //   - Error Context: Enriches errors with module name and execution phase
 //   - Event Publishing: Publishes execution events for monitoring
 //   - Error Recovery: Configurable retry, fallback, and circuit breaker support
+//   - Observability: Collects metrics for monitoring and analysis
 //
 // Thread Safety:
 //
-// The Executor is stateless and safe for concurrent use. Each execution
-// creates isolated metrics that don't share mutable state.
+// The Executor is safe for concurrent use. Metrics collection uses thread-safe
+// collectors that can be accessed from multiple goroutines.
 //
 // Usage:
 //
@@ -72,13 +74,16 @@ func DefaultRecoveryConfig() RecoveryConfig {
 //	    log.Fatal(err)
 //	}
 type Executor struct {
-	recoveryConfig RecoveryConfig
+	recoveryConfig    RecoveryConfig
+	metricsCollector  *observability.MetricsCollector
+	enableMetrics     bool
 }
 
 // NewExecutor creates a new Executor instance with default recovery policy (fail-fast).
 //
 // The Executor uses fail-fast policy by default, stopping on the first error.
 // Multiple goroutines can safely use the same Executor instance.
+// Metrics collection is enabled by default.
 //
 // Returns:
 //   - *Executor: New executor instance ready for module execution
@@ -89,7 +94,9 @@ type Executor struct {
 //	metrics, err := executor.ExecuteModule(myModule, ctx)
 func NewExecutor() *Executor {
 	return &Executor{
-		recoveryConfig: DefaultRecoveryConfig(),
+		recoveryConfig:   DefaultRecoveryConfig(),
+		metricsCollector: observability.NewMetricsCollector(),
+		enableMetrics:    true,
 	}
 }
 
@@ -100,6 +107,8 @@ func NewExecutor() *Executor {
 //   - PolicyContinue: Log and continue with remaining modules
 //   - PolicyRetry: Retry failed modules with exponential backoff
 //   - PolicyFallback: Use fallback behavior on failure
+//
+// Metrics collection is enabled by default.
 //
 // Parameters:
 //   - config: Recovery configuration for error handling
@@ -117,8 +126,40 @@ func NewExecutor() *Executor {
 //	executor := NewExecutorWithRecovery(config)
 func NewExecutorWithRecovery(config RecoveryConfig) *Executor {
 	return &Executor{
-		recoveryConfig: config,
+		recoveryConfig:   config,
+		metricsCollector: observability.NewMetricsCollector(),
+		enableMetrics:    true,
 	}
+}
+
+// SetMetricsCollector sets a custom metrics collector.
+//
+// This allows using a shared metrics collector across multiple executors
+// or providing a pre-configured collector.
+//
+// Parameters:
+//   - collector: Custom metrics collector (nil to disable metrics)
+//
+// Example:
+//
+//	collector := observability.NewMetricsCollector()
+//	executor.SetMetricsCollector(collector)
+func (e *Executor) SetMetricsCollector(collector *observability.MetricsCollector) {
+	e.metricsCollector = collector
+	e.enableMetrics = (collector != nil)
+}
+
+// GetMetricsCollector returns the current metrics collector.
+//
+// Returns:
+//   - *observability.MetricsCollector: Current collector (nil if metrics disabled)
+//
+// Example:
+//
+//	collector := executor.GetMetricsCollector()
+//	allMetrics := collector.GetAllMetrics()
+func (e *Executor) GetMetricsCollector() *observability.MetricsCollector {
+	return e.metricsCollector
 }
 
 // ModuleMetrics contains execution metrics for a single module.
@@ -206,6 +247,7 @@ func (e *Executor) ExecuteModule(module core.Module, ctx *core.Context) (ModuleM
 			initErr.Error(),
 		)
 		e.publishExecutionEvent(module.Name(), "init_failed", metrics, ctx)
+		e.recordModuleMetrics(module.Name(), metrics)
 		return metrics, metrics.Error
 	}
 
@@ -241,6 +283,7 @@ func (e *Executor) ExecuteModule(module core.Module, ctx *core.Context) (ModuleM
 				"shutdown_error", shutdownErr)
 		}
 
+		e.recordModuleMetrics(module.Name(), metrics)
 		return metrics, metrics.Error
 	}
 
@@ -249,12 +292,14 @@ func (e *Executor) ExecuteModule(module core.Module, ctx *core.Context) (ModuleM
 			fmt.Sprintf("module '%s' shutdown failed: %v", module.Name(), shutdownErr),
 		)
 		e.publishExecutionEvent(module.Name(), "shutdown_failed", metrics, ctx)
+		e.recordModuleMetrics(module.Name(), metrics)
 		return metrics, metrics.Error
 	}
 
 	// Success - all phases completed without error
 	metrics.Success = true
 	e.publishExecutionEvent(module.Name(), "success", metrics, ctx)
+	e.recordModuleMetrics(module.Name(), metrics)
 
 	return metrics, nil
 }
@@ -515,4 +560,67 @@ func (e *Executor) publishExecutionEvent(moduleName, status string, metrics Modu
 	}
 
 	ctx.EventBus.Publish(fmt.Sprintf("module.%s", status), moduleName, eventData)
+}
+
+// recordModuleMetrics records module execution metrics to the metrics collector.
+//
+// This method records comprehensive metrics for module execution:
+//   - Counters: Total executions, successes, failures
+//   - Histograms: Init, Process, Shutdown, and Total durations
+//   - Labels: Module name for dimensional filtering
+//
+// Metrics are only recorded if metrics collection is enabled and a collector is configured.
+//
+// Metrics Format:
+//   - module.executions.total{module="name"} - Total execution count
+//   - module.executions.success{module="name"} - Successful execution count
+//   - module.executions.failure{module="name"} - Failed execution count
+//   - module.duration.init{module="name"} - Init phase duration (histogram)
+//   - module.duration.process{module="name"} - Process phase duration (histogram)
+//   - module.duration.shutdown{module="name"} - Shutdown phase duration (histogram)
+//   - module.duration.total{module="name"} - Total execution duration (histogram)
+//
+// Parameters:
+//   - moduleName: Name of the module
+//   - metrics: Execution metrics to record
+//
+// Example:
+//
+//	e.recordModuleMetrics("parser", metrics)
+func (e *Executor) recordModuleMetrics(moduleName string, metrics ModuleMetrics) {
+	// Skip if metrics disabled
+	if !e.enableMetrics || e.metricsCollector == nil {
+		return
+	}
+
+	// Set labels for this module
+	labels := map[string]string{
+		"module": moduleName,
+	}
+
+	// Record total executions counter
+	e.metricsCollector.IncrementCounter("module.executions.total", 1)
+	e.metricsCollector.SetLabels("module.executions.total", labels)
+
+	// Record success or failure counter
+	if metrics.Success {
+		e.metricsCollector.IncrementCounter("module.executions.success", 1)
+		e.metricsCollector.SetLabels("module.executions.success", labels)
+	} else {
+		e.metricsCollector.IncrementCounter("module.executions.failure", 1)
+		e.metricsCollector.SetLabels("module.executions.failure", labels)
+	}
+
+	// Record duration histograms (in milliseconds)
+	e.metricsCollector.RecordHistogram("module.duration.init", float64(metrics.InitDuration.Milliseconds()))
+	e.metricsCollector.SetLabels("module.duration.init", labels)
+
+	e.metricsCollector.RecordHistogram("module.duration.process", float64(metrics.ProcessDuration.Milliseconds()))
+	e.metricsCollector.SetLabels("module.duration.process", labels)
+
+	e.metricsCollector.RecordHistogram("module.duration.shutdown", float64(metrics.ShutdownDuration.Milliseconds()))
+	e.metricsCollector.SetLabels("module.duration.shutdown", labels)
+
+	e.metricsCollector.RecordHistogram("module.duration.total", float64(metrics.TotalDuration.Milliseconds()))
+	e.metricsCollector.SetLabels("module.duration.total", labels)
 }
