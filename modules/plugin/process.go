@@ -2,12 +2,12 @@ package plugin
 
 import (
 	"context"
-	"fmt"
 	"os/exec"
 	"sync"
 	"time"
 
 	goplug "github.com/hashicorp/go-plugin"
+	"github.com/kousha/gometa/errors"
 )
 
 // PluginProcess manages a single plugin process lifecycle.
@@ -90,18 +90,27 @@ func DefaultPluginProcessConfig(path string, config *PluginConfig) *PluginProces
 // It waits for the plugin to initialize successfully before returning.
 func StartPlugin(cfg *PluginProcessConfig) (*PluginProcess, error) {
 	if cfg == nil {
-		return nil, fmt.Errorf("plugin process config is required")
+		return nil, errors.NewInvalidInput("plugin process config", "cannot be nil").
+			WithModule("plugin").
+			WithOperation("StartPlugin")
 	}
 	if cfg.Path == "" {
-		return nil, fmt.Errorf("plugin path is required")
+		return nil, errors.NewInvalidInput("plugin path", "cannot be empty").
+			WithModule("plugin").
+			WithOperation("StartPlugin")
 	}
 	if cfg.PluginConfig == nil {
-		return nil, fmt.Errorf("plugin config is required")
+		return nil, errors.NewInvalidInput("plugin config", "cannot be nil").
+			WithModule("plugin").
+			WithOperation("StartPlugin")
 	}
 
 	// Validate plugin config
 	if err := cfg.PluginConfig.ValidateConfig(); err != nil {
-		return nil, fmt.Errorf("invalid plugin config: %w", err)
+		return nil, errors.WrapInternal(err, "invalid plugin config").
+			WithContext("path", cfg.Path).
+			WithModule("plugin").
+			WithOperation("StartPlugin")
 	}
 
 	pp := &PluginProcess{
@@ -134,7 +143,10 @@ func StartPlugin(cfg *PluginProcessConfig) (*PluginProcess, error) {
 	go func() {
 		plugin, err := NewPluginClient(client)
 		if err != nil {
-			done <- fmt.Errorf("failed to create plugin client: %w", err)
+			done <- errors.WrapInternal(err, "failed to create plugin client").
+				WithContext("path", cfg.Path).
+				WithModule("plugin").
+				WithOperation("StartPlugin")
 			return
 		}
 
@@ -145,7 +157,10 @@ func StartPlugin(cfg *PluginProcessConfig) (*PluginProcess, error) {
 
 		// Initialize the plugin
 		if err := plugin.Init(cfg.PluginConfig); err != nil {
-			done <- fmt.Errorf("plugin initialization failed: %w", err)
+			done <- errors.WrapInternal(err, "plugin initialization failed").
+				WithContext("path", cfg.Path).
+				WithModule("plugin").
+				WithOperation("StartPlugin")
 			return
 		}
 
@@ -171,11 +186,16 @@ func StartPlugin(cfg *PluginProcessConfig) (*PluginProcess, error) {
 		}
 	case <-ctx.Done():
 		client.Kill()
+		timeoutErr := errors.NewInternal("plugin startup timeout").
+			WithContext("path", cfg.Path).
+			WithContext("timeout", cfg.StartupTimeout.String()).
+			WithModule("plugin").
+			WithOperation("StartPlugin")
 		pp.mu.Lock()
 		pp.state = PluginStateError
-		pp.lastError = fmt.Errorf("plugin startup timeout")
+		pp.lastError = timeoutErr
 		pp.mu.Unlock()
-		return nil, fmt.Errorf("plugin startup timeout after %v", cfg.StartupTimeout)
+		return nil, timeoutErr
 	}
 
 	// Set up health checker if configured
@@ -228,10 +248,14 @@ func (pp *PluginProcess) monitorHealth() {
 func (pp *PluginProcess) HealthCheck() error {
 	pp.mu.RLock()
 	plugin := pp.plugin
+	path := pp.path
 	pp.mu.RUnlock()
 
 	if plugin == nil {
-		return fmt.Errorf("plugin not initialized")
+		return errors.NewInternal("plugin not initialized").
+			WithContext("path", path).
+			WithModule("plugin").
+			WithOperation("HealthCheck")
 	}
 
 	// Use health checker if available, otherwise just check protocol version
@@ -249,7 +273,11 @@ func (pp *PluginProcess) HealthCheck() error {
 	// Simple health check: verify plugin responds to RPC
 	version := plugin.ProtocolVersion()
 	if !IsVersionSupported(version) {
-		return fmt.Errorf("unsupported protocol version: %d", version)
+		return errors.NewInvalidInput("protocol version", "unsupported protocol version").
+			WithContext("version", version).
+			WithContext("path", path).
+			WithModule("plugin").
+			WithOperation("HealthCheck")
 	}
 
 	return nil
@@ -266,7 +294,10 @@ func (pp *PluginProcess) Restart() error {
 
 	// Stop current process
 	if err := pp.Stop(); err != nil {
-		return fmt.Errorf("failed to stop plugin: %w", err)
+		return errors.WrapInternal(err, "failed to stop plugin").
+			WithContext("path", path).
+			WithModule("plugin").
+			WithOperation("Restart")
 	}
 
 	// Create new process config
@@ -284,7 +315,10 @@ func (pp *PluginProcess) Restart() error {
 	// Start new process
 	newProcess, err := StartPlugin(cfg)
 	if err != nil {
-		return fmt.Errorf("failed to restart plugin: %w", err)
+		return errors.WrapInternal(err, "failed to restart plugin").
+			WithContext("path", path).
+			WithModule("plugin").
+			WithOperation("Restart")
 	}
 
 	// Replace current process with new one
@@ -346,13 +380,19 @@ func (pp *PluginProcess) Stop() error {
 			if err != nil {
 				// Log but don't fail on shutdown error
 				pp.mu.Lock()
-				pp.lastError = fmt.Errorf("shutdown error: %w", err)
+				pp.lastError = errors.WrapInternal(err, "shutdown error").
+					WithContext("path", pp.path).
+					WithModule("plugin").
+					WithOperation("Stop")
 				pp.mu.Unlock()
 			}
 		case <-ctx.Done():
 			// Shutdown timed out, will kill below
 			pp.mu.Lock()
-			pp.lastError = fmt.Errorf("shutdown timeout")
+			pp.lastError = errors.NewInternal("shutdown timeout").
+				WithContext("path", pp.path).
+				WithModule("plugin").
+				WithOperation("Stop")
 			pp.mu.Unlock()
 		}
 	}
