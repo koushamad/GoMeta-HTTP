@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kousha/gometa/errors"
 	"golang.org/x/tools/imports"
 )
 
@@ -130,7 +131,10 @@ func (f *Formatter) Format(code string) (*FormatResult, error) {
 	case CodeTypeYAML:
 		formatted, method, err = f.formatYAML(code)
 	default:
-		err = fmt.Errorf("unsupported code type: %s", codeType)
+		err = errors.NewInvalidInput("code_type", fmt.Sprintf("unsupported: %s", codeType)).
+			WithContext("code_type", string(codeType)).
+			WithModule("generator").
+			WithOperation("Format")
 	}
 
 	result.Duration = time.Since(startTime)
@@ -146,7 +150,12 @@ func (f *Formatter) Format(code string) (*FormatResult, error) {
 			return result, nil
 		}
 		result.Error = err
-		return result, fmt.Errorf("failed to format %s code: %w", codeType, err)
+		return result, errors.NewInternal(fmt.Sprintf("failed to format %s code", codeType)).
+			WithCause(err).
+			WithContext("code_type", string(codeType)).
+			WithContext("method", method).
+			WithModule("generator").
+			WithOperation("Format")
 	}
 
 	// Success
@@ -196,7 +205,12 @@ func (f *Formatter) formatWithGoimports(code string) (string, error) {
 
 	formatted, err := imports.Process("", []byte(code), options)
 	if err != nil {
-		return "", fmt.Errorf("goimports failed: %w", err)
+		return "", errors.NewInternal("goimports formatting failed").
+			WithCause(err).
+			WithContext("tab_width", f.options.TabWidth).
+			WithContext("local_prefix", f.options.LocalPrefix).
+			WithModule("generator").
+			WithOperation("formatWithGoimports")
 	}
 
 	return string(formatted), nil
@@ -206,7 +220,11 @@ func (f *Formatter) formatWithGoimports(code string) (string, error) {
 func (f *Formatter) formatWithGofmt(code string) (string, error) {
 	formatted, err := format.Source([]byte(code))
 	if err != nil {
-		return "", fmt.Errorf("gofmt failed: %w", err)
+		return "", errors.NewInternal("gofmt formatting failed").
+			WithCause(err).
+			WithContext("code_length", len(code)).
+			WithModule("generator").
+			WithOperation("formatWithGofmt")
 	}
 
 	return string(formatted), nil
@@ -300,13 +318,20 @@ func (f *Formatter) formatJSON(code string) (string, string, error) {
 	// Parse JSON
 	var data interface{}
 	if err := json.Unmarshal([]byte(code), &data); err != nil {
-		return "", "json", fmt.Errorf("invalid JSON: %w", err)
+		return "", "json", errors.NewInvalidInput("json_code", "invalid JSON syntax").
+			WithCause(err).
+			WithContext("code_length", len(code)).
+			WithModule("generator").
+			WithOperation("formatJSON")
 	}
 
 	// Format with indentation
 	formatted, err := json.MarshalIndent(data, "", "  ")
 	if err != nil {
-		return "", "json", fmt.Errorf("JSON marshal failed: %w", err)
+		return "", "json", errors.NewInternal("JSON marshal failed").
+			WithCause(err).
+			WithModule("generator").
+			WithOperation("formatJSON")
 	}
 
 	return string(formatted), "json", nil

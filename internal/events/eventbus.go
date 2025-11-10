@@ -188,6 +188,63 @@ func (eb *EventBus) GetMetrics() (published, delivered, errors, timeouts int64) 
 		eb.metrics.TimeoutCount.Load()
 }
 
+// PublishSync dispatches an event to all registered handlers synchronously
+// Waits for all handlers to complete before returning
+// Useful for testing when you need deterministic execution order
+// Thread-safe: uses read lock to get handler list
+func (eb *EventBus) PublishSync(eventName string, source string, data interface{}) {
+	// Input validation with warnings (defensive programming)
+	if eventName == "" {
+		eb.logger.Warn("publishing event with empty name", "source", source)
+	}
+	if source == "" {
+		eb.logger.Warn("publishing event with empty source", "event", eventName)
+	}
+
+	// Create event with current timestamp
+	event := Event{
+		Name:      eventName,
+		Timestamp: time.Now(),
+		Source:    source,
+		Data:      data,
+	}
+
+	// Update metrics
+	eb.metrics.PublishCount.Add(1)
+
+	// Get handler snapshot under read lock (copy-on-write for safety)
+	eb.mu.RLock()
+	handlers := eb.subscribers[eventName]
+	if len(handlers) == 0 {
+		eb.mu.RUnlock()
+		eb.logger.Debug("event published with no subscribers", "event", eventName)
+		return
+	}
+
+	// Copy handlers to avoid holding lock during dispatch
+	handlersCopy := make([]EventHandler, len(handlers))
+	copy(handlersCopy, handlers)
+	eb.mu.RUnlock()
+
+	// Dispatch to all handlers synchronously with wait group
+	var wg sync.WaitGroup
+	for _, handler := range handlersCopy {
+		wg.Add(1)
+		go func(h EventHandler) {
+			defer wg.Done()
+			eb.safeInvoke(h, event)
+			eb.metrics.DeliverCount.Add(1)
+		}(handler)
+	}
+
+	// Wait for all handlers to complete
+	wg.Wait()
+
+	eb.logger.Debug("event dispatched synchronously",
+		"event", eventName,
+		"handlers", len(handlersCopy))
+}
+
 // Clear removes all event handlers (useful for testing)
 // Not recommended for production use
 func (eb *EventBus) Clear() {

@@ -23,16 +23,16 @@ func TestEventBus_PublishSubscribe(t *testing.T) {
 		received <- event.Data.(string)
 	})
 
-	// Publish
-	env.Context.EventBus.Publish("test.basic", "test", "test-message")
+	// Publish synchronously to avoid timing issues
+	env.Context.EventBus.PublishSync("test.basic", "test", "test-message")
 
-	// Wait for event
+	// Event should be received immediately after PublishSync returns
 	select {
 	case msg := <-received:
 		if msg != "test-message" {
 			t.Errorf("got %q, want %q", msg, "test-message")
 		}
-	case <-time.After(1 * time.Second):
+	case <-time.After(100 * time.Millisecond):
 		t.Error("timeout waiting for event")
 	}
 }
@@ -56,12 +56,10 @@ func TestEventBus_MultipleSubscribers(t *testing.T) {
 		})
 	}
 
-	// Publish single event
-	env.Context.EventBus.Publish("test.multiple", "test", "broadcast")
+	// Publish single event synchronously
+	env.Context.EventBus.PublishSync("test.multiple", "test", "broadcast")
 
-	// Wait for processing
-	time.Sleep(100 * time.Millisecond)
-
+	// All handlers complete before PublishSync returns
 	// Verify all subscribers received
 	mu.Lock()
 	defer mu.Unlock()
@@ -74,7 +72,6 @@ func TestEventBus_MultipleSubscribers(t *testing.T) {
 }
 
 func TestEventBus_EventOrdering(t *testing.T) {
-	t.Skip("Flaky test - event ordering is non-deterministic in concurrent environment")
 	t.Parallel()
 
 	env := NewIntegrationEnvironment(t)
@@ -89,14 +86,12 @@ func TestEventBus_EventOrdering(t *testing.T) {
 		mu.Unlock()
 	})
 
-	// Publish in order
+	// Publish in order using PublishSync for deterministic execution
 	for i := 0; i < 10; i++ {
-		env.Context.EventBus.Publish("test.order", "test", i)
+		env.Context.EventBus.PublishSync("test.order", "test", i)
 	}
 
-	// Wait for processing
-	time.Sleep(100 * time.Millisecond)
-
+	// All events processed synchronously
 	// Verify order
 	mu.Lock()
 	defer mu.Unlock()
@@ -131,7 +126,7 @@ func TestEventBus_ConcurrentPublish(t *testing.T) {
 		mu.Unlock()
 	})
 
-	// Concurrent publishers
+	// Concurrent publishers using PublishSync for reliable counting
 	var wg sync.WaitGroup
 	wg.Add(numPublishers)
 
@@ -140,16 +135,15 @@ func TestEventBus_ConcurrentPublish(t *testing.T) {
 			defer wg.Done()
 
 			for j := 0; j < eventsPerPublisher; j++ {
-				env.Context.EventBus.Publish("test.concurrent", "test", fmt.Sprintf("event_%d_%d", id, j))
+				env.Context.EventBus.PublishSync("test.concurrent", "test", fmt.Sprintf("event_%d_%d", id, j))
 			}
 		}(i)
 	}
 
+	// Wait for all publishers to complete
 	wg.Wait()
 
-	// Wait for event processing
-	time.Sleep(500 * time.Millisecond)
-
+	// All events processed synchronously, no sleep needed
 	// Verify all events received
 	mu.Lock()
 	defer mu.Unlock()

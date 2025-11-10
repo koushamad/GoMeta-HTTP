@@ -1,0 +1,38 @@
+# Grafana Datasources Configuration
+#
+# Automatically provisions Prometheus datasource in Grafana
+#
+# Usage:
+#   1. Copy to /etc/grafana/provisioning/datasources/datasources.yml
+#   2. Adjust Prometheus URL as needed
+#   3. Restart Grafana
+
+apiVersion: 1
+
+# List of datasources to insert/update
+datasources:
+  # Prometheus datasource for GoMeta metrics
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: true
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s
+      queryTimeout: 60s
+      # Enable custom query hints
+      customQueryParameters: ''
+      # Prometheus version
+      prometheusType: Prometheus
+      prometheusVersion: 2.40.0
+    version: 1
+
+  # Optional: Add Loki for logs (if using)
+  # - name: Loki
+  #   type: loki
+  #   access: proxy
+  #   url: http://loki:3100
+  #   jsonData:
+  #     maxLines: 1000

@@ -252,3 +252,35 @@ func GetUnderlyingModule(module core.Module) core.Module {
 	}
 	return module
 }
+
+// GetOrCreateMetricsCollector retrieves the metrics collector from context,
+// or creates a new one if it doesn't exist.
+//
+// This is a convenience function for modules that want to record their own
+// domain-specific metrics. The generic module lifecycle metrics are handled
+// automatically by InstrumentedModule.
+//
+// Parameters:
+//   - ctx: Context to get/store collector in
+//
+// Returns:
+//   - *MetricsCollector: Metrics collector instance
+//
+// Example:
+//
+//	func (m *MyModule) Init(ctx *core.Context) error {
+//	    m.metrics = observability.GetOrCreateMetricsCollector(ctx)
+//	    return nil
+//	}
+func GetOrCreateMetricsCollector(ctx *core.Context) *MetricsCollector {
+	if metricsRaw, ok := ctx.Get("metrics.collector"); ok {
+		if metrics, ok := metricsRaw.(*MetricsCollector); ok {
+			return metrics
+		}
+	}
+
+	// Create new collector and store in context
+	metrics := NewMetricsCollector()
+	ctx.Set("metrics.collector", metrics)
+	return metrics
+}

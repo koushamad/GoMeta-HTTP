@@ -1,0 +1,234 @@
+# GoMeta Prometheus Alert Rules
+#
+# These alert rules provide monitoring for critical GoMeta metrics.
+# Import into Prometheus configuration or Grafana alerting.
+
+groups:
+  - name: gometa_system_alerts
+    interval: 30s
+    rules:
+      # High error rate alert
+      - alert: HighErrorRate
+        expr: rate(gometa_errors_total[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "High error rate detected in GoMeta"
+          description: "Error rate is {{ $value }} errors/sec (threshold: 0.1/sec)"
+
+      # Critical error rate alert
+      - alert: CriticalErrorRate
+        expr: rate(gometa_errors_total[5m]) > 1.0
+        for: 1m
+        labels:
+          severity: critical
+          component: system
+        annotations:
+          summary: "Critical error rate in GoMeta"
+          description: "Error rate is {{ $value }} errors/sec (threshold: 1.0/sec)"
+
+      # High memory usage
+      - alert: HighMemoryUsage
+        expr: gometa_memory_heap_mb > 500
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "High memory usage in GoMeta"
+          description: "Heap memory usage is {{ $value }}MB (threshold: 500MB)"
+
+      # Critical memory usage
+      - alert: CriticalMemoryUsage
+        expr: gometa_memory_heap_mb > 1000
+        for: 2m
+        labels:
+          severity: critical
+          component: system
+        annotations:
+          summary: "Critical memory usage in GoMeta"
+          description: "Heap memory usage is {{ $value }}MB (threshold: 1000MB)"
+
+      # Goroutine leak detection
+      - alert: GoroutineLeak
+        expr: gometa_goroutines_active > 1000
+        for: 10m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "Potential goroutine leak detected"
+          description: "Active goroutines: {{ $value }} (threshold: 1000)"
+
+  - name: gometa_module_alerts
+    interval: 30s
+    rules:
+      # Module execution failures
+      - alert: ModuleExecutionFailures
+        expr: rate(gometa_modules_failure_total[5m]) > 0.05
+        for: 3m
+        labels:
+          severity: warning
+          component: modules
+        annotations:
+          summary: "Module execution failures detected"
+          description: "Module {{ $labels.module }} failure rate: {{ $value }}/sec"
+
+      # Low module success rate
+      - alert: LowModuleSuccessRate
+        expr: |
+          (
+            rate(gometa_modules_success_total[5m]) /
+            rate(gometa_modules_executed_total[5m])
+          ) < 0.95
+        for: 5m
+        labels:
+          severity: warning
+          component: modules
+        annotations:
+          summary: "Low module success rate"
+          description: "Module {{ $labels.module }} success rate: {{ $value | humanizePercentage }}"
+
+      # High module latency
+      - alert: HighModuleLatency
+        expr: |
+          histogram_quantile(0.95,
+            rate(gometa_module_duration_ms_bucket[5m])
+          ) > 5000
+        for: 5m
+        labels:
+          severity: warning
+          component: modules
+        annotations:
+          summary: "High module execution latency"
+          description: "p95 latency: {{ $value }}ms (threshold: 5000ms)"
+
+  - name: gometa_plugin_alerts
+    interval: 30s
+    rules:
+      # Plugin load failures
+      - alert: PluginLoadFailures
+        expr: rate(gometa_plugin_errors_total{error_type="load"}[5m]) > 0.01
+        for: 2m
+        labels:
+          severity: warning
+          component: plugins
+        annotations:
+          summary: "Plugin load failures detected"
+          description: "Plugin {{ $labels.plugin }} load failure rate: {{ $value }}/sec"
+
+      # Plugin in failed state
+      - alert: PluginFailedState
+        expr: gometa_plugin_state == 6
+        for: 1m
+        labels:
+          severity: critical
+          component: plugins
+        annotations:
+          summary: "Plugin in failed state"
+          description: "Plugin {{ $labels.plugin }} is in failed state (6)"
+
+      # High plugin operation latency
+      - alert: HighPluginLatency
+        expr: |
+          histogram_quantile(0.95,
+            rate(gometa_plugin_exec_duration_seconds_bucket[5m])
+          ) > 10
+        for: 5m
+        labels:
+          severity: warning
+          component: plugins
+        annotations:
+          summary: "High plugin operation latency"
+          description: "Plugin {{ $labels.plugin }} {{ $labels.operation }} p95: {{ $value }}s"
+
+  - name: gometa_reload_alerts
+    interval: 30s
+    rules:
+      # High reload failure rate
+      - alert: HighReloadFailureRate
+        expr: |
+          (
+            rate(gometa_reload_failure_total[5m]) /
+            rate(gometa_reload_count_total[5m])
+          ) > 0.2
+        for: 3m
+        labels:
+          severity: warning
+          component: reload
+        annotations:
+          summary: "High plugin reload failure rate"
+          description: "Plugin {{ $labels.plugin }} reload failure rate: {{ $value | humanizePercentage }}"
+
+      # Rollback occurred
+      - alert: PluginRollbackOccurred
+        expr: increase(gometa_rollback_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: info
+          component: reload
+        annotations:
+          summary: "Plugin rollback occurred"
+          description: "Plugin {{ $labels.plugin }} was rolled back ({{ $value }} times in 5m)"
+
+      # Auto-reload failures
+      - alert: AutoReloadFailures
+        expr: rate(gometa_auto_reload_failures_total[5m]) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+          component: reload
+        annotations:
+          summary: "Auto-reload failures detected"
+          description: "Plugin {{ $labels.plugin }} auto-reload failure rate: {{ $value }}/sec"
+
+      # Watch errors
+      - alert: FileWatchErrors
+        expr: rate(gometa_watch_errors_total[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+          component: reload
+        annotations:
+          summary: "File watch errors detected"
+          description: "Watch error rate: {{ $value }}/sec"
+
+  - name: gometa_performance_alerts
+    interval: 30s
+    rules:
+      # High GC pressure
+      - alert: HighGCPressure
+        expr: rate(gometa_gc_runs_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+          component: performance
+        annotations:
+          summary: "High garbage collection pressure"
+          description: "GC runs per second: {{ $value }} (threshold: 10/sec)"
+
+      # Event bus latency
+      - alert: HighEventLatency
+        expr: gometa_event_latency_avg_ms > 100
+        for: 5m
+        labels:
+          severity: warning
+          component: performance
+        annotations:
+          summary: "High event bus latency"
+          description: "Average event latency: {{ $value }}ms (threshold: 100ms)"
+
+      # Low event throughput (potential deadlock)
+      - alert: LowEventThroughput
+        expr: |
+          rate(gometa_events_published_total[5m]) < 0.1 AND
+          rate(gometa_events_published_total[30m]) > 1
+        for: 10m
+        labels:
+          severity: warning
+          component: performance
+        annotations:
+          summary: "Low event throughput detected"
+          description: "Event publish rate dropped to {{ $value }}/sec (was >1/sec)"

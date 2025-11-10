@@ -907,3 +907,472 @@ func TestCoreErrorCompilationCheck(t *testing.T) {
 		t.Fatal("Error type must implement CoreError interface")
 	}
 }
+
+// TestWithContextInErrorOutput tests that context appears in Error() output
+func TestWithContextInErrorOutput(t *testing.T) {
+	tests := []struct {
+		name          string
+		err           *Error
+		expectedParts []string
+		notExpected   []string
+	}{
+		{
+			name: "single context value",
+			err: NewModuleNotFound("parser").
+				WithContext("attempt", 1),
+			expectedParts: []string{
+				"ERR_MODULE_NOT_FOUND",
+				"module 'parser' not found",
+				"attempt=1",
+			},
+			notExpected: []string{},
+		},
+		{
+			name: "multiple context values",
+			err: NewModuleNotFound("parser").
+				WithContext("attempt", 1).
+				WithContext("search_path", "/usr/local/modules").
+				WithContext("retry", true),
+			expectedParts: []string{
+				"ERR_MODULE_NOT_FOUND",
+				"module 'parser' not found",
+				"attempt=1",
+				"search_path=/usr/local/modules",
+				"retry=true",
+			},
+			notExpected: []string{},
+		},
+		{
+			name: "context with string values",
+			err: NewInvalidConfig("database config").
+				WithContext("file", "/etc/config.yaml").
+				WithContext("line", 42),
+			expectedParts: []string{
+				"ERR_INVALID_CONFIG",
+				"database config",
+				"file=/etc/config.yaml",
+				"line=42",
+			},
+			notExpected: []string{},
+		},
+		{
+			name: "no context",
+			err:  NewInternal("unexpected error"),
+			expectedParts: []string{
+				"ERR_INTERNAL",
+				"unexpected error",
+			},
+			notExpected: []string{"[", "]", "="}, // No context brackets or key=value
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			errStr := tt.err.Error()
+
+			// Check expected parts are present
+			for _, part := range tt.expectedParts {
+				if !contains(errStr, part) {
+					t.Errorf("Error() output missing expected part: %q\nGot: %s", part, errStr)
+				}
+			}
+
+			// Check unexpected parts are not present
+			for _, part := range tt.notExpected {
+				if contains(errStr, part) {
+					t.Errorf("Error() output contains unexpected part: %q\nGot: %s", part, errStr)
+				}
+			}
+		})
+	}
+}
+
+// TestWithContextChaining tests fluent API method chaining
+func TestWithContextChaining(t *testing.T) {
+	err := NewModuleNotFound("parser").
+		WithContext("attempt", 1).
+		WithContext("retry", true).
+		WithContext("timeout", "30s").
+		WithModule("test-module").
+		WithFile("/path/to/file.go").
+		WithLine(123)
+
+	// Verify all context values are present
+	ctx := err.Context()
+
+	if ctx["attempt"] != 1 {
+		t.Errorf("expected attempt=1, got %v", ctx["attempt"])
+	}
+	if ctx["retry"] != true {
+		t.Errorf("expected retry=true, got %v", ctx["retry"])
+	}
+	if ctx["timeout"] != "30s" {
+		t.Errorf("expected timeout=30s, got %v", ctx["timeout"])
+	}
+	if ctx["module"] != "test-module" {
+		t.Errorf("expected module=test-module, got %v", ctx["module"])
+	}
+	if ctx["file"] != "/path/to/file.go" {
+		t.Errorf("expected file=/path/to/file.go, got %v", ctx["file"])
+	}
+	if ctx["line"] != 123 {
+		t.Errorf("expected line=123, got %v", ctx["line"])
+	}
+
+	// Verify all context appears in Error() output
+	errStr := err.Error()
+	if !contains(errStr, "attempt=1") {
+		t.Errorf("Error() missing attempt=1")
+	}
+	if !contains(errStr, "retry=true") {
+		t.Errorf("Error() missing retry=true")
+	}
+	if !contains(errStr, "timeout=30s") {
+		t.Errorf("Error() missing timeout=30s")
+	}
+	if !contains(errStr, "module=test-module") {
+		t.Errorf("Error() missing module=test-module")
+	}
+	if !contains(errStr, "file=/path/to/file.go") {
+		t.Errorf("Error() missing file=/path/to/file.go")
+	}
+	if !contains(errStr, "line=123") {
+		t.Errorf("Error() missing line=123")
+	}
+}
+
+// TestWithContextPreservesErrorChain tests that context doesn't break error chains
+func TestWithContextPreservesErrorChain(t *testing.T) {
+	cause := fmt.Errorf("original error")
+	wrapped := WrapInvalidConfig(cause, "config parse failed").
+		WithContext("file", "/etc/config.yaml").
+		WithContext("line", 10)
+
+	// Verify error chain is preserved
+	if errors.Unwrap(wrapped) != cause {
+		t.Errorf("error chain broken after WithContext")
+	}
+
+	// Verify context appears in Error() output
+	errStr := wrapped.Error()
+	if !contains(errStr, "file=/etc/config.yaml") {
+		t.Errorf("Error() missing context file")
+	}
+	if !contains(errStr, "line=10") {
+		t.Errorf("Error() missing context line")
+	}
+
+	// Verify cause also appears
+	if !contains(errStr, "cause:") {
+		t.Errorf("Error() missing cause")
+	}
+	if !contains(errStr, "original error") {
+		t.Errorf("Error() missing original error text")
+	}
+}
+
+// TestWithContextOverwrite tests that context values can be overwritten
+func TestWithContextOverwrite(t *testing.T) {
+	err := NewModuleNotFound("parser").
+		WithContext("attempt", 1).
+		WithContext("attempt", 2). // Overwrite
+		WithContext("attempt", 3)  // Overwrite again
+
+	ctx := err.Context()
+	if ctx["attempt"] != 3 {
+		t.Errorf("expected attempt=3 (last value), got %v", ctx["attempt"])
+	}
+
+	errStr := err.Error()
+	if !contains(errStr, "attempt=3") {
+		t.Errorf("Error() should show last context value: attempt=3")
+	}
+}
+
+// TestWithContextTypes tests various types of context values
+func TestWithContextTypes(t *testing.T) {
+	err := NewInternal("test error").
+		WithContext("string", "value").
+		WithContext("int", 42).
+		WithContext("bool", true).
+		WithContext("float", 3.14).
+		WithContext("nil", nil).
+		WithContext("slice", []string{"a", "b", "c"}).
+		WithContext("map", map[string]int{"x": 1, "y": 2})
+
+	ctx := err.Context()
+
+	// Verify all types are stored correctly
+	if ctx["string"] != "value" {
+		t.Errorf("string value incorrect")
+	}
+	if ctx["int"] != 42 {
+		t.Errorf("int value incorrect")
+	}
+	if ctx["bool"] != true {
+		t.Errorf("bool value incorrect")
+	}
+	if ctx["float"] != 3.14 {
+		t.Errorf("float value incorrect")
+	}
+	if ctx["nil"] != nil {
+		t.Errorf("nil value incorrect")
+	}
+
+	// Verify all values appear in Error() output
+	errStr := err.Error()
+	if !contains(errStr, "string=value") {
+		t.Errorf("Error() missing string value")
+	}
+	if !contains(errStr, "int=42") {
+		t.Errorf("Error() missing int value")
+	}
+	if !contains(errStr, "bool=true") {
+		t.Errorf("Error() missing bool value")
+	}
+	if !contains(errStr, "float=3.14") {
+		t.Errorf("Error() missing float value")
+	}
+}
+
+// TestWithContextEmptyError tests WithContext on error with empty message
+func TestWithContextEmptyError(t *testing.T) {
+	err := NewInternal("").
+		WithContext("key", "value")
+
+	errStr := err.Error()
+
+	// Even with empty message, context should appear
+	if !contains(errStr, "key=value") {
+		t.Errorf("Error() should contain context even with empty message")
+	}
+}
+
+// TestContextIsolation tests that context is isolated between error instances
+func TestContextIsolation(t *testing.T) {
+	err1 := NewModuleNotFound("parser").
+		WithContext("attempt", 1)
+
+	err2 := NewModuleNotFound("parser").
+		WithContext("attempt", 2)
+
+	ctx1 := err1.Context()
+	ctx2 := err2.Context()
+
+	if ctx1["attempt"] == ctx2["attempt"] {
+		t.Errorf("context should be isolated between error instances")
+	}
+
+	if ctx1["attempt"] != 1 {
+		t.Errorf("err1 context should have attempt=1")
+	}
+	if ctx2["attempt"] != 2 {
+		t.Errorf("err2 context should have attempt=2")
+	}
+}
+
+// TestTypedContextHelpers tests the typed context helper methods
+func TestTypedContextHelpers(t *testing.T) {
+	// Test all typed context helper methods
+	err := NewModuleNotFound("parser").
+		WithModule("test-module").
+		WithFile("/path/to/file.go").
+		WithLine(42).
+		WithOperation("parse").
+		WithUser("testuser").
+		WithPath("/data/path").
+		WithRequest("req-123")
+
+	ctx := err.Context()
+
+	// Verify all context values
+	if ctx["module"] != "test-module" {
+		t.Errorf("expected module=test-module, got %v", ctx["module"])
+	}
+	if ctx["file"] != "/path/to/file.go" {
+		t.Errorf("expected file=/path/to/file.go, got %v", ctx["file"])
+	}
+	if ctx["line"] != 42 {
+		t.Errorf("expected line=42, got %v", ctx["line"])
+	}
+	if ctx["operation"] != "parse" {
+		t.Errorf("expected operation=parse, got %v", ctx["operation"])
+	}
+	if ctx["user"] != "testuser" {
+		t.Errorf("expected user=testuser, got %v", ctx["user"])
+	}
+	if ctx["path"] != "/data/path" {
+		t.Errorf("expected path=/data/path, got %v", ctx["path"])
+	}
+	if ctx["request_id"] != "req-123" {
+		t.Errorf("expected request_id=req-123, got %v", ctx["request_id"])
+	}
+
+	// Verify they all appear in Error() output
+	errStr := err.Error()
+	if !contains(errStr, "module=test-module") {
+		t.Errorf("Error() missing module")
+	}
+	if !contains(errStr, "file=/path/to/file.go") {
+		t.Errorf("Error() missing file")
+	}
+	if !contains(errStr, "line=42") {
+		t.Errorf("Error() missing line")
+	}
+	if !contains(errStr, "operation=parse") {
+		t.Errorf("Error() missing operation")
+	}
+	if !contains(errStr, "user=testuser") {
+		t.Errorf("Error() missing user")
+	}
+	if !contains(errStr, "path=/data/path") {
+		t.Errorf("Error() missing path")
+	}
+	if !contains(errStr, "request_id=req-123") {
+		t.Errorf("Error() missing request_id")
+	}
+}
+
+// TestErrorComponentMethod tests the Component() method
+func TestErrorComponentMethod(t *testing.T) {
+	err := NewInvalidConfig("test")
+
+	component := err.Component()
+	if component != "core" {
+		t.Errorf("expected component=core, got %s", component)
+	}
+}
+
+// TestErrorSeverityMethod tests the Severity() method
+func TestErrorSeverityMethod(t *testing.T) {
+	err := NewInvalidConfig("test")
+
+	severity := err.Severity()
+	if severity != SeverityError {
+		t.Errorf("expected severity=error, got %s", severity)
+	}
+}
+
+// TestWithCauseMethod tests the WithCause() method
+func TestWithCauseMethod(t *testing.T) {
+	cause := fmt.Errorf("original error")
+	err := NewInvalidConfig("config error").
+		WithCause(cause)
+
+	if err.Cause() != cause {
+		t.Errorf("WithCause() should set the cause")
+	}
+
+	if errors.Unwrap(err) != cause {
+		t.Errorf("Unwrap() should return the cause")
+	}
+
+	errStr := err.Error()
+	if !contains(errStr, "cause:") {
+		t.Errorf("Error() should include cause")
+	}
+}
+
+// TestWithDependenciesMethod tests the WithDependencies() method
+func TestWithDependenciesMethod(t *testing.T) {
+	deps := []string{"parser", "logger", "config"}
+	err := NewModuleNotFound("test").
+		WithDependencies(deps)
+
+	ctx := err.Context()
+	depsVal, ok := ctx["dependencies"]
+	if !ok {
+		t.Errorf("dependencies should be in context")
+	}
+
+	depsSlice, ok := depsVal.([]string)
+	if !ok {
+		t.Errorf("dependencies should be []string")
+	}
+
+	if len(depsSlice) != 3 {
+		t.Errorf("expected 3 dependencies, got %d", len(depsSlice))
+	}
+}
+
+// TestErrorIsMethodWithNonError tests Is() method with non-Error types
+func TestErrorIsMethodWithNonError(t *testing.T) {
+	e1 := NewInvalidConfig("test")
+
+	// Test Is() with standard error (should not match)
+	stdErr := fmt.Errorf("standard error")
+	if e1.Is(stdErr) {
+		t.Errorf("Error.Is() should not match standard error")
+	}
+}
+
+// TestErrorComponentWithEmptyString tests Component() with empty component
+func TestErrorComponentWithEmptyString(t *testing.T) {
+	err := newError(ErrCodeInternal, "test", CategoryInternal, SuggestionFailFast, false)
+	err.component = "" // Set to empty string
+
+	component := err.Component()
+	if component != "core" {
+		t.Errorf("Component() should return 'core' for empty component, got %s", component)
+	}
+}
+
+// TestErrorSeverityWithEmptyString tests Severity() with empty severity
+func TestErrorSeverityWithEmptyString(t *testing.T) {
+	err := newError(ErrCodeInternal, "test", CategoryInternal, SuggestionFailFast, false)
+	err.severity = "" // Set to empty string
+
+	severity := err.Severity()
+	if severity != SeverityError {
+		t.Errorf("Severity() should return SeverityError for empty severity, got %s", severity)
+	}
+}
+
+// TestErrorContextWithNilMap tests Context() with nil context map
+func TestErrorContextWithNilMap(t *testing.T) {
+	err := newError(ErrCodeInternal, "test", CategoryInternal, SuggestionFailFast, false)
+	err.context = nil // Set to nil
+
+	ctx := err.Context()
+	if ctx == nil {
+		t.Errorf("Context() should return empty map, not nil")
+	}
+	if len(ctx) != 0 {
+		t.Errorf("Context() should return empty map for nil context")
+	}
+}
+
+// TestWithContextOnNilMap tests WithContext() when context map is nil
+func TestWithContextOnNilMap(t *testing.T) {
+	err := newError(ErrCodeInternal, "test", CategoryInternal, SuggestionFailFast, false)
+	err.context = nil // Set to nil
+
+	err = err.WithContext("key", "value")
+
+	ctx := err.Context()
+	if ctx["key"] != "value" {
+		t.Errorf("WithContext() should initialize nil context map")
+	}
+}
+
+// TestNewCircuitOpenError tests circuit breaker error creation
+func TestNewCircuitOpenError(t *testing.T) {
+	err := NewCircuitOpenError("database-breaker")
+
+	if err.Code() != ErrCodeCircuitOpen {
+		t.Errorf("expected ErrCodeCircuitOpen, got %s", err.Code())
+	}
+
+	if !err.Recoverable() {
+		t.Errorf("circuit open error should be recoverable")
+	}
+
+	if err.Recovery() != SuggestionRetry {
+		t.Errorf("circuit open error should suggest retry")
+	}
+
+	ctx := err.Context()
+	if ctx["breaker"] != "database-breaker" {
+		t.Errorf("expected breaker context")
+	}
+}

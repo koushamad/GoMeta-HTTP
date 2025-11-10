@@ -589,6 +589,79 @@ func TestEventBusWithConstants(t *testing.T) {
 	}
 }
 
+// TestEventBusPublishSync verifies synchronous event publishing
+func TestEventBusPublishSync(t *testing.T) {
+	eb, _ := newTestEventBus(t)
+
+	var received atomic.Bool
+	eb.Subscribe("test.sync", func(e Event) {
+		received.Store(true)
+	})
+
+	// PublishSync should wait for handler to complete
+	eb.PublishSync("test.sync", "test", nil)
+
+	// No sleep needed - handler completed before PublishSync returned
+	if !received.Load() {
+		t.Error("handler not invoked with PublishSync")
+	}
+}
+
+// TestEventBusPublishSyncMultipleHandlers verifies all handlers complete
+func TestEventBusPublishSyncMultipleHandlers(t *testing.T) {
+	eb, _ := newTestEventBus(t)
+
+	var count atomic.Int32
+	numHandlers := 10
+
+	for i := 0; i < numHandlers; i++ {
+		eb.Subscribe("test.sync", func(e Event) {
+			count.Add(1)
+		})
+	}
+
+	// PublishSync waits for all handlers
+	eb.PublishSync("test.sync", "test", nil)
+
+	// No sleep needed
+	if got := count.Load(); got != int32(numHandlers) {
+		t.Errorf("expected %d handlers invoked, got %d", numHandlers, got)
+	}
+}
+
+// TestEventBusPublishSyncWithPanic verifies panic doesn't block
+func TestEventBusPublishSyncWithPanic(t *testing.T) {
+	eb, buf := newTestEventBus(t)
+
+	var handler1, handler2 atomic.Bool
+
+	eb.Subscribe("test.sync.panic", func(e Event) {
+		handler1.Store(true)
+		panic("test panic")
+	})
+
+	eb.Subscribe("test.sync.panic", func(e Event) {
+		handler2.Store(true)
+	})
+
+	// PublishSync should complete even with panic
+	eb.PublishSync("test.sync.panic", "test", nil)
+
+	// Both handlers should have executed
+	if !handler1.Load() {
+		t.Error("handler1 not invoked")
+	}
+	if !handler2.Load() {
+		t.Error("handler2 not invoked after panic")
+	}
+
+	// Verify panic was logged
+	logs := buf.String()
+	if !bytes.Contains([]byte(logs), []byte("panic")) {
+		t.Error("panic not logged")
+	}
+}
+
 // TestEventBusMetricsFunction tests the Metrics function
 func TestEventBusMetricsFunction(t *testing.T) {
 	eb, _ := newTestEventBus(t)

@@ -1,0 +1,31 @@
+# Grafana Dashboard Provisioning Configuration
+#
+# Automatically loads GoMeta dashboards into Grafana
+#
+# Usage:
+#   1. Copy to /etc/grafana/provisioning/dashboards/dashboards.yml
+#   2. Update path to dashboard JSON files
+#   3. Restart Grafana
+
+apiVersion: 1
+
+providers:
+  # GoMeta dashboards
+  - name: 'GoMeta'
+    orgId: 1
+    folder: 'GoMeta'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards
+      foldersFromFilesStructure: false
+
+  # You can add multiple providers for different dashboard categories
+  # - name: 'System'
+  #   orgId: 1
+  #   folder: 'System Metrics'
+  #   type: file
+  #   options:
+  #     path: /etc/grafana/provisioning/dashboards/system

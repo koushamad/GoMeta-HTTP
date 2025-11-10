@@ -35,10 +35,10 @@ type CLIConfig struct {
 type CLIFramework string
 
 const (
-	FrameworkCobra   CLIFramework = "cobra"
-	FrameworkUrfave  CLIFramework = "urfave"
-	FrameworkKingpin CLIFramework = "kingpin"
-	FrameworkGeneric CLIFramework = "generic" // Framework-agnostic
+	// FrameworkCobra is the only supported CLI framework
+	// Other frameworks (urfave, kingpin, generic) were removed as they were not implemented
+	// See FRAMEWORK_SUPPORT.md for details on cobra-only support
+	FrameworkCobra CLIFramework = "cobra"
 )
 
 // OutputFormat represents the CLI metadata output format
@@ -66,12 +66,16 @@ func DefaultCLIConfig() *CLIConfig {
 
 // Validate validates the CLI configuration
 func (c *CLIConfig) Validate() error {
-	// Validate framework
-	switch c.Framework {
-	case FrameworkCobra, FrameworkUrfave, FrameworkKingpin, FrameworkGeneric:
-		// Valid
-	default:
-		return fmt.Errorf("invalid CLI framework: %s", c.Framework)
+	// Validate framework (only Cobra is supported)
+	if c.Framework != FrameworkCobra {
+		return fmt.Errorf("unsupported CLI framework: '%s' (only 'cobra' is supported)\n\n"+
+			"GoMeta currently supports only the Cobra CLI framework.\n"+
+			"See modules/cli/FRAMEWORK_SUPPORT.md for details.\n\n"+
+			"To use Cobra:\n"+
+			"  framework: cobra\n\n"+
+			"For other frameworks, please file a feature request at:\n"+
+			"https://github.com/iRavenIO/GoMeta-HTTP/issues",
+			c.Framework)
 	}
 
 	// Validate output format

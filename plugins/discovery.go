@@ -418,10 +418,13 @@ func (pd *PluginDiscovery) ListDiscovered() []*DiscoveredPlugin {
 
 // Watch starts watching directories for plugin changes
 func (pd *PluginDiscovery) Watch(ctx context.Context) error {
-	// Create watch context if not exists
+	// Create watch context if not exists (protected by mutex)
+	pd.mu.Lock()
 	if pd.watchCtx == nil {
 		pd.watchCtx, pd.watchCancel = context.WithCancel(context.Background())
 	}
+	watchCtx := pd.watchCtx
+	pd.mu.Unlock()
 
 	ticker := time.NewTicker(pd.watchInterval)
 	defer ticker.Stop()
@@ -435,8 +438,8 @@ func (pd *PluginDiscovery) Watch(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-pd.watchCtx.Done():
-			return pd.watchCtx.Err()
+		case <-watchCtx.Done():
+			return watchCtx.Err()
 		case <-ticker.C:
 			pd.checkForChanges()
 		}
@@ -491,6 +494,9 @@ func (pd *PluginDiscovery) checkForChanges() {
 
 // StopWatching stops the directory watching
 func (pd *PluginDiscovery) StopWatching() {
+	pd.mu.Lock()
+	defer pd.mu.Unlock()
+
 	if pd.watchCancel != nil {
 		pd.watchCancel()
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/kousha/gometa/core"
 	"github.com/kousha/gometa/errors"
+	"github.com/kousha/gometa/internal/observability"
 )
 
 // Builder module handles compilation validation and artifact management for generated Go code
@@ -22,6 +23,8 @@ type Builder struct {
 	artifactManager ArtifactManager
 	// collector collects build results
 	collector *ResultCollector
+	// metrics collects performance metrics
+	metrics *observability.MetricsCollector
 }
 
 // New creates a new Builder module with default configuration
@@ -48,6 +51,21 @@ func NewWithConfig(config *BuilderConfig) *Builder {
 
 // Init initializes the builder module
 func (b *Builder) Init(ctx *core.Context) error {
+	startTime := time.Now()
+	defer func() {
+		if b.metrics != nil {
+			b.metrics.RecordHistogram("module.init.duration_ms", float64(time.Since(startTime).Milliseconds()))
+			b.metrics.SetLabels("module.init.duration_ms", map[string]string{"module": b.Name()})
+		}
+	}()
+
+	// Get metrics collector from context
+	if metricsRaw, ok := ctx.Get("metrics.collector"); ok {
+		if metrics, ok := metricsRaw.(*observability.MetricsCollector); ok {
+			b.metrics = metrics
+		}
+	}
+
 	// Load config from context if available
 	if builderCfg, ok := ctx.Config.Modules.Builder.Config["output_binary"].(string); ok {
 		b.config.OutputBinary = builderCfg
@@ -141,6 +159,25 @@ func (b *Builder) Init(ctx *core.Context) error {
 // Process executes the builder module's main functionality
 func (b *Builder) Process(ctx *core.Context) error {
 	startTime := time.Now()
+	var processingErr error
+
+	defer func() {
+		duration := time.Since(startTime)
+		if b.metrics != nil {
+			b.metrics.RecordHistogram("module.process.duration_ms", float64(duration.Milliseconds()))
+			b.metrics.SetLabels("module.process.duration_ms", map[string]string{"module": b.Name()})
+			b.metrics.IncrementCounter("module.executions.total", 1)
+			b.metrics.SetLabels("module.executions.total", map[string]string{"module": b.Name()})
+
+			if processingErr != nil {
+				b.metrics.IncrementCounter("module.failure.total", 1)
+				b.metrics.SetLabels("module.failure.total", map[string]string{"module": b.Name()})
+			} else {
+				b.metrics.IncrementCounter("module.success.total", 1)
+				b.metrics.SetLabels("module.success.total", map[string]string{"module": b.Name()})
+			}
+		}
+	}()
 
 	ctx.Logger.Info("Starting build process",
 		"module", "builder",
@@ -175,6 +212,7 @@ func (b *Builder) Process(ctx *core.Context) error {
 			WithModule("builder").
 			WithOperation("Process")
 		ctx.Logger.Error("Invalid build strategy", "error", err)
+		processingErr = err
 		return err
 	}
 
@@ -242,6 +280,17 @@ func (b *Builder) Process(ctx *core.Context) error {
 		"test_failures", stats.TotalTestFailures,
 		"duration", duration,
 		"success_rate", fmt.Sprintf("%.1f%%", stats.SuccessRate()))
+
+	// Record builder-specific metrics
+	if b.metrics != nil {
+		b.metrics.IncrementCounter("builder.builds.executed", int64(b.collector.Count()))
+		b.metrics.IncrementCounter("builder.builds.successful", int64(stats.SuccessfulBuilds))
+		b.metrics.IncrementCounter("builder.builds.failed", int64(stats.FailedBuilds))
+		b.metrics.IncrementCounter("builder.compile_errors.total", int64(stats.TotalCompileErrors))
+		b.metrics.IncrementCounter("builder.vet_issues.total", int64(stats.TotalVetIssues))
+		b.metrics.SetGauge("builder.success_rate", stats.SuccessRate())
+		b.metrics.RecordHistogram("builder.compilation.duration_ms", float64(duration.Milliseconds()))
+	}
 
 	// Publish after.build event
 	ctx.EventBus.Publish("after.build", b.Name(), map[string]interface{}{
@@ -470,6 +519,14 @@ func (b *Builder) buildTarget(ctx *core.Context, target BuildTarget) *BuildResul
 
 // Shutdown performs cleanup
 func (b *Builder) Shutdown(ctx *core.Context) error {
+	startTime := time.Now()
+	defer func() {
+		if b.metrics != nil {
+			b.metrics.RecordHistogram("module.shutdown.duration_ms", float64(time.Since(startTime).Milliseconds()))
+			b.metrics.SetLabels("module.shutdown.duration_ms", map[string]string{"module": b.Name()})
+		}
+	}()
+
 	ctx.Logger.Info("Shutting down builder module",
 		"module", "builder",
 		"total_results", b.collector.Count())

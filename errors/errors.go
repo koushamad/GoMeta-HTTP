@@ -2,6 +2,7 @@ package errors
 
 import (
 	"fmt"
+	"strings"
 )
 
 // Error represents a structured GoMeta error with context and error chaining support
@@ -23,10 +24,26 @@ var _ CoreError = (*Error)(nil)
 
 // Error implements the error interface
 func (e *Error) Error() string {
-	if e.cause != nil {
-		return fmt.Sprintf("%s: %s (cause: %v)", e.code, e.message, e.cause)
+	var parts []string
+
+	// Add error code and message
+	parts = append(parts, fmt.Sprintf("%s: %s", e.code, e.message))
+
+	// Add context if present
+	if len(e.context) > 0 {
+		var ctxParts []string
+		for k, v := range e.context {
+			ctxParts = append(ctxParts, fmt.Sprintf("%s=%v", k, v))
+		}
+		parts = append(parts, fmt.Sprintf("[%s]", strings.Join(ctxParts, ", ")))
 	}
-	return fmt.Sprintf("%s: %s", e.code, e.message)
+
+	// Add cause if present
+	if e.cause != nil {
+		parts = append(parts, fmt.Sprintf("(cause: %v)", e.cause))
+	}
+
+	return strings.Join(parts, " ")
 }
 
 // Unwrap implements the error unwrapping protocol for error chains
@@ -95,7 +112,16 @@ func (e *Error) Cause() error {
 	return e.cause
 }
 
-// WithContext adds or updates contextual information
+// WithContext adds or updates contextual information.
+// Context values are included in the Error() output for better diagnostics.
+// Returns the Error for method chaining.
+//
+// Example:
+//
+//	err := NewModuleNotFound("parser").
+//	    WithContext("attempt", 1).
+//	    WithContext("search_path", "/usr/local/modules")
+//	// Error() output: "ERR_MODULE_NOT_FOUND: module 'parser' not found [attempt=1, search_path=/usr/local/modules]"
 func (e *Error) WithContext(key string, value interface{}) *Error {
 	if e.context == nil {
 		e.context = make(map[string]interface{})

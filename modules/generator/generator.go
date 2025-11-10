@@ -8,6 +8,7 @@ import (
 
 	"github.com/kousha/gometa/core"
 	"github.com/kousha/gometa/errors"
+	"github.com/kousha/gometa/internal/observability"
 	"github.com/kousha/gometa/modules/parser"
 	"github.com/kousha/gometa/modules/template"
 )
@@ -17,6 +18,7 @@ type GeneratorModule struct {
 	*core.BaseModule
 	config    *GeneratorConfig
 	collector *ResultCollector
+	metrics   *observability.MetricsCollector
 }
 
 // New creates a new generator module with default configuration
@@ -43,6 +45,21 @@ func NewWithConfig(config *GeneratorConfig) *GeneratorModule {
 
 // Init initializes the generator module
 func (g *GeneratorModule) Init(ctx *core.Context) error {
+	startTime := time.Now()
+	defer func() {
+		if g.metrics != nil {
+			g.metrics.RecordHistogram("module.init.duration_ms", float64(time.Since(startTime).Milliseconds()))
+			g.metrics.SetLabels("module.init.duration_ms", map[string]string{"module": g.Name()})
+		}
+	}()
+
+	// Get metrics collector from context
+	if metricsRaw, ok := ctx.Get("metrics.collector"); ok {
+		if metrics, ok := metricsRaw.(*observability.MetricsCollector); ok {
+			g.metrics = metrics
+		}
+	}
+
 	ctx.Logger.Info("Initializing generator module",
 		"module", "generator",
 		"output_dir", g.config.OutputDir,
@@ -93,6 +110,25 @@ func (g *GeneratorModule) Init(ctx *core.Context) error {
 // Process executes the generator module's main functionality
 func (g *GeneratorModule) Process(ctx *core.Context) error {
 	startTime := time.Now()
+	var processingErr error
+
+	defer func() {
+		duration := time.Since(startTime)
+		if g.metrics != nil {
+			g.metrics.RecordHistogram("module.process.duration_ms", float64(duration.Milliseconds()))
+			g.metrics.SetLabels("module.process.duration_ms", map[string]string{"module": g.Name()})
+			g.metrics.IncrementCounter("module.executions.total", 1)
+			g.metrics.SetLabels("module.executions.total", map[string]string{"module": g.Name()})
+
+			if processingErr != nil {
+				g.metrics.IncrementCounter("module.failure.total", 1)
+				g.metrics.SetLabels("module.failure.total", map[string]string{"module": g.Name()})
+			} else {
+				g.metrics.IncrementCounter("module.success.total", 1)
+				g.metrics.SetLabels("module.success.total", map[string]string{"module": g.Name()})
+			}
+		}
+	}()
 
 	ctx.Logger.Info("Starting code generation",
 		"module", "generator",
@@ -114,6 +150,7 @@ func (g *GeneratorModule) Process(ctx *core.Context) error {
 			WithOperation("Process").
 			WithDependencies([]string{"parser"})
 		ctx.Logger.Error("Failed to get parsed structs", "error", err)
+		processingErr = err
 		return err
 	}
 
@@ -125,6 +162,7 @@ func (g *GeneratorModule) Process(ctx *core.Context) error {
 			WithModule("generator").
 			WithOperation("Process")
 		ctx.Logger.Error("Invalid enriched structs type", "error", err)
+		processingErr = err
 		return err
 	}
 
@@ -163,6 +201,7 @@ func (g *GeneratorModule) Process(ctx *core.Context) error {
 			WithOperation("Process").
 			WithDependencies([]string{"template"})
 		ctx.Logger.Error("Failed to get template engine", "error", err)
+		processingErr = err
 		return err
 	}
 
@@ -174,6 +213,7 @@ func (g *GeneratorModule) Process(ctx *core.Context) error {
 			WithModule("generator").
 			WithOperation("Process")
 		ctx.Logger.Error("Invalid template engine type", "error", err)
+		processingErr = err
 		return err
 	}
 
@@ -238,6 +278,15 @@ func (g *GeneratorModule) Process(ctx *core.Context) error {
 		"total_size", stats.TotalSize,
 		"duration", duration,
 		"success_rate", fmt.Sprintf("%.1f%%", stats.SuccessRate()))
+
+	// Record generator-specific metrics
+	if g.metrics != nil {
+		g.metrics.IncrementCounter("generator.files.generated", int64(stats.SuccessCount))
+		g.metrics.IncrementCounter("generator.files.failed", int64(stats.ErrorCount))
+		g.metrics.IncrementCounter("generator.bytes.written", int64(stats.TotalSize))
+		g.metrics.SetGauge("generator.success_rate", stats.SuccessRate())
+		g.metrics.IncrementCounter("generator.templates.executed", int64(g.collector.Count()))
+	}
 
 	// Publish after.generate event
 	ctx.EventBus.Publish("after.generate", g.Name(), map[string]interface{}{
@@ -564,6 +613,14 @@ func (g *GeneratorModule) generateFilePath(structName string, target GenerationT
 
 // Shutdown performs cleanup
 func (g *GeneratorModule) Shutdown(ctx *core.Context) error {
+	startTime := time.Now()
+	defer func() {
+		if g.metrics != nil {
+			g.metrics.RecordHistogram("module.shutdown.duration_ms", float64(time.Since(startTime).Milliseconds()))
+			g.metrics.SetLabels("module.shutdown.duration_ms", map[string]string{"module": g.Name()})
+		}
+	}()
+
 	ctx.Logger.Info("Shutting down generator module",
 		"module", "generator",
 		"total_results", g.collector.Count())
