@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/Masterminds/semver/v3"
+	"github.com/kousha/gometa/errors"
 )
 
 // DependencyResolver manages plugin dependencies and determines load order
@@ -80,13 +81,19 @@ func (dr *DependencyResolver) AddPlugin(info *PluginDependencyInfo) error {
 	defer dr.mu.Unlock()
 
 	if info == nil || info.PluginMetadata == nil {
-		return fmt.Errorf("plugin info cannot be nil")
+		return errors.NewInvalidInput("plugin info", "cannot be nil").
+			WithModule("plugin").
+			WithOperation("DependencyResolver.AddPlugin")
 	}
 
 	// Parse and validate version
 	version, err := semver.NewVersion(info.Version)
 	if err != nil {
-		return fmt.Errorf("invalid version %s for plugin %s: %w", info.Version, info.Name, err)
+		return errors.WrapInternal(err, "invalid plugin version").
+			WithContext("version", info.Version).
+			WithContext("plugin", info.Name).
+			WithModule("plugin").
+			WithOperation("DependencyResolver.AddPlugin")
 	}
 	info.RequiredVersion = version
 
@@ -95,8 +102,12 @@ func (dr *DependencyResolver) AddPlugin(info *PluginDependencyInfo) error {
 		dep := &info.Dependencies[i]
 		constraint, err := semver.NewConstraint(dep.Version)
 		if err != nil {
-			return fmt.Errorf("invalid version constraint %s for dependency %s: %w",
-				dep.Version, dep.Name, err)
+			return errors.WrapInternal(err, "invalid dependency version constraint").
+				WithContext("constraint", dep.Version).
+				WithContext("dependency", dep.Name).
+				WithContext("plugin", info.Name).
+				WithModule("plugin").
+				WithOperation("DependencyResolver.AddPlugin")
 		}
 		dep.constraint = constraint
 	}
@@ -142,13 +153,18 @@ func (dr *DependencyResolver) Resolve() (*DependencyResolutionResult, error) {
 	cycles := dr.detectCycles(graph)
 	if len(cycles) > 0 {
 		result.CyclicDependencies = cycles
-		return result, fmt.Errorf("circular dependencies detected: %v", cycles)
+		return result, errors.NewInvalidInput("plugin dependencies", "circular dependencies detected").
+			WithContext("cycles", cycles).
+			WithModule("plugin").
+			WithOperation("DependencyResolver.Resolve")
 	}
 
 	// Step 5: Perform topological sort to determine load order
 	loadOrder, err := dr.topologicalSort(graph)
 	if err != nil {
-		return result, fmt.Errorf("failed to determine load order: %w", err)
+		return result, errors.WrapInternal(err, "failed to determine load order").
+			WithModule("plugin").
+			WithOperation("DependencyResolver.Resolve")
 	}
 
 	// Step 6: Apply priority-based optimization
@@ -246,7 +262,10 @@ func (dr *DependencyResolver) checkMissingDependencies(result *DependencyResolut
 	}
 
 	if hasRequired {
-		return fmt.Errorf("required dependencies are missing")
+		return errors.NewInvalidInput("plugin dependencies", "required dependencies are missing").
+			WithContext("missing_count", len(result.MissingPlugins)).
+			WithModule("plugin").
+			WithOperation("DependencyResolver.checkMissingDependencies")
 	}
 
 	return nil
@@ -385,7 +404,11 @@ func (dr *DependencyResolver) topologicalSort(graph map[string][]string) ([]stri
 	}
 
 	if len(result) != len(graph) {
-		return nil, fmt.Errorf("circular dependency detected during topological sort")
+		return nil, errors.NewInvalidInput("plugin dependencies", "circular dependency detected during topological sort").
+			WithContext("resolved_count", len(result)).
+			WithContext("total_plugins", len(graph)).
+			WithModule("plugin").
+			WithOperation("DependencyResolver.topologicalSort")
 	}
 
 	return result, nil
@@ -503,7 +526,9 @@ func (dr *DependencyResolver) GetPluginDependencies(pluginName string) ([]Plugin
 
 	info, exists := dr.plugins[pluginName]
 	if !exists {
-		return nil, fmt.Errorf("plugin %s not found", pluginName)
+		return nil, errors.NewNotFound("plugin", pluginName).
+			WithModule("plugin").
+			WithOperation("DependencyResolver.GetPluginDependencies")
 	}
 
 	return append([]PluginDependency{}, info.Dependencies...), nil
@@ -513,18 +538,31 @@ func (dr *DependencyResolver) GetPluginDependencies(pluginName string) ([]Plugin
 func ValidateVersionCompatibility(plugin1, version1, plugin2, version2 string) error {
 	v1, err := semver.NewVersion(version1)
 	if err != nil {
-		return fmt.Errorf("invalid version %s for %s: %w", version1, plugin1, err)
+		return errors.WrapInternal(err, "invalid plugin version").
+			WithContext("version", version1).
+			WithContext("plugin", plugin1).
+			WithModule("plugin").
+			WithOperation("ValidateVersionCompatibility")
 	}
 
 	v2, err := semver.NewVersion(version2)
 	if err != nil {
-		return fmt.Errorf("invalid version %s for %s: %w", version2, plugin2, err)
+		return errors.WrapInternal(err, "invalid plugin version").
+			WithContext("version", version2).
+			WithContext("plugin", plugin2).
+			WithModule("plugin").
+			WithOperation("ValidateVersionCompatibility")
 	}
 
 	// Check major version compatibility (semantic versioning)
 	if v1.Major() != v2.Major() {
-		return fmt.Errorf("major version mismatch between %s (%s) and %s (%s)",
-			plugin1, version1, plugin2, version2)
+		return errors.NewInvalidInput("version compatibility", "major version mismatch").
+			WithContext("plugin1", plugin1).
+			WithContext("version1", version1).
+			WithContext("plugin2", plugin2).
+			WithContext("version2", version2).
+			WithModule("plugin").
+			WithOperation("ValidateVersionCompatibility")
 	}
 
 	return nil

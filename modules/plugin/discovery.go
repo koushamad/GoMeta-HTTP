@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // DiscoveryResult holds the results of plugin discovery
@@ -52,19 +54,30 @@ func discoverInDirectory(dir string, config *ManagerConfig, result *DiscoveryRes
 	info, err := os.Stat(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return fmt.Errorf("plugin directory does not exist: %s", dir)
+			return errors.NewNotFound("plugin directory", dir).
+				WithModule("plugin").
+				WithOperation("discoverInDirectory")
 		}
-		return fmt.Errorf("failed to stat plugin directory %s: %w", dir, err)
+		return errors.WrapFileSystem(err, "stat", dir).
+			WithContext("directory", dir).
+			WithModule("plugin").
+			WithOperation("discoverInDirectory")
 	}
 
 	if !info.IsDir() {
-		return fmt.Errorf("plugin path is not a directory: %s", dir)
+		return errors.NewInvalidInput("plugin path", "path is not a directory").
+			WithContext("path", dir).
+			WithModule("plugin").
+			WithOperation("discoverInDirectory")
 	}
 
 	// Read directory entries
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return fmt.Errorf("failed to read plugin directory %s: %w", dir, err)
+		return errors.WrapFileSystem(err, "read", dir).
+			WithContext("directory", dir).
+			WithModule("plugin").
+			WithOperation("discoverInDirectory")
 	}
 
 	// Scan for plugin metadata files
@@ -88,14 +101,21 @@ func discoverInDirectory(dir string, config *ManagerConfig, result *DiscoveryRes
 
 		// Check for nil metadata (defensive programming)
 		if metadata == nil {
-			result.InvalidPlugins[metadataPath] = fmt.Errorf("plugin metadata is nil")
+			result.InvalidPlugins[metadataPath] = errors.NewInternal("plugin metadata is nil").
+				WithContext("metadata_path", metadataPath).
+				WithModule("plugin").
+				WithOperation("discoverInDirectory")
 			continue
 		}
 
 		// Validate plugin executable exists
 		execPath := filepath.Join(dir, metadata.EntryPoint)
 		if _, err := os.Stat(execPath); err != nil {
-			result.InvalidPlugins[metadataPath] = fmt.Errorf("plugin executable not found: %s", execPath)
+			result.InvalidPlugins[metadataPath] = errors.NewNotFound("plugin executable", execPath).
+				WithContext("metadata_path", metadataPath).
+				WithContext("entry_point", metadata.EntryPoint).
+				WithModule("plugin").
+				WithOperation("discoverInDirectory")
 			continue
 		}
 
@@ -118,23 +138,40 @@ func discoverInDirectory(dir string, config *ManagerConfig, result *DiscoveryRes
 func loadPluginMetadata(path string) (*PluginMetadata, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read metadata file: %w", err)
+		return nil, errors.WrapFileSystem(err, "read", path).
+			WithContext("metadata_path", path).
+			WithModule("plugin").
+			WithOperation("loadPluginMetadata")
 	}
 
 	var metadata PluginMetadata
 	if err := json.Unmarshal(data, &metadata); err != nil {
-		return nil, fmt.Errorf("failed to parse metadata JSON: %w", err)
+		return nil, errors.WrapInternal(err, "failed to parse metadata JSON").
+			WithContext("metadata_path", path).
+			WithModule("plugin").
+			WithOperation("loadPluginMetadata")
 	}
 
 	// Validate required fields
 	if metadata.Name == "" {
-		return nil, fmt.Errorf("plugin name is required")
+		return nil, errors.NewInvalidInput("plugin name", "plugin name is required").
+			WithContext("metadata_path", path).
+			WithModule("plugin").
+			WithOperation("loadPluginMetadata")
 	}
 	if metadata.Version == "" {
-		return nil, fmt.Errorf("plugin version is required")
+		return nil, errors.NewInvalidInput("plugin version", "plugin version is required").
+			WithContext("metadata_path", path).
+			WithContext("plugin_name", metadata.Name).
+			WithModule("plugin").
+			WithOperation("loadPluginMetadata")
 	}
 	if metadata.EntryPoint == "" {
-		return nil, fmt.Errorf("plugin entry point is required")
+		return nil, errors.NewInvalidInput("plugin entry point", "plugin entry point is required").
+			WithContext("metadata_path", path).
+			WithContext("plugin_name", metadata.Name).
+			WithModule("plugin").
+			WithOperation("loadPluginMetadata")
 	}
 
 	return &metadata, nil

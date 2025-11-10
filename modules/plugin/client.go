@@ -2,9 +2,10 @@ package plugin
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // EnhancedClient wraps a Plugin with health checking and monitoring capabilities.
@@ -119,13 +120,13 @@ func (ec *EnhancedClient) Init(config *PluginConfig) error {
 	defer ec.mu.Unlock()
 
 	if ec.plugin == nil {
-		return fmt.Errorf("plugin is not initialized")
+		return errors.NewInternal("plugin is not initialized").WithModule("plugin").WithOperation("EnhancedClient.Init")
 	}
 
 	err := ec.plugin.Init(config)
 	if err != nil {
 		ec.recordError()
-		return fmt.Errorf("plugin init failed: %w", err)
+		return errors.WrapInternal(err, "plugin initialization failed").WithModule("plugin").WithOperation("EnhancedClient.Init")
 	}
 
 	ec.resetErrorCount()
@@ -139,7 +140,7 @@ func (ec *EnhancedClient) Execute(ctx context.Context, input *PluginInput) (*Plu
 	ec.mu.RUnlock()
 
 	if plugin == nil {
-		return nil, fmt.Errorf("plugin is not initialized")
+		return nil, errors.NewInternal("plugin is not initialized").WithModule("plugin").WithOperation("EnhancedClient.Execute")
 	}
 
 	// Perform health check before execution if configured
@@ -149,7 +150,7 @@ func (ec *EnhancedClient) Execute(ctx context.Context, input *PluginInput) (*Plu
 			if ec.autoRestart && ec.process != nil {
 				if err := ec.tryRestart(); err != nil {
 					return CreateErrorOutputFromError(
-						fmt.Errorf("plugin unhealthy and restart failed: %w", err),
+						errors.WrapInternal(err, "plugin unhealthy and restart failed").WithModule("plugin").WithOperation("EnhancedClient.Execute"),
 						NewExecutionMetrics(),
 					), err
 				}
@@ -157,7 +158,7 @@ func (ec *EnhancedClient) Execute(ctx context.Context, input *PluginInput) (*Plu
 				plugin = ec.plugin
 			} else {
 				return CreateErrorOutputFromError(
-					fmt.Errorf("plugin health check failed: %w", err),
+					errors.WrapInternal(err, "plugin health check failed").WithModule("plugin").WithOperation("EnhancedClient.Execute"),
 					NewExecutionMetrics(),
 				), err
 			}
@@ -222,7 +223,7 @@ func (ec *EnhancedClient) Shutdown() error {
 
 	err := ec.plugin.Shutdown()
 	if err != nil {
-		return fmt.Errorf("plugin shutdown failed: %w", err)
+		return errors.WrapInternal(err, "plugin shutdown failed").WithModule("plugin").WithOperation("EnhancedClient.Shutdown")
 	}
 
 	return nil
@@ -239,8 +240,8 @@ func (ec *EnhancedClient) PerformHealthCheck() (*HealthStatus, error) {
 		return &HealthStatus{
 			Healthy:   false,
 			Timestamp: time.Now(),
-			Error:     fmt.Errorf("plugin is not initialized"),
-		}, fmt.Errorf("plugin is not initialized")
+			Error:     errors.NewInternal("plugin is not initialized").WithModule("plugin").WithOperation("EnhancedClient.Execute"),
+		}, errors.NewInternal("plugin is not initialized").WithModule("plugin").WithOperation("EnhancedClient.Execute")
 	}
 
 	if checker == nil {
@@ -335,16 +336,16 @@ func (ec *EnhancedClient) tryRestart() error {
 	defer ec.mu.Unlock()
 
 	if ec.process == nil {
-		return fmt.Errorf("plugin process not available for restart")
+		return errors.NewInternal("plugin process not available for restart").WithModule("plugin").WithOperation("EnhancedClient.Restart")
 	}
 
 	if ec.maxRestarts > 0 && ec.restartCount >= ec.maxRestarts {
-		return fmt.Errorf("max restart limit reached (%d)", ec.maxRestarts)
+		return errors.NewInvalidInput("restart attempt", "max restart limit reached").WithContext("max_restarts", ec.maxRestarts).WithModule("plugin").WithOperation("EnhancedClient.Restart")
 	}
 
 	err := ec.process.Restart()
 	if err != nil {
-		return fmt.Errorf("restart failed: %w", err)
+		return errors.WrapInternal(err, "plugin restart failed").WithModule("plugin").WithOperation("EnhancedClient.Restart")
 	}
 
 	// Update plugin reference after restart
