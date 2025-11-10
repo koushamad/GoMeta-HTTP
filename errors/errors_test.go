@@ -391,10 +391,10 @@ func TestContextCopy(t *testing.T) {
 
 // TestWithContext tests the WithContext method
 func TestWithContext(t *testing.T) {
-	e := NewModuleNotFound("test").(*Error)
+	e := NewModuleNotFound("test")
 
-	e = e.WithContext("attempt", 1).(*Error)
-	e = e.WithContext("retry", true).(*Error)
+	e = e.WithContext("attempt", 1)
+	e = e.WithContext("retry", true)
 
 	ctx := e.Context()
 	if ctx["attempt"] != 1 {
@@ -408,7 +408,7 @@ func TestWithContext(t *testing.T) {
 // TestUnwrap tests error unwrapping
 func TestUnwrap(t *testing.T) {
 	cause := fmt.Errorf("cause")
-	err := WrapInvalidConfig(cause, "wrapper").(*Error)
+	err := WrapInvalidConfig(cause, "wrapper")
 
 	if err.Unwrap() != cause {
 		t.Errorf("unwrap should return cause")
@@ -417,8 +417,8 @@ func TestUnwrap(t *testing.T) {
 
 // TestIsMethod tests the Is method for error matching
 func TestIsMethod(t *testing.T) {
-	e1 := NewInvalidConfig("test").(*Error)
-	e2 := NewInvalidConfig("other").(*Error)
+	e1 := NewInvalidConfig("test")
+	e2 := NewInvalidConfig("other")
 
 	// Same error code should match
 	if !e1.Is(e2) {
@@ -426,7 +426,7 @@ func TestIsMethod(t *testing.T) {
 	}
 
 	// Different error code should not match
-	e3 := NewModuleNotFound("test").(*Error)
+	e3 := NewModuleNotFound("test")
 	if e1.Is(e3) {
 		t.Errorf("errors with different codes should not match")
 	}
@@ -589,7 +589,7 @@ func TestWrapValidationFailed(t *testing.T) {
 // TestCauseMethod tests the Cause method on Error
 func TestCauseMethod(t *testing.T) {
 	cause := fmt.Errorf("original cause")
-	err := WrapInvalidConfig(cause, "wrapped message").(*Error)
+	err := WrapInvalidConfig(cause, "wrapped message")
 
 	retrievedCause := err.Cause()
 
@@ -598,7 +598,7 @@ func TestCauseMethod(t *testing.T) {
 	}
 
 	// Test Cause on error without wrapped cause
-	err2 := NewInvalidConfig("test message").(*Error)
+	err2 := NewInvalidConfig("test message")
 	if err2.Cause() != nil {
 		t.Errorf("Cause() should return nil for error with no wrapped cause")
 	}
@@ -654,7 +654,7 @@ func TestCoreErrorInterface(t *testing.T) {
 	// Verify it implements CoreError interface
 	var coreErr CoreError
 	var ok bool
-	coreErr, ok = err.(CoreError)
+	coreErr, ok = error(err).(CoreError)
 	if !ok {
 		t.Fatal("Error should implement CoreError interface")
 	}
@@ -750,7 +750,7 @@ func TestCoreErrorUnwrap(t *testing.T) {
 	cause := fmt.Errorf("original cause")
 	wrappedErr := WrapInvalidConfig(cause, "configuration parsing failed")
 
-	coreErr, ok := wrappedErr.(CoreError)
+	coreErr, ok := error(wrappedErr).(CoreError)
 	if !ok {
 		t.Fatal("wrapped error should implement CoreError")
 	}
@@ -763,7 +763,7 @@ func TestCoreErrorUnwrap(t *testing.T) {
 
 	// Test with error without cause
 	simpleErr := NewInvalidConfig("simple error")
-	coreErr2, ok := simpleErr.(CoreError)
+	coreErr2, ok := error(simpleErr).(CoreError)
 	if !ok {
 		t.Fatal("simple error should implement CoreError")
 	}
@@ -816,7 +816,7 @@ func TestCoreErrorInterfaceHierarchy(t *testing.T) {
 
 	// Should implement error interface (Go standard)
 	var stdErr error
-	stdErr, ok := err.(error)
+	stdErr, ok := error(err).(error)
 	if !ok {
 		t.Fatal("should implement error interface")
 	}
@@ -826,7 +826,7 @@ func TestCoreErrorInterfaceHierarchy(t *testing.T) {
 
 	// Should implement CoreError interface
 	var coreErr CoreError
-	coreErr, ok = err.(CoreError)
+	coreErr, ok = error(err).(CoreError)
 	if !ok {
 		t.Fatal("should implement CoreError interface")
 	}
@@ -834,28 +834,25 @@ func TestCoreErrorInterfaceHierarchy(t *testing.T) {
 		t.Error("Code() should return non-empty code")
 	}
 
-	// Should implement ErrorWithContext interface (extends CoreError)
-	var ctxErr ErrorWithContext
-	ctxErr, ok = err.(ErrorWithContext)
-	if !ok {
-		t.Fatal("should implement ErrorWithContext interface")
+	// Note: *Error no longer implements ErrorWithContext interface by design.
+	// This is intentional to enable better method chaining with concrete *Error type.
+	// ModuleError, PluginError, ConfigError, and ContextError still implement ErrorWithContext.
+
+	// Verify *Error has all the methods even without implementing the interface
+	if err.Code() != coreErr.Code() {
+		t.Error("*Error.Code() should match CoreError.Code()")
+	}
+	if err.Message() != coreErr.Message() {
+		t.Error("*Error.Message() should match CoreError.Message()")
 	}
 
-	// ErrorWithContext extends CoreError, so should have all CoreError methods
-	if ctxErr.Code() != coreErr.Code() {
-		t.Error("ErrorWithContext.Code() should match CoreError.Code()")
-	}
-	if ctxErr.Message() != coreErr.Message() {
-		t.Error("ErrorWithContext.Message() should match CoreError.Message()")
-	}
-
-	// ErrorWithContext adds additional methods
-	category := ctxErr.Category()
+	// *Error has additional methods even without the interface
+	category := err.Category()
 	if category == "" {
 		t.Error("Category() should return non-empty category")
 	}
 
-	recovery := ctxErr.Recovery()
+	recovery := err.Recovery()
 	if recovery == "" {
 		t.Error("Recovery() should return non-empty suggestion")
 	}
@@ -905,7 +902,7 @@ func TestCoreErrorCompilationCheck(t *testing.T) {
 	err := NewInvalidConfig("test")
 
 	// Runtime check for additional validation
-	_, ok := err.(CoreError)
+	_, ok := error(err).(CoreError)
 	if !ok {
 		t.Fatal("Error type must implement CoreError interface")
 	}
