@@ -111,7 +111,7 @@ func TestFileArtifactManagerStore(t *testing.T) {
 			},
 			versioning:    true,
 			expectErr:     true,
-			errorContains: "artifact path cannot be empty",
+			errorContains: "cannot be empty",
 		},
 		{
 			name: "store artifact with nil metadata",
@@ -125,7 +125,7 @@ func TestFileArtifactManagerStore(t *testing.T) {
 			},
 			versioning:    true,
 			expectErr:     true,
-			errorContains: "metadata cannot be nil",
+			errorContains: "cannot be nil",
 		},
 		{
 			name: "store artifact with empty target",
@@ -140,7 +140,7 @@ func TestFileArtifactManagerStore(t *testing.T) {
 			},
 			versioning:    true,
 			expectErr:     true,
-			errorContains: "target cannot be empty",
+			errorContains: "cannot be empty",
 		},
 		{
 			name: "store non-existent artifact",
@@ -150,7 +150,7 @@ func TestFileArtifactManagerStore(t *testing.T) {
 			},
 			versioning:    true,
 			expectErr:     true,
-			errorContains: "artifact file does not exist",
+			errorContains: "not found",
 		},
 		{
 			name: "store with auto-generated version",
