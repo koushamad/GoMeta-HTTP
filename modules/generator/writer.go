@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // ConflictStrategy defines how to handle existing files
@@ -119,11 +121,16 @@ func DefaultWriterConfig() *WriterConfig {
 // Validate checks if the writer config is valid
 func (c *WriterConfig) Validate() error {
 	if c.BasePath == "" {
-		return fmt.Errorf("base path cannot be empty")
+		return errors.NewInvalidConfig("writer base path cannot be empty").
+			WithModule("generator").
+			WithOperation("Validate")
 	}
 
 	if c.BackupExtension == "" && c.ConflictStrategy == ConflictBackup {
-		return fmt.Errorf("backup extension required when using backup strategy")
+		return errors.NewInvalidConfig("backup extension required when using backup strategy").
+			WithContext("conflict_strategy", c.ConflictStrategy.String()).
+			WithModule("generator").
+			WithOperation("Validate")
 	}
 
 	return nil
@@ -151,11 +158,18 @@ func NewFileWriter(config *WriterConfig) *FileWriter {
 // Write writes a single generation result to disk
 func (w *FileWriter) Write(result *GenerationResult) (*WriteResult, error) {
 	if result == nil {
-		return nil, fmt.Errorf("generation result cannot be nil")
+		return nil, errors.NewInvalidInput("generation_result", "cannot be nil").
+			WithModule("generator").
+			WithOperation("Write")
 	}
 
 	if !result.Success {
-		return nil, fmt.Errorf("cannot write failed generation result: %w", result.Error)
+		return nil, errors.NewInternal("cannot write failed generation result").
+			WithCause(result.Error).
+			WithContext("struct_name", result.StructName).
+			WithContext("target", string(result.Target)).
+			WithModule("generator").
+			WithOperation("Write")
 	}
 
 	startTime := time.Now()
@@ -195,10 +209,15 @@ func (w *FileWriter) Write(result *GenerationResult) (*WriteResult, error) {
 	if w.config.CreateDirs {
 		dir := filepath.Dir(filePath)
 		if err := os.MkdirAll(dir, w.config.DirPermissions); err != nil {
+			fileErr := errors.NewFileSystem("create_directory", dir, "failed to create directory").
+				WithCause(err).
+				WithContext("permissions", fmt.Sprintf("%o", w.config.DirPermissions)).
+				WithModule("generator").
+				WithOperation("Write")
 			writeResult := &WriteResult{
 				Path:     filePath,
 				Action:   ActionError,
-				Error:    fmt.Errorf("failed to create directory %s: %w", dir, err),
+				Error:    fileErr,
 				Duration: time.Since(startTime),
 			}
 			w.updateStats(writeResult)
@@ -208,10 +227,16 @@ func (w *FileWriter) Write(result *GenerationResult) (*WriteResult, error) {
 
 	// Write the file
 	if err := w.writeFile(filePath, []byte(result.Content)); err != nil {
+		fileErr := errors.NewFileSystem("write_file", filePath, "failed to write file").
+			WithCause(err).
+			WithContext("content_size", len(result.Content)).
+			WithContext("atomic_writes", w.config.AtomicWrites).
+			WithModule("generator").
+			WithOperation("Write")
 		writeResult := &WriteResult{
 			Path:     filePath,
 			Action:   ActionError,
-			Error:    fmt.Errorf("failed to write file %s: %w", filePath, err),
+			Error:    fileErr,
 			Duration: time.Since(startTime),
 		}
 		w.updateStats(writeResult)
@@ -296,16 +321,26 @@ func (w *FileWriter) handleConflict(path string) (WriteAction, error) {
 	case ConflictBackup:
 		backupPath := path + w.config.BackupExtension
 		if err := os.Rename(path, backupPath); err != nil {
-			return ActionError, fmt.Errorf("failed to backup file %s: %w", path, err)
+			return ActionError, errors.NewFileSystem("backup_file", path, "failed to backup file").
+				WithCause(err).
+				WithContext("backup_path", backupPath).
+				WithModule("generator").
+				WithOperation("handleConflict")
 		}
 		return ActionBackedUp, nil
 
 	case ConflictPrompt:
 		// For future implementation with CLI
-		return ActionError, fmt.Errorf("prompt strategy not yet implemented")
+		return ActionError, errors.NewInternal("prompt strategy not yet implemented").
+			WithContext("conflict_strategy", "prompt").
+			WithModule("generator").
+			WithOperation("handleConflict")
 
 	default:
-		return ActionError, fmt.Errorf("unknown conflict strategy: %d", w.config.ConflictStrategy)
+		return ActionError, errors.NewInvalidInput("conflict_strategy", fmt.Sprintf("unknown: %d", w.config.ConflictStrategy)).
+			WithContext("strategy_value", w.config.ConflictStrategy).
+			WithModule("generator").
+			WithOperation("handleConflict")
 	}
 }
 
@@ -324,7 +359,11 @@ func (w *FileWriter) atomicWriteFile(path string, content []byte) error {
 	dir := filepath.Dir(path)
 	tempFile, err := os.CreateTemp(dir, ".gometa-*.tmp")
 	if err != nil {
-		return fmt.Errorf("failed to create temp file: %w", err)
+		return errors.NewFileSystem("create_temp", dir, "failed to create temp file").
+			WithCause(err).
+			WithContext("target_file", path).
+			WithModule("generator").
+			WithOperation("atomicWriteFile")
 	}
 
 	tempPath := tempFile.Name()
@@ -339,7 +378,11 @@ func (w *FileWriter) atomicWriteFile(path string, content []byte) error {
 
 	// Write content to temp file
 	if _, err := tempFile.Write(content); err != nil {
-		return fmt.Errorf("failed to write temp file: %w", err)
+		return errors.NewFileSystem("write_temp", tempPath, "failed to write temp file").
+			WithCause(err).
+			WithContext("content_size", len(content)).
+			WithModule("generator").
+			WithOperation("atomicWriteFile")
 	}
 
 	// Sync to ensure data is written to disk

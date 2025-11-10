@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/kousha/gometa/errors"
 	"github.com/kousha/gometa/modules/parser"
 )
 
@@ -107,17 +108,25 @@ func DefaultGeneratorConfig() *GeneratorConfig {
 // Validate checks if the generator config is valid
 func (c *GeneratorConfig) Validate() error {
 	if c == nil {
-		return fmt.Errorf("generator config cannot be nil")
+		return errors.NewInvalidConfig("generator config cannot be nil").
+			WithModule("generator").
+			WithOperation("Validate")
 	}
 
 	if c.OutputDir == "" {
-		return fmt.Errorf("output directory cannot be empty")
+		return errors.NewInvalidConfig("output directory cannot be empty").
+			WithModule("generator").
+			WithOperation("Validate")
 	}
 
 	// Validate targets
 	for _, target := range c.Targets {
 		if !IsValidTarget(target) {
-			return fmt.Errorf("invalid generation target: %s", target)
+			return errors.NewInvalidInput("generation_target", fmt.Sprintf("invalid target: %s", target)).
+				WithContext("target", string(target)).
+				WithContext("valid_targets", AllTargets()).
+				WithModule("generator").
+				WithOperation("Validate")
 		}
 	}
 
