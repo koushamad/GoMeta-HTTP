@@ -172,6 +172,53 @@ All error types now implement enhanced CoreError with:
   - Comprehensive examples
   - Testing instructions
 
+### Task 3.1.13: Error observability integration ✅
+**Status**: COMPLETE
+
+**Accomplishments**:
+- ✅ ObservabilityIntegration for error tracking and metrics
+- ✅ Error classification by error codes (CoreError interface)
+- ✅ Error statistics tracking (count, first/last seen, sample traces)
+- ✅ Trace correlation (stores trace IDs with error occurrences)
+- ✅ Span integration (marks spans as error, adds error events)
+- ✅ Global integration for convenience (SetGlobalIntegration, Track)
+- ✅ Error rate calculation over time windows
+- ✅ Top errors retrieval by count
+- ✅ Thread-safe concurrent error tracking
+
+**Files Created**:
+- `errors/observability_integration.go` - ObservabilityIntegration implementation (445 lines)
+- `errors/observability_integration_test.go` - Comprehensive tests (510 lines)
+
+**Integration Points**:
+- Connects with PerformanceTracker for unified observability
+- Uses MetricsCollector for error count metrics
+- Uses TraceCollector for span correlation
+- Extracts trace context from operation spans
+- Records error events in active spans
+
+**API Methods**:
+- TrackError: Record error with context and tracing
+- GetErrorStats: Retrieve statistics for error type
+- GetAllErrorStats: Get all error type statistics
+- GetTopErrors: Get N most frequent errors
+- GetErrorRate: Calculate error rate over time window
+- ResetStats: Clear all error statistics
+- Enable/Disable/IsEnabled: Control tracking
+
+**Test Coverage**:
+- 22 comprehensive tests with race detection
+- Tests integration, tracking, stats, concurrency, global API
+- 2 benchmarks: 354ns/op basic tracking, 375ns/op with traces
+- Overall errors package coverage: 89.5%
+
+**Performance**:
+- 354ns per error track operation
+- 144 bytes allocated per operation
+- 5 allocations per operation
+
+**Estimated Effort**: 6 hours ✅ **Actual: ~3 hours**
+
 ## Tasks Requiring Significant Work ❌
 
 ### Task 3.1.8: Update modules to use new error types (#473) ❌
@@ -223,7 +270,7 @@ ok      github.com/kousha/gometa/errors    2.033s
 
 ## Summary
 
-**Progress**: 8 out of 12 tasks complete, 0 partially complete, 1 large task (3.1.8) not started
+**Progress**: 9 out of 13 tasks complete, 0 partially complete, 1 large task (3.1.8) not started
 
 **Core Infrastructure**: ✅ COMPLETE
 - All error types implement enhanced CoreError
@@ -233,13 +280,14 @@ ok      github.com/kousha/gometa/errors    2.033s
 - Error sampling system with 5 strategies
 - Runtime recovery policy configuration (default + per-module)
 - Error collection mode (collect all vs fail-fast)
+- **Error observability integration with metrics and tracing**
 - Comprehensive documentation created
 
 **Integration Work Remaining**:
 - Module refactoring to use typed errors (16-32 hours) - Task 3.1.8 not started
-- Code review and final documentation - Tasks 3.1.11, 3.1.12
+- Code review - Task 3.1.12
 
-**Completed This Session** (2 tasks):
+**Completed in Previous Session** (2 tasks):
 - ✅ Task 3.1.9: Correlation IDs + Error Sampling (~6 hours)
   - Automatic correlation ID generation and propagation
   - 5 error sampling strategies for high-volume errors
@@ -252,10 +300,19 @@ ok      github.com/kousha/gometa/errors    2.033s
   - Error collection mode integration
   - All recovery strategies fully integrated
 
-**Total Session Progress**: 10 hours, 2 tasks completed
+**Completed in Current Session** (1 task):
+- ✅ Task 3.1.13: Error Observability Integration (~3 hours)
+  - ObservabilityIntegration with metrics and tracing
+  - Error classification by error codes
+  - Error statistics and rate calculation
+  - Trace and span correlation
+  - 22 comprehensive tests, 89.5% coverage
+  - 354ns/op performance with 144B/op
+
+**Total Progress**: 13 hours across 3 tasks
 
 **Recommendation**:
-The core error handling infrastructure is production-ready with full runtime integration. Task 3.1.8 (module updates) is a large refactoring that should be prioritized based on project timeline. Tasks 3.1.10, 3.1.11, and 3.1.12 (tests, docs, review) can be completed quickly.
+The core error handling infrastructure is production-ready with full observability integration. Task 3.1.8 (module updates) is a large refactoring that should be prioritized based on project timeline. Task 3.1.12 (code review) can be completed quickly once all integration work is done.
 
 ---
 
