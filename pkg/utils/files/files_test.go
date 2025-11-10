@@ -16,7 +16,9 @@ func TestExists(t *testing.T) {
 	}
 
 	// Create file
-	os.WriteFile(testFile, []byte("test"), 0644)
+	if err := os.WriteFile(testFile, []byte("test"), 0644); err != nil {
+		t.Fatalf("Failed to create test file: %v", err)
+	}
 
 	// File should exist now
 	if !Exists(testFile) {
@@ -29,8 +31,12 @@ func TestIsFile(t *testing.T) {
 	testFile := filepath.Join(tmpDir, "test.txt")
 	testDir := filepath.Join(tmpDir, "testdir")
 
-	os.WriteFile(testFile, []byte("test"), 0644)
-	os.Mkdir(testDir, 0755)
+	if err := os.WriteFile(testFile, []byte("test"), 0644); err != nil {
+		t.Fatalf("Failed to create test file: %v", err)
+	}
+	if err := os.Mkdir(testDir, 0755); err != nil {
+		t.Fatalf("Failed to create test directory: %v", err)
+	}
 
 	if !IsFile(testFile) {
 		t.Error("Expected IsFile to return true for file")
@@ -50,8 +56,12 @@ func TestIsDir(t *testing.T) {
 	testFile := filepath.Join(tmpDir, "test.txt")
 	testDir := filepath.Join(tmpDir, "testdir")
 
-	os.WriteFile(testFile, []byte("test"), 0644)
-	os.Mkdir(testDir, 0755)
+	if err := os.WriteFile(testFile, []byte("test"), 0644); err != nil {
+		t.Fatalf("Failed to create test file: %v", err)
+	}
+	if err := os.Mkdir(testDir, 0755); err != nil {
+		t.Fatalf("Failed to create test directory: %v", err)
+	}
 
 	if !IsDir(testDir) {
 		t.Error("Expected IsDir to return true for directory")
@@ -72,7 +82,9 @@ func TestMustExist(t *testing.T) {
 	}
 
 	// Create file
-	os.WriteFile(testFile, []byte("test"), 0644)
+	if err := os.WriteFile(testFile, []byte("test"), 0644); err != nil {
+		t.Fatalf("Failed to create test file: %v", err)
+	}
 
 	// Should not error now
 	if err := MustExist(testFile); err != nil {
@@ -88,29 +100,39 @@ func TestIsEmpty(t *testing.T) {
 	fullDir := filepath.Join(tmpDir, "fulldir")
 
 	// Create empty file
-	os.WriteFile(emptyFile, []byte(""), 0644)
+	if err := os.WriteFile(emptyFile, []byte(""), 0644); err != nil {
+		t.Fatalf("Failed to create empty file: %v", err)
+	}
 	isEmpty, err := IsEmpty(emptyFile)
 	if err != nil || !isEmpty {
 		t.Error("Expected empty file to be empty")
 	}
 
 	// Create file with content
-	os.WriteFile(fullFile, []byte("content"), 0644)
+	if err := os.WriteFile(fullFile, []byte("content"), 0644); err != nil {
+		t.Fatalf("Failed to create full file: %v", err)
+	}
 	isEmpty, err = IsEmpty(fullFile)
 	if err != nil || isEmpty {
 		t.Error("Expected full file to not be empty")
 	}
 
 	// Create empty directory
-	os.Mkdir(emptyDir, 0755)
+	if err := os.Mkdir(emptyDir, 0755); err != nil {
+		t.Fatalf("Failed to create empty directory: %v", err)
+	}
 	isEmpty, err = IsEmpty(emptyDir)
 	if err != nil || !isEmpty {
 		t.Error("Expected empty directory to be empty")
 	}
 
 	// Create directory with file
-	os.Mkdir(fullDir, 0755)
-	os.WriteFile(filepath.Join(fullDir, "file.txt"), []byte("test"), 0644)
+	if err := os.Mkdir(fullDir, 0755); err != nil {
+		t.Fatalf("Failed to create full directory: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(fullDir, "file.txt"), []byte("test"), 0644); err != nil {
+		t.Fatalf("Failed to create file in full directory: %v", err)
+	}
 	isEmpty, err = IsEmpty(fullDir)
 	if err != nil || isEmpty {
 		t.Error("Expected full directory to not be empty")
@@ -173,7 +195,9 @@ func TestCopy(t *testing.T) {
 	dstFile := filepath.Join(tmpDir, "dst.txt")
 	content := []byte("test content")
 
-	os.WriteFile(srcFile, content, 0644)
+	if err := os.WriteFile(srcFile, content, 0644); err != nil {
+		t.Fatalf("Failed to create source file: %v", err)
+	}
 
 	if err := Copy(srcFile, dstFile); err != nil {
 		t.Fatalf("Copy failed: %v", err)
@@ -195,7 +219,9 @@ func TestMove(t *testing.T) {
 	dstFile := filepath.Join(tmpDir, "dst.txt")
 	content := []byte("test content")
 
-	os.WriteFile(srcFile, content, 0644)
+	if err := os.WriteFile(srcFile, content, 0644); err != nil {
+		t.Fatalf("Failed to create source file: %v", err)
+	}
 
 	if err := Move(srcFile, dstFile); err != nil {
 		t.Fatalf("Move failed: %v", err)
@@ -268,7 +294,9 @@ func TestBackup(t *testing.T) {
 	testFile := filepath.Join(tmpDir, "test.txt")
 	content := []byte("original content")
 
-	os.WriteFile(testFile, content, 0644)
+	if err := os.WriteFile(testFile, content, 0644); err != nil {
+		t.Fatalf("Failed to create test file: %v", err)
+	}
 
 	// Test timestamp backup
 	backupPath, err := Backup(testFile, BackupTimestamp)
