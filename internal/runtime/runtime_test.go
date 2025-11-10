@@ -10,6 +10,7 @@ import (
 	"github.com/kousha/gometa/core"
 	internalconfig "github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/internal/dag"
+	"github.com/kousha/gometa/internal/observability"
 )
 
 // Mock module with dependencies for testing
@@ -60,6 +61,26 @@ func createTestRuntime() *Runtime {
 		},
 	}
 	return NewRuntime(cfg)
+}
+
+// Helper function to check if a metric exists in the metrics slice
+func metricExists(metrics []observability.Metric, name string) bool {
+	for _, metric := range metrics {
+		if metric.Name == name || metric.Name == name+"_count" || metric.Name == name+"_sum" {
+			return true
+		}
+	}
+	return false
+}
+
+// Helper function to find a metric by name
+func findMetric(metrics []observability.Metric, name string) (observability.Metric, bool) {
+	for _, metric := range metrics {
+		if metric.Name == name {
+			return metric, true
+		}
+	}
+	return observability.Metric{}, false
 }
 
 // TestNewRuntime verifies runtime creation
@@ -1772,4 +1793,366 @@ func containsHelper(s, substr string) bool {
 		}
 	}
 	return false
+}
+// ================================================================================
+// Runtime Metrics Tests
+// ================================================================================
+// Runtime Metrics Tests
+// ================================================================================
+
+// TestRuntime_MetricsRecordedOnDirectSuccess verifies metrics are recorded on successful direct execution
+func TestRuntime_MetricsRecordedOnDirectSuccess(t *testing.T) {
+	rt := createTestRuntime()
+	collector := observability.NewMetricsCollector()
+	rt.SetMetricsCollector(collector)
+
+	// Register test modules
+	rt.RegisterModule(newMockModuleWithDeps("module-1", nil))
+	rt.RegisterModule(newMockModuleWithDeps("module-2", []string{"module-1"}))
+
+	// Create context
+	logger := core.NewLogger(rt.config.Logging)
+	ctx := core.NewContext(rt.config, logger)
+
+	// Execute runtime
+	if err := rt.Run(ctx); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+
+	// Verify metrics
+	totalExecs := collector.GetCounter("runtime.executions.total")
+	if totalExecs != 1 {
+		t.Errorf("expected runtime.executions.total=1, got %v", totalExecs)
+	}
+
+	successExecs := collector.GetCounter("runtime.executions.success")
+	if successExecs != 1 {
+		t.Errorf("expected runtime.executions.success=1, got %v", successExecs)
+	}
+
+	failureExecs := collector.GetCounter("runtime.executions.failure")
+	if failureExecs > 0 {
+		t.Errorf("expected no failures, got %v", failureExecs)
+	}
+
+	// Verify duration histogram was recorded
+	allMetrics := collector.GetAllMetrics()
+	if !metricExists(allMetrics, "runtime.duration") {
+		t.Error("runtime.duration histogram not found")
+	}
+
+	// Verify modules registered gauge
+	modulesRegistered := collector.GetGauge("runtime.modules.registered")
+	if modulesRegistered != 2 {
+		t.Errorf("expected runtime.modules.registered=2, got %v", modulesRegistered)
+	}
+}
+
+// mockFailingModule is a module that fails during Process
+type mockFailingModule struct {
+	*mockModuleWithDeps
+}
+
+func (m *mockFailingModule) Process(ctx *core.Context) error {
+	return fmt.Errorf("intentional failure")
+}
+
+// TestRuntime_MetricsRecordedOnDirectFailure verifies metrics are recorded on direct execution failure
+func TestRuntime_MetricsRecordedOnDirectFailure(t *testing.T) {
+	rt := createTestRuntime()
+	collector := observability.NewMetricsCollector()
+	rt.SetMetricsCollector(collector)
+
+	// Register a failing module
+	failingModule := &mockFailingModule{
+		mockModuleWithDeps: newMockModuleWithDeps("failing-module", nil),
+	}
+	rt.RegisterModule(failingModule)
+
+	// Create context
+	logger := core.NewLogger(rt.config.Logging)
+	ctx := core.NewContext(rt.config, logger)
+
+	// Execute runtime (should fail)
+	err := rt.Run(ctx)
+	if err == nil {
+		t.Fatal("expected Run to fail, but it succeeded")
+	}
+
+	// Verify failure metrics
+	totalExecs := collector.GetCounter("runtime.executions.total")
+	if totalExecs != 1 {
+		t.Errorf("expected runtime.executions.total=1, got %v", totalExecs)
+	}
+
+	failureExecs := collector.GetCounter("runtime.executions.failure")
+	if failureExecs != 1 {
+		t.Errorf("expected runtime.executions.failure=1, got %v", failureExecs)
+	}
+
+	successExecs := collector.GetCounter("runtime.executions.success")
+	if successExecs > 0 {
+		t.Errorf("expected no successes, got %v", successExecs)
+	}
+}
+
+// TestRuntime_MetricsRecordedOnPipelineSuccess verifies metrics are recorded on pipeline execution success
+func TestRuntime_MetricsRecordedOnPipelineSuccess(t *testing.T) {
+	rt := createTestRuntime()
+	collector := observability.NewMetricsCollector()
+	rt.SetMetricsCollector(collector)
+
+	// Register test modules with different priorities for stages
+	rt.RegisterModule(&mockModuleWithDeps{name: "init-module", deps: nil, priority: core.PriorityCritical})
+	rt.RegisterModule(&mockModuleWithDeps{name: "process-module", deps: nil, priority: core.PriorityNormal})
+
+	// Enable staged execution
+	rt.UseStages()
+
+	// Create context
+	logger := core.NewLogger(rt.config.Logging)
+	ctx := core.NewContext(rt.config, logger)
+
+	// Execute runtime via pipeline
+	if err := rt.Run(ctx); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+
+	// Verify metrics
+	totalExecs := collector.GetCounter("runtime.executions.total")
+	if totalExecs != 1 {
+		t.Errorf("expected runtime.executions.total=1, got %v", totalExecs)
+	}
+
+	successExecs := collector.GetCounter("runtime.executions.success")
+	if successExecs != 1 {
+		t.Errorf("expected runtime.executions.success=1, got %v", successExecs)
+	}
+
+	// Verify modules registered gauge
+	modulesRegistered := collector.GetGauge("runtime.modules.registered")
+	if modulesRegistered != 2 {
+		t.Errorf("expected runtime.modules.registered=2, got %v", modulesRegistered)
+	}
+}
+
+// TestRuntime_MetricsMultipleExecutions verifies metrics accumulate across multiple executions
+func TestRuntime_MetricsMultipleExecutions(t *testing.T) {
+	rt := createTestRuntime()
+	collector := observability.NewMetricsCollector()
+	rt.SetMetricsCollector(collector)
+
+	// Register test module
+	rt.RegisterModule(newMockModuleWithDeps("module-1", nil))
+
+	// Create context
+	logger := core.NewLogger(rt.config.Logging)
+	ctx := core.NewContext(rt.config, logger)
+
+	// Execute 3 times
+	for i := 0; i < 3; i++ {
+		if err := rt.Run(ctx); err != nil {
+			t.Fatalf("Run %d failed: %v", i+1, err)
+		}
+	}
+
+	// Verify metrics accumulated
+	totalExecs := collector.GetCounter("runtime.executions.total")
+	if totalExecs != 3 {
+		t.Errorf("expected runtime.executions.total=3, got %v", totalExecs)
+	}
+
+	successExecs := collector.GetCounter("runtime.executions.success")
+	if successExecs != 3 {
+		t.Errorf("expected runtime.executions.success=3, got %v", successExecs)
+	}
+}
+
+// TestRuntime_MetricsDisabled verifies no metrics are recorded when disabled
+func TestRuntime_MetricsDisabled(t *testing.T) {
+	rt := createTestRuntime()
+	collector := observability.NewMetricsCollector()
+	rt.SetMetricsCollector(collector)
+
+	// Disable metrics
+	rt.SetMetricsCollector(nil)
+
+	// Register test module
+	rt.RegisterModule(newMockModuleWithDeps("module-1", nil))
+
+	// Create context
+	logger := core.NewLogger(rt.config.Logging)
+	ctx := core.NewContext(rt.config, logger)
+
+	// Execute runtime
+	if err := rt.Run(ctx); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+
+	// Verify no metrics recorded
+	allMetrics := collector.GetAllMetrics()
+	if len(allMetrics) > 0 {
+		t.Errorf("expected no metrics when disabled, got %d metrics", len(allMetrics))
+	}
+}
+
+// TestRuntime_MetricsLabels verifies metrics have correct labels
+func TestRuntime_MetricsLabels(t *testing.T) {
+	rt := createTestRuntime()
+	collector := observability.NewMetricsCollector()
+	rt.SetMetricsCollector(collector)
+
+	// Register test module
+	rt.RegisterModule(newMockModuleWithDeps("module-1", nil))
+
+	// Create context
+	logger := core.NewLogger(rt.config.Logging)
+	ctx := core.NewContext(rt.config, logger)
+
+	// Execute with direct mode
+	if err := rt.Run(ctx); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+
+	// Verify labels
+	allMetrics := collector.GetAllMetrics()
+
+	// Check runtime.executions.total has mode label
+	if metric, exists := findMetric(allMetrics, "runtime.executions.total"); exists {
+		if metric.Labels != nil {
+			if mode, hasMode := metric.Labels["mode"]; !hasMode || mode != "direct" {
+				t.Errorf("expected mode=direct label, got %v", metric.Labels)
+			}
+		} else {
+			t.Error("runtime.executions.total missing labels")
+		}
+	} else {
+		t.Error("runtime.executions.total not found")
+	}
+}
+
+// TestSetMetricsCollectorRuntime verifies custom metrics collector can be set
+func TestSetMetricsCollectorRuntime(t *testing.T) {
+	rt := createTestRuntime()
+
+	// Verify default collector is set
+	defaultCollector := rt.GetMetricsCollector()
+	if defaultCollector == nil {
+		t.Error("expected default metrics collector, got nil")
+	}
+
+	// Set custom collector
+	customCollector := observability.NewMetricsCollector()
+	rt.SetMetricsCollector(customCollector)
+
+	// Verify custom collector is set
+	if rt.GetMetricsCollector() != customCollector {
+		t.Error("custom metrics collector not set correctly")
+	}
+
+	// Verify metrics enabled
+	if !rt.enableMetrics {
+		t.Error("metrics should be enabled with non-nil collector")
+	}
+
+	// Set nil collector
+	rt.SetMetricsCollector(nil)
+
+	// Verify metrics disabled
+	if rt.enableMetrics {
+		t.Error("metrics should be disabled with nil collector")
+	}
+
+	if rt.GetMetricsCollector() != nil {
+		t.Error("expected nil collector after setting nil")
+	}
+}
+
+// TestRuntime_MetricsModuleCount verifies module count is accurate
+func TestRuntime_MetricsModuleCount(t *testing.T) {
+	rt := createTestRuntime()
+	collector := observability.NewMetricsCollector()
+	rt.SetMetricsCollector(collector)
+
+	// Register 5 modules
+	for i := 1; i <= 5; i++ {
+		rt.RegisterModule(newMockModuleWithDeps(fmt.Sprintf("module-%d", i), nil))
+	}
+
+	// Create context
+	logger := core.NewLogger(rt.config.Logging)
+	ctx := core.NewContext(rt.config, logger)
+
+	// Execute runtime
+	if err := rt.Run(ctx); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+
+	// Verify module count
+	modulesRegistered := collector.GetGauge("runtime.modules.registered")
+	if modulesRegistered != 5 {
+		t.Errorf("expected runtime.modules.registered=5, got %v", modulesRegistered)
+	}
+}
+
+// TestRuntime_MetricsDurationAccuracy verifies duration metrics are reasonably accurate
+func TestRuntime_MetricsDurationAccuracy(t *testing.T) {
+	rt := createTestRuntime()
+	collector := observability.NewMetricsCollector()
+	rt.SetMetricsCollector(collector)
+
+	// Register test module
+	rt.RegisterModule(newMockModuleWithDeps("module-1", nil))
+
+	// Create context
+	logger := core.NewLogger(rt.config.Logging)
+	ctx := core.NewContext(rt.config, logger)
+
+	// Execute runtime
+	start := time.Now()
+	if err := rt.Run(ctx); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	elapsed := time.Since(start)
+
+	// Verify duration was recorded
+	allMetrics := collector.GetAllMetrics()
+	if !metricExists(allMetrics, "runtime.duration") {
+		t.Fatal("runtime.duration histogram not found")
+	}
+
+	// Duration should be non-zero but reasonable (< 1 second for this simple test)
+	if elapsed > time.Second {
+		t.Errorf("execution took too long: %v", elapsed)
+	}
+}
+
+// TestRuntime_MetricsEmptyRegistry verifies metrics for empty registry
+func TestRuntime_MetricsEmptyRegistry(t *testing.T) {
+	rt := createTestRuntime()
+	collector := observability.NewMetricsCollector()
+	rt.SetMetricsCollector(collector)
+
+	// Don't register any modules
+
+	// Create context
+	logger := core.NewLogger(rt.config.Logging)
+	ctx := core.NewContext(rt.config, logger)
+
+	// Execute runtime (should succeed with no modules)
+	if err := rt.Run(ctx); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+
+	// Verify metrics recorded with 0 modules
+	modulesRegistered := collector.GetGauge("runtime.modules.registered")
+	if modulesRegistered != 0 {
+		t.Errorf("expected runtime.modules.registered=0, got %v", modulesRegistered)
+	}
+
+	// Verify execution still counted as success
+	successExecs := collector.GetCounter("runtime.executions.success")
+	if successExecs != 1 {
+		t.Errorf("expected runtime.executions.success=1, got %v", successExecs)
+	}
 }
