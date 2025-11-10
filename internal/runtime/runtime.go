@@ -118,6 +118,18 @@ type Runtime struct {
 	// config holds the configuration data shared across all modules.
 	// Loaded from gometa.yaml and available in Context during execution.
 	config *internalconfig.Config
+
+	// defaultRecoveryConfig is the default recovery policy for all modules
+	defaultRecoveryConfig RecoveryConfig
+
+	// moduleRecoveryConfigs stores per-module recovery configurations
+	moduleRecoveryConfigs map[string]RecoveryConfig
+
+	// collectErrors determines whether to collect all errors (true) or fail-fast (false)
+	collectErrors bool
+
+	// errors collects all module execution errors when collectErrors is true
+	errors []error
 }
 
 // NewRuntime creates a new Runtime instance with the provided configuration.
@@ -143,10 +155,14 @@ type Runtime struct {
 //	rt := runtime.NewRuntime(cfg)
 func NewRuntime(config *internalconfig.Config) *Runtime {
 	return &Runtime{
-		registry: core.NewRegistry(),
-		pipeline: nil, // Created when UseStages() is called
-		stages:   make([]*pipeline.Stage, 0),
-		config:   config,
+		registry:              core.NewRegistry(),
+		pipeline:              nil, // Created when UseStages() is called
+		stages:                make([]*pipeline.Stage, 0),
+		config:                config,
+		defaultRecoveryConfig: DefaultRecoveryConfig(),
+		moduleRecoveryConfigs: make(map[string]RecoveryConfig),
+		collectErrors:         false, // Default: fail-fast
+		errors:                make([]error, 0),
 	}
 }
 
@@ -178,6 +194,95 @@ func NewRuntime(config *internalconfig.Config) *Runtime {
 // The registry will automatically order them: parser → generator → builder
 func (r *Runtime) RegisterModule(module core.Module) error {
 	return r.registry.Register(module)
+}
+
+// SetDefaultRecoveryPolicy sets the default recovery policy for all modules.
+//
+// This policy is used for any module that doesn't have a specific policy configured.
+// The default policy is PolicyFailFast (stop on first error).
+//
+// Parameters:
+//   - config: Recovery configuration to use as default
+//
+// Returns:
+//   - *Runtime: Runtime instance for method chaining
+//
+// Example:
+//
+//	rt.SetDefaultRecoveryPolicy(RecoveryConfig{
+//	    Policy: PolicyRetry,
+//	    MaxRetries: 3,
+//	    RetryBackoff: 100 * time.Millisecond,
+//	})
+func (r *Runtime) SetDefaultRecoveryPolicy(config RecoveryConfig) *Runtime {
+	r.defaultRecoveryConfig = config
+	return r
+}
+
+// SetModuleRecoveryPolicy sets a specific recovery policy for a module.
+//
+// This overrides the default recovery policy for the specified module.
+// Module-specific policies take precedence over the default policy.
+//
+// Parameters:
+//   - moduleName: Name of the module
+//   - config: Recovery configuration for this module
+//
+// Returns:
+//   - *Runtime: Runtime instance for method chaining
+//
+// Example:
+//
+//	// Set default policy to fail-fast
+//	rt.SetDefaultRecoveryPolicy(RecoveryConfig{Policy: PolicyFailFast})
+//
+//	// But allow retries for flaky external API module
+//	rt.SetModuleRecoveryPolicy("api-client", RecoveryConfig{
+//	    Policy: PolicyRetry,
+//	    MaxRetries: 5,
+//	})
+func (r *Runtime) SetModuleRecoveryPolicy(moduleName string, config RecoveryConfig) *Runtime {
+	r.moduleRecoveryConfigs[moduleName] = config
+	return r
+}
+
+// EnableErrorCollection enables collection of all module errors instead of fail-fast.
+//
+// When enabled:
+//   - All modules are executed even if some fail
+//   - All errors are collected and returned together
+//   - Useful for validation/linting where you want to see all errors
+//
+// When disabled (default):
+//   - Execution stops on first module failure (fail-fast)
+//   - Only the first error is returned
+//
+// Returns:
+//   - *Runtime: Runtime instance for method chaining
+//
+// Example:
+//
+//	rt.EnableErrorCollection().Run(ctx)
+func (r *Runtime) EnableErrorCollection() *Runtime {
+	r.collectErrors = true
+	return r
+}
+
+// DisableErrorCollection disables error collection and reverts to fail-fast behavior.
+//
+// Returns:
+//   - *Runtime: Runtime instance for method chaining
+func (r *Runtime) DisableErrorCollection() *Runtime {
+	r.collectErrors = false
+	return r
+}
+
+// getRecoveryConfig returns the recovery config for a module (module-specific or default).
+func (r *Runtime) getRecoveryConfig(moduleName string) RecoveryConfig {
+	if config, ok := r.moduleRecoveryConfigs[moduleName]; ok {
+		return config
+	}
+	return r.defaultRecoveryConfig
 }
 
 // Run executes the complete runtime pipeline with the provided context.
@@ -238,26 +343,45 @@ func (r *Runtime) Run(ctx *core.Context) error {
 		return nil
 	}
 
-	// Create executor for safe module execution with panic recovery
-	executor := NewExecutor()
+	// Clear previous errors if collecting
+	if r.collectErrors {
+		r.errors = make([]error, 0)
+	}
 
-	// Execute each module in dependency order
+	// Execute each module in dependency order with recovery policies
 	for _, module := range modules {
 		ctx.Logger.Info("executing module", "module", module.Name())
 
-		// Execute module through complete lifecycle: Init → Process → Shutdown
-		metrics, err := executor.ExecuteModule(module, ctx)
+		// Get recovery config for this module (module-specific or default)
+		recoveryConfig := r.getRecoveryConfig(module.Name())
+
+		// Create executor with recovery policy
+		executor := NewExecutorWithRecovery(recoveryConfig)
+
+		// Execute module with recovery strategy: Init → Process → Shutdown
+		metrics, err := executor.ExecuteModuleWithRecovery(module, ctx)
+
 		if err != nil {
 			// Log execution failure with metrics
 			ctx.Logger.Error("module execution failed",
 				"module", module.Name(),
 				"error", err,
+				"recovery_policy", recoveryConfig.Policy,
 				"duration", metrics.TotalDuration,
 				"init_duration", metrics.InitDuration,
 				"process_duration", metrics.ProcessDuration,
 				"shutdown_duration", metrics.ShutdownDuration)
 
-			// Stop execution on first error (fail-fast)
+			if r.collectErrors {
+				// Collect error and continue with remaining modules
+				r.errors = append(r.errors, fmt.Errorf("module '%s': %w", module.Name(), err))
+				ctx.Logger.Info("error collected, continuing with remaining modules",
+					"module", module.Name(),
+					"total_errors", len(r.errors))
+				continue
+			}
+
+			// Fail-fast: stop execution on first error
 			return fmt.Errorf("module '%s' execution failed: %w", module.Name(), err)
 		}
 
@@ -268,6 +392,14 @@ func (r *Runtime) Run(ctx *core.Context) error {
 			"init_duration", metrics.InitDuration,
 			"process_duration", metrics.ProcessDuration,
 			"shutdown_duration", metrics.ShutdownDuration)
+	}
+
+	// If collecting errors, return all collected errors
+	if r.collectErrors && len(r.errors) > 0 {
+		ctx.Logger.Error("runtime execution completed with errors",
+			"modules_executed", len(modules),
+			"error_count", len(r.errors))
+		return fmt.Errorf("runtime execution failed with %d errors: %v", len(r.errors), r.errors)
 	}
 
 	ctx.Logger.Info("runtime execution completed successfully", "modules_executed", len(modules))

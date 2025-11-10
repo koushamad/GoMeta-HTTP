@@ -15,6 +15,41 @@ import (
 	"github.com/kousha/gometa/errors"
 )
 
+// RecoveryPolicy defines how the executor should handle module errors.
+type RecoveryPolicy string
+
+const (
+	// PolicyFailFast stops execution on first error (default)
+	PolicyFailFast RecoveryPolicy = "fail_fast"
+	// PolicyContinue logs error and continues with remaining modules
+	PolicyContinue RecoveryPolicy = "continue"
+	// PolicyRetry attempts to retry failed modules
+	PolicyRetry RecoveryPolicy = "retry"
+	// PolicyFallback uses fallback behavior on failure
+	PolicyFallback RecoveryPolicy = "fallback"
+)
+
+// RecoveryConfig configures error recovery for a module.
+type RecoveryConfig struct {
+	// Policy determines how to handle errors
+	Policy RecoveryPolicy
+	// MaxRetries for PolicyRetry (default: 3)
+	MaxRetries int
+	// RetryBackoff initial delay for retry (default: 100ms)
+	RetryBackoff time.Duration
+	// CircuitBreaker enables circuit breaker pattern
+	CircuitBreaker *errors.CircuitBreaker
+}
+
+// DefaultRecoveryConfig returns default recovery configuration (fail-fast).
+func DefaultRecoveryConfig() RecoveryConfig {
+	return RecoveryConfig{
+		Policy:       PolicyFailFast,
+		MaxRetries:   3,
+		RetryBackoff: 100 * time.Millisecond,
+	}
+}
+
 // Executor handles safe execution of modules with panic recovery and metrics.
 //
 // The Executor provides a robust execution environment for modules:
@@ -22,6 +57,7 @@ import (
 //   - Execution Metrics: Tracks timing and success/failure for each module
 //   - Error Context: Enriches errors with module name and execution phase
 //   - Event Publishing: Publishes execution events for monitoring
+//   - Error Recovery: Configurable retry, fallback, and circuit breaker support
 //
 // Thread Safety:
 //
@@ -35,11 +71,13 @@ import (
 //	if err != nil {
 //	    log.Fatal(err)
 //	}
-type Executor struct{}
+type Executor struct {
+	recoveryConfig RecoveryConfig
+}
 
-// NewExecutor creates a new Executor instance.
+// NewExecutor creates a new Executor instance with default recovery policy (fail-fast).
 //
-// The Executor is stateless, so this simply returns an empty struct.
+// The Executor uses fail-fast policy by default, stopping on the first error.
 // Multiple goroutines can safely use the same Executor instance.
 //
 // Returns:
@@ -50,7 +88,37 @@ type Executor struct{}
 //	executor := NewExecutor()
 //	metrics, err := executor.ExecuteModule(myModule, ctx)
 func NewExecutor() *Executor {
-	return &Executor{}
+	return &Executor{
+		recoveryConfig: DefaultRecoveryConfig(),
+	}
+}
+
+// NewExecutorWithRecovery creates a new Executor with custom recovery configuration.
+//
+// This allows fine-grained control over error handling:
+//   - PolicyFailFast: Stop on first error (default)
+//   - PolicyContinue: Log and continue with remaining modules
+//   - PolicyRetry: Retry failed modules with exponential backoff
+//   - PolicyFallback: Use fallback behavior on failure
+//
+// Parameters:
+//   - config: Recovery configuration for error handling
+//
+// Returns:
+//   - *Executor: New executor with specified recovery policy
+//
+// Example:
+//
+//	config := RecoveryConfig{
+//	    Policy: PolicyRetry,
+//	    MaxRetries: 3,
+//	    RetryBackoff: 100 * time.Millisecond,
+//	}
+//	executor := NewExecutorWithRecovery(config)
+func NewExecutorWithRecovery(config RecoveryConfig) *Executor {
+	return &Executor{
+		recoveryConfig: config,
+	}
 }
 
 // ModuleMetrics contains execution metrics for a single module.
@@ -248,6 +316,162 @@ func (e *Executor) safeExecute(moduleName, phase string, fn func() error, ctx *c
 
 	// Execute function
 	return fn()
+}
+
+// ExecuteModuleWithRecovery executes a module with the configured recovery policy.
+//
+// This method wraps ExecuteModule with recovery strategies based on the executor's
+// recovery configuration:
+//   - PolicyFailFast: Return immediately on error (default behavior)
+//   - PolicyRetry: Retry module execution with exponential backoff
+//   - PolicyContinue: Log error and return success (for non-critical modules)
+//   - PolicyFallback: Use circuit breaker if configured
+//
+// Parameters:
+//   - module: Module to execute
+//   - ctx: Shared context
+//
+// Returns:
+//   - ModuleMetrics: Execution metrics
+//   - error: Execution error (may be nil if policy is PolicyContinue)
+//
+// Example:
+//
+//	config := RecoveryConfig{Policy: PolicyRetry, MaxRetries: 3}
+//	executor := NewExecutorWithRecovery(config)
+//	metrics, err := executor.ExecuteModuleWithRecovery(module, ctx)
+func (e *Executor) ExecuteModuleWithRecovery(module core.Module, ctx *core.Context) (ModuleMetrics, error) {
+	switch e.recoveryConfig.Policy {
+	case PolicyRetry:
+		return e.executeWithRetry(module, ctx)
+	case PolicyContinue:
+		return e.executeWithContinue(module, ctx)
+	case PolicyFallback:
+		if e.recoveryConfig.CircuitBreaker != nil {
+			return e.executeWithCircuitBreaker(module, ctx)
+		}
+		fallthrough // No circuit breaker, use default
+	default: // PolicyFailFast
+		return e.ExecuteModule(module, ctx)
+	}
+}
+
+// executeWithRetry executes a module with retry logic and exponential backoff.
+func (e *Executor) executeWithRetry(module core.Module, ctx *core.Context) (ModuleMetrics, error) {
+	var lastMetrics ModuleMetrics
+	var lastErr error
+
+	attempt := 0
+	backoff := e.recoveryConfig.RetryBackoff
+
+	for attempt < e.recoveryConfig.MaxRetries {
+		ctx.Logger.Info("executing module with retry",
+			"module", module.Name(),
+			"attempt", attempt+1,
+			"max_attempts", e.recoveryConfig.MaxRetries)
+
+		metrics, err := e.ExecuteModule(module, ctx)
+		if err == nil {
+			// Success
+			if attempt > 0 {
+				ctx.Logger.Info("module execution succeeded after retry",
+					"module", module.Name(),
+					"attempts", attempt+1)
+			}
+			return metrics, nil
+		}
+
+		// Store last error and metrics
+		lastMetrics = metrics
+		lastErr = err
+
+		attempt++
+
+		// Don't sleep after last attempt
+		if attempt < e.recoveryConfig.MaxRetries {
+			ctx.Logger.Warn("module execution failed, retrying",
+				"module", module.Name(),
+				"attempt", attempt,
+				"error", err,
+				"backoff", backoff)
+
+			time.Sleep(backoff)
+			// Exponential backoff
+			backoff *= 2
+		}
+	}
+
+	// All retries exhausted
+	ctx.Logger.Error("module execution failed after all retries",
+		"module", module.Name(),
+		"attempts", attempt,
+		"error", lastErr)
+
+	return lastMetrics, fmt.Errorf("module '%s' failed after %d attempts: %w",
+		module.Name(), attempt, lastErr)
+}
+
+// executeWithContinue executes a module and continues even if it fails.
+func (e *Executor) executeWithContinue(module core.Module, ctx *core.Context) (ModuleMetrics, error) {
+	metrics, err := e.ExecuteModule(module, ctx)
+	if err != nil {
+		ctx.Logger.Warn("module execution failed, continuing with remaining modules",
+			"module", module.Name(),
+			"error", err)
+
+		// Publish error event but don't fail
+		ctx.EventBus.Publish("module.error.continue", module.Name(), map[string]interface{}{
+			"module": module.Name(),
+			"error":  err.Error(),
+		})
+
+		// Return metrics but nil error (continue execution)
+		return metrics, nil
+	}
+	return metrics, nil
+}
+
+// executeWithCircuitBreaker executes a module using circuit breaker pattern.
+func (e *Executor) executeWithCircuitBreaker(module core.Module, ctx *core.Context) (ModuleMetrics, error) {
+	cb := e.recoveryConfig.CircuitBreaker
+	var metrics ModuleMetrics
+
+	// Circuit breaker wraps the module execution
+	err := cb.Recover(func() error {
+		var execErr error
+		metrics, execErr = e.ExecuteModule(module, ctx)
+		return execErr
+	})
+
+	if err != nil {
+		// Check if circuit is open
+		if errors.IsType(err, errors.ErrCodeCircuitOpen) {
+			ctx.Logger.Error("circuit breaker open, module execution skipped",
+				"module", module.Name(),
+				"error", err)
+
+			// Return empty metrics with circuit open error
+			return ModuleMetrics{
+				ModuleName: module.Name(),
+				Success:    false,
+				Error:      err,
+			}, err
+		}
+
+		// Regular execution error
+		if metrics.ModuleName == "" {
+			// Circuit breaker failed before execution started
+			return ModuleMetrics{
+				ModuleName: module.Name(),
+				Success:    false,
+				Error:      err,
+			}, err
+		}
+		return metrics, err
+	}
+
+	// Success
+	return metrics, nil
 }
 
 // publishExecutionEvent publishes a module execution event to the event bus.
