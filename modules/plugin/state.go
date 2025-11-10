@@ -1,10 +1,10 @@
 package plugin
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/hashicorp/go-plugin"
+	"github.com/kousha/gometa/errors"
 )
 
 // setState updates the plugin state atomically
@@ -47,7 +47,10 @@ func validateStateTransition(from, to PluginState) error {
 
 	allowedStates, exists := validTransitions[from]
 	if !exists {
-		return fmt.Errorf("no transitions defined from state: %s", from)
+		return errors.NewInvalidInput("state transition", "no transitions defined from state").
+			WithContext("from_state", from).
+			WithModule("plugin").
+			WithOperation("ValidateStateTransition")
 	}
 
 	for _, allowed := range allowedStates {
@@ -56,7 +59,11 @@ func validateStateTransition(from, to PluginState) error {
 		}
 	}
 
-	return fmt.Errorf("invalid state transition from %s to %s", from, to)
+	return errors.NewInvalidInput("state transition", "invalid state transition").
+		WithContext("from_state", from).
+		WithContext("to_state", to).
+		WithModule("plugin").
+		WithOperation("ValidateStateTransition")
 }
 
 // PluginStateHistory tracks state changes over time

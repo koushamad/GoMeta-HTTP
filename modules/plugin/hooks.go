@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // EventType represents the type of plugin lifecycle event
@@ -168,7 +170,7 @@ func (eh *EventHooks) Emit(ctx context.Context, event *Event) error {
 
 // emitSync runs handlers synchronously
 func (eh *EventHooks) emitSync(ctx context.Context, event *Event, handlers []EventHandler) error {
-	var errors []error
+	var errs []error
 
 	for i, handler := range handlers {
 		if err := handler(ctx, event); err != nil {
@@ -176,12 +178,16 @@ func (eh *EventHooks) emitSync(ctx context.Context, event *Event, handlers []Eve
 				"event_type", event.Type,
 				"handler_index", i,
 				"error", err)
-			errors = append(errors, err)
+			errs = append(errs, err)
 		}
 	}
 
-	if len(errors) > 0 {
-		return fmt.Errorf("%d handler(s) failed", len(errors))
+	if len(errs) > 0 {
+		return errors.NewInternal("event handlers failed").
+			WithContext("event_type", event.Type).
+			WithContext("failed_count", len(errs)).
+			WithModule("plugin").
+			WithOperation("EventHooks.emitSync")
 	}
 	return nil
 }
@@ -219,7 +225,11 @@ func (eh *EventHooks) emitAsync(ctx context.Context, event *Event, handlers []Ev
 	}
 
 	if errorCount > 0 {
-		return fmt.Errorf("%d async handler(s) failed", errorCount)
+		return errors.NewInternal("async event handlers failed").
+			WithContext("event_type", event.Type).
+			WithContext("failed_count", errorCount).
+			WithModule("plugin").
+			WithOperation("EventHooks.emitAsync")
 	}
 	return nil
 }
