@@ -5,24 +5,30 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/observability"
 )
 
 // Pipeline represents a complete execution pipeline with stages and modules.
 // It provides a high-level interface for building and executing modular
 // processing pipelines with built-in error handling, metrics, and lifecycle management.
 type Pipeline struct {
-	name        string
-	coordinator *Coordinator
-	context     *core.Context
+	name             string
+	coordinator      *Coordinator
+	context          *core.Context
+	metricsCollector *observability.MetricsCollector
+	enableMetrics    bool
 }
 
 // NewPipeline creates a new pipeline with the given name and context.
 // The pipeline uses a coordinator internally to manage stage execution.
+// Metrics collection is enabled by default.
 func NewPipeline(name string, ctx *core.Context) *Pipeline {
 	return &Pipeline{
-		name:        name,
-		coordinator: NewCoordinator(),
-		context:     ctx,
+		name:             name,
+		coordinator:      NewCoordinator(),
+		context:          ctx,
+		metricsCollector: observability.NewMetricsCollector(),
+		enableMetrics:    true,
 	}
 }
 
@@ -34,6 +40,36 @@ func (p *Pipeline) Name() string {
 // Context returns the pipeline context
 func (p *Pipeline) Context() *core.Context {
 	return p.context
+}
+
+// SetMetricsCollector sets a custom metrics collector for the pipeline.
+//
+// This allows using a shared metrics collector across multiple pipelines
+// or providing a pre-configured collector.
+//
+// Parameters:
+//   - collector: Custom metrics collector (nil to disable metrics)
+//
+// Example:
+//
+//	collector := observability.NewMetricsCollector()
+//	pipeline.SetMetricsCollector(collector)
+func (p *Pipeline) SetMetricsCollector(collector *observability.MetricsCollector) {
+	p.metricsCollector = collector
+	p.enableMetrics = (collector != nil)
+}
+
+// GetMetricsCollector returns the current metrics collector.
+//
+// Returns:
+//   - *observability.MetricsCollector: Current collector (nil if metrics disabled)
+//
+// Example:
+//
+//	collector := pipeline.GetMetricsCollector()
+//	allMetrics := collector.GetAllMetrics()
+func (p *Pipeline) GetMetricsCollector() *observability.MetricsCollector {
+	return p.metricsCollector
 }
 
 // AddStage adds a stage to the pipeline.
@@ -96,6 +132,9 @@ func (p *Pipeline) Execute() error {
 			"duration", duration,
 			"error", err)
 
+		// Record failure metrics
+		p.recordPipelineMetrics(duration, false)
+
 		return fmt.Errorf("pipeline '%s' failed: %w", p.name, err)
 	}
 
@@ -105,6 +144,9 @@ func (p *Pipeline) Execute() error {
 		"pipeline", p.name,
 		"duration", duration,
 		"stages_executed", p.coordinator.Metrics().SuccessfulStages)
+
+	// Record success metrics
+	p.recordPipelineMetrics(duration, true)
 
 	return nil
 }
@@ -145,6 +187,83 @@ func (p *Pipeline) Reset() {
 
 	// Note: We don't reset the coordinator here because that would
 	// clear the stages. If you want to reset stages, create a new pipeline.
+}
+
+// recordPipelineMetrics records pipeline execution metrics to the metrics collector.
+//
+// This method records comprehensive metrics for pipeline execution:
+//   - Counters: Total executions, successes, failures
+//   - Histograms: Pipeline duration
+//   - Gauges: Stage and module counts
+//   - Labels: Pipeline name for dimensional filtering
+//
+// Metrics are only recorded if metrics collection is enabled and a collector is configured.
+//
+// Metrics Format:
+//   - pipeline.executions.total{pipeline="name"} - Total execution count
+//   - pipeline.executions.success{pipeline="name"} - Successful execution count
+//   - pipeline.executions.failure{pipeline="name"} - Failed execution count
+//   - pipeline.duration{pipeline="name"} - Pipeline execution duration (histogram)
+//   - pipeline.stages.total{pipeline="name"} - Total stages executed (gauge)
+//   - pipeline.stages.success{pipeline="name"} - Successful stages (gauge)
+//   - pipeline.stages.failed{pipeline="name"} - Failed stages (gauge)
+//   - pipeline.modules.executed{pipeline="name"} - Modules executed (gauge)
+//   - pipeline.modules.failed{pipeline="name"} - Failed modules (gauge)
+//
+// Parameters:
+//   - duration: Pipeline execution duration
+//   - success: Whether execution completed successfully
+//
+// Example:
+//
+//	p.recordPipelineMetrics(duration, true)
+func (p *Pipeline) recordPipelineMetrics(duration time.Duration, success bool) {
+	// Skip if metrics disabled
+	if !p.enableMetrics || p.metricsCollector == nil {
+		return
+	}
+
+	// Set labels for this pipeline
+	labels := map[string]string{
+		"pipeline": p.name,
+	}
+
+	// Record total executions counter
+	p.metricsCollector.IncrementCounter("pipeline.executions.total", 1)
+	p.metricsCollector.SetLabels("pipeline.executions.total", labels)
+
+	// Record success or failure counter
+	if success {
+		p.metricsCollector.IncrementCounter("pipeline.executions.success", 1)
+		p.metricsCollector.SetLabels("pipeline.executions.success", labels)
+	} else {
+		p.metricsCollector.IncrementCounter("pipeline.executions.failure", 1)
+		p.metricsCollector.SetLabels("pipeline.executions.failure", labels)
+	}
+
+	// Record duration histogram (in milliseconds)
+	p.metricsCollector.RecordHistogram("pipeline.duration", float64(duration.Milliseconds()))
+	p.metricsCollector.SetLabels("pipeline.duration", labels)
+
+	// Record pipeline metrics from coordinator
+	coordMetrics := p.coordinator.Metrics()
+
+	// Record stage metrics as gauges
+	p.metricsCollector.SetGauge("pipeline.stages.total", float64(coordMetrics.TotalStages))
+	p.metricsCollector.SetLabels("pipeline.stages.total", labels)
+
+	p.metricsCollector.SetGauge("pipeline.stages.success", float64(coordMetrics.SuccessfulStages))
+	p.metricsCollector.SetLabels("pipeline.stages.success", labels)
+
+	p.metricsCollector.SetGauge("pipeline.stages.failed", float64(coordMetrics.FailedStages))
+	p.metricsCollector.SetLabels("pipeline.stages.failed", labels)
+
+	// Record module metrics as gauges
+	p.metricsCollector.SetGauge("pipeline.modules.executed", float64(coordMetrics.ExecutedModules))
+	p.metricsCollector.SetLabels("pipeline.modules.executed", labels)
+
+	p.metricsCollector.SetGauge("pipeline.modules.failed", float64(coordMetrics.FailedModules))
+	p.metricsCollector.SetLabels("pipeline.modules.failed", labels)
 }
 
 // PipelineBuilder provides a fluent interface for building pipelines.

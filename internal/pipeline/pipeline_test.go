@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/observability"
 )
 
 func TestNewPipeline(t *testing.T) {
@@ -612,5 +613,330 @@ func TestPipeline_EndToEnd_StandardPipeline(t *testing.T) {
 	}
 	if metrics.FailedStages != 0 {
 		t.Errorf("expected 0 failed stages, got %d", metrics.FailedStages)
+	}
+}
+
+// TestPipeline_MetricsRecordedOnSuccess verifies metrics are recorded on successful pipeline execution
+func TestPipeline_MetricsRecordedOnSuccess(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+	pipeline := NewPipeline("test-pipeline", ctx)
+
+	// Add a simple stage with a mock module
+	module := &mockModule{name: "module-1"}
+	stage := NewStage("stage-1", []core.Module{module})
+	pipeline.AddStage(stage)
+
+	// Execute pipeline
+	err := pipeline.Execute()
+	if err != nil {
+		t.Fatalf("expected no error, got: %v", err)
+	}
+
+	// Verify metrics were recorded
+	collector := pipeline.GetMetricsCollector()
+	if collector == nil {
+		t.Fatal("expected metrics collector, got nil")
+	}
+
+	// Verify counters
+	totalExecs := collector.GetCounter("pipeline.executions.total")
+	if totalExecs != 1 {
+		t.Errorf("expected total executions 1, got %d", totalExecs)
+	}
+
+	successCount := collector.GetCounter("pipeline.executions.success")
+	if successCount != 1 {
+		t.Errorf("expected success count 1, got %d", successCount)
+	}
+
+	failureCount := collector.GetCounter("pipeline.executions.failure")
+	if failureCount != 0 {
+		t.Errorf("expected failure count 0, got %d", failureCount)
+	}
+
+	// Verify histogram was recorded
+	metrics := collector.GetAllMetrics()
+	foundDuration := false
+	for _, m := range metrics {
+		if m.Name == "pipeline.duration_count" {
+			foundDuration = true
+			if m.Value != 1 {
+				t.Errorf("expected duration count 1, got %f", m.Value)
+			}
+		}
+	}
+	if !foundDuration {
+		t.Error("pipeline duration histogram not found")
+	}
+
+	// Verify gauges
+	stagesTotal := collector.GetGauge("pipeline.stages.total")
+	if stagesTotal != 1 {
+		t.Errorf("expected stages.total 1, got %f", stagesTotal)
+	}
+
+	stagesSuccess := collector.GetGauge("pipeline.stages.success")
+	if stagesSuccess != 1 {
+		t.Errorf("expected stages.success 1, got %f", stagesSuccess)
+	}
+}
+
+// TestPipeline_MetricsRecordedOnFailure verifies metrics are recorded on pipeline failure
+func TestPipeline_MetricsRecordedOnFailure(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+	pipeline := NewPipeline("test-pipeline", ctx)
+
+	// Add a failing module
+	module := &mockModule{name: "failing-module", processError: errors.New("process failed")}
+	stage := NewStage("stage-1", []core.Module{module})
+	pipeline.AddStage(stage)
+
+	// Execute pipeline
+	err := pipeline.Execute()
+	if err == nil {
+		t.Fatal("expected error, got nil")
+	}
+
+	// Verify metrics were recorded
+	collector := pipeline.GetMetricsCollector()
+
+	totalExecs := collector.GetCounter("pipeline.executions.total")
+	if totalExecs != 1 {
+		t.Errorf("expected total executions 1, got %d", totalExecs)
+	}
+
+	successCount := collector.GetCounter("pipeline.executions.success")
+	if successCount != 0 {
+		t.Errorf("expected success count 0, got %d", successCount)
+	}
+
+	failureCount := collector.GetCounter("pipeline.executions.failure")
+	if failureCount != 1 {
+		t.Errorf("expected failure count 1, got %d", failureCount)
+	}
+
+	// Verify failed stages gauge
+	stagesFailed := collector.GetGauge("pipeline.stages.failed")
+	if stagesFailed != 1 {
+		t.Errorf("expected stages.failed 1, got %f", stagesFailed)
+	}
+}
+
+// TestPipeline_MetricsMultipleExecutions verifies metrics accumulate across multiple executions
+func TestPipeline_MetricsMultipleExecutions(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+	pipeline := NewPipeline("test-pipeline", ctx)
+
+	// Add a simple stage
+	module := &mockModule{name: "module-1"}
+	stage := NewStage("stage-1", []core.Module{module})
+	pipeline.AddStage(stage)
+
+	// Execute pipeline 3 times
+	for i := 0; i < 3; i++ {
+		err := pipeline.Execute()
+		if err != nil {
+			t.Fatalf("execution %d failed: %v", i, err)
+		}
+		pipeline.Reset() // Reset pipeline state for next execution
+	}
+
+	// Verify metrics
+	collector := pipeline.GetMetricsCollector()
+	totalExecs := collector.GetCounter("pipeline.executions.total")
+	if totalExecs != 3 {
+		t.Errorf("expected total executions 3, got %d", totalExecs)
+	}
+
+	successCount := collector.GetCounter("pipeline.executions.success")
+	if successCount != 3 {
+		t.Errorf("expected success count 3, got %d", successCount)
+	}
+
+	// Verify histogram count
+	metrics := collector.GetAllMetrics()
+	for _, m := range metrics {
+		if m.Name == "pipeline.duration_count" {
+			if m.Value != 3 {
+				t.Errorf("expected duration count 3, got %f", m.Value)
+			}
+		}
+	}
+}
+
+// TestPipeline_MetricsDisabled verifies no metrics are recorded when disabled
+func TestPipeline_MetricsDisabled(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+	pipeline := NewPipeline("test-pipeline", ctx)
+	pipeline.SetMetricsCollector(nil) // Disable metrics
+
+	module := &mockModule{name: "module-1"}
+	stage := NewStage("stage-1", []core.Module{module})
+	pipeline.AddStage(stage)
+
+	err := pipeline.Execute()
+	if err != nil {
+		t.Fatalf("expected no error, got: %v", err)
+	}
+
+	// Verify metrics collector is nil
+	collector := pipeline.GetMetricsCollector()
+	if collector != nil {
+		t.Error("expected metrics collector to be nil when disabled")
+	}
+}
+
+// TestPipeline_MetricsLabels verifies labels are set correctly
+func TestPipeline_MetricsLabels(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+	pipelineName := "labeled-pipeline"
+	pipeline := NewPipeline(pipelineName, ctx)
+
+	module := &mockModule{name: "module-1"}
+	stage := NewStage("stage-1", []core.Module{module})
+	pipeline.AddStage(stage)
+
+	err := pipeline.Execute()
+	if err != nil {
+		t.Fatalf("expected no error, got: %v", err)
+	}
+
+	// Verify labels were set
+	collector := pipeline.GetMetricsCollector()
+	metrics := collector.GetAllMetrics()
+
+	foundLabeledMetric := false
+	for _, m := range metrics {
+		if m.Labels != nil && m.Labels["pipeline"] == pipelineName {
+			foundLabeledMetric = true
+			break
+		}
+	}
+
+	if !foundLabeledMetric {
+		t.Error("expected to find metric with pipeline label, found none")
+	}
+}
+
+// TestSetMetricsCollectorPipeline verifies custom metrics collector can be set
+func TestSetMetricsCollectorPipeline(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+	pipeline := NewPipeline("test-pipeline", ctx)
+
+	// Create custom collector
+	customCollector := observability.NewMetricsCollector()
+	pipeline.SetMetricsCollector(customCollector)
+
+	// Verify it was set
+	if pipeline.GetMetricsCollector() != customCollector {
+		t.Error("expected custom collector to be set")
+	}
+
+	// Verify metrics are enabled
+	if !pipeline.enableMetrics {
+		t.Error("expected metrics to be enabled")
+	}
+
+	// Disable metrics by setting nil
+	pipeline.SetMetricsCollector(nil)
+	if pipeline.GetMetricsCollector() != nil {
+		t.Error("expected collector to be nil")
+	}
+
+	if pipeline.enableMetrics {
+		t.Error("expected metrics to be disabled")
+	}
+}
+
+// TestPipeline_MetricsStageAndModuleCounts verifies stage and module metrics
+func TestPipeline_MetricsStageAndModuleCounts(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+	pipeline := NewPipeline("multi-stage-pipeline", ctx)
+
+	// Add 3 stages with 2 modules each
+	for i := 0; i < 3; i++ {
+		modules := []core.Module{
+			&mockModule{name: "module-1"},
+			&mockModule{name: "module-2"},
+		}
+		stage := NewStage("stage-"+string(rune(i+'0')), modules)
+		pipeline.AddStage(stage)
+	}
+
+	err := pipeline.Execute()
+	if err != nil {
+		t.Fatalf("expected no error, got: %v", err)
+	}
+
+	// Verify metrics
+	collector := pipeline.GetMetricsCollector()
+
+	stagesTotal := collector.GetGauge("pipeline.stages.total")
+	if stagesTotal != 3 {
+		t.Errorf("expected stages.total 3, got %f", stagesTotal)
+	}
+
+	modulesExecuted := collector.GetGauge("pipeline.modules.executed")
+	if modulesExecuted != 6 {
+		t.Errorf("expected modules.executed 6, got %f", modulesExecuted)
+	}
+}
+
+// TestPipeline_MetricsDurationAccuracy verifies duration metrics are reasonably accurate
+func TestPipeline_MetricsDurationAccuracy(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := core.NewLogger(cfg.Logging)
+	ctx := core.NewContext(cfg, logger)
+	pipeline := NewPipeline("test-pipeline", ctx)
+
+	module := &mockModule{name: "module-1"}
+	stage := NewStage("stage-1", []core.Module{module})
+	pipeline.AddStage(stage)
+
+	// Execute pipeline
+	startTime := time.Now()
+	err := pipeline.Execute()
+	actualDuration := time.Since(startTime)
+
+	if err != nil {
+		t.Fatalf("expected no error, got: %v", err)
+	}
+
+	// Verify histogram recorded a reasonable value (in milliseconds)
+	collector := pipeline.GetMetricsCollector()
+	histMetrics := collector.GetAllMetrics()
+	foundTotalDuration := false
+
+	for _, m := range histMetrics {
+		if m.Name == "pipeline.duration_sum" {
+			foundTotalDuration = true
+			// Value should be in milliseconds and non-negative
+			if m.Value < 0 {
+				t.Errorf("expected non-negative duration, got %f ms", m.Value)
+			}
+			// Only check upper bound if actual duration is measurable
+			if actualDuration.Milliseconds() > 0 && m.Value > float64(actualDuration.Milliseconds())+50 {
+				t.Errorf("recorded duration %f ms exceeds actual duration %d ms by more than 50ms",
+					m.Value, actualDuration.Milliseconds())
+			}
+		}
+	}
+
+	if !foundTotalDuration {
+		t.Error("pipeline duration sum not found in metrics")
 	}
 }
