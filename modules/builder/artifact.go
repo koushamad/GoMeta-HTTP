@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // FileArtifactManager implements the ArtifactManager interface using the file system
@@ -26,7 +28,10 @@ type FileArtifactManager struct {
 func NewFileArtifactManager(baseDir string, enableVersioning bool) (*FileArtifactManager, error) {
 	// Create base directory if it doesn't exist
 	if err := os.MkdirAll(baseDir, 0755); err != nil {
-		return nil, fmt.Errorf("failed to create artifact directory: %w", err)
+		return nil, errors.WrapFileSystem(err, "create directory", baseDir).
+			WithContext("directory_type", "artifact_base").
+			WithModule("builder").
+			WithOperation("NewFileArtifactManager")
 	}
 
 	return &FileArtifactManager{
@@ -39,18 +44,26 @@ func NewFileArtifactManager(baseDir string, enableVersioning bool) (*FileArtifac
 func (m *FileArtifactManager) Store(artifactPath string, metadata *ArtifactMetadata) error {
 	// Validate inputs
 	if artifactPath == "" {
-		return fmt.Errorf("artifact path cannot be empty")
+		return errors.NewInvalidInput("artifact path", "cannot be empty").
+			WithModule("builder").
+			WithOperation("Store")
 	}
 	if metadata == nil {
-		return fmt.Errorf("metadata cannot be nil")
+		return errors.NewInvalidInput("metadata", "cannot be nil").
+			WithModule("builder").
+			WithOperation("Store")
 	}
 	if metadata.Target == "" {
-		return fmt.Errorf("target cannot be empty in metadata")
+		return errors.NewInvalidInput("metadata target", "cannot be empty").
+			WithModule("builder").
+			WithOperation("Store")
 	}
 
 	// Check if artifact exists
 	if _, err := os.Stat(artifactPath); os.IsNotExist(err) {
-		return fmt.Errorf("artifact file does not exist: %s", artifactPath)
+		return errors.NewNotFound("artifact file", artifactPath).
+			WithModule("builder").
+			WithOperation("Store")
 	}
 
 	// Generate version if not provided
@@ -67,7 +80,10 @@ func (m *FileArtifactManager) Store(artifactPath string, metadata *ArtifactMetad
 	if metadata.Hash == "" {
 		hash, err := m.calculateHash(artifactPath)
 		if err != nil {
-			return fmt.Errorf("failed to calculate artifact hash: %w", err)
+			return errors.WrapInternal(err, "failed to calculate artifact hash").
+				WithContext("artifact_path", artifactPath).
+				WithModule("builder").
+				WithOperation("Store")
 		}
 		metadata.Hash = hash
 	}
@@ -76,7 +92,9 @@ func (m *FileArtifactManager) Store(artifactPath string, metadata *ArtifactMetad
 	if metadata.Size == 0 {
 		fileInfo, err := os.Stat(artifactPath)
 		if err != nil {
-			return fmt.Errorf("failed to get artifact file info: %w", err)
+			return errors.WrapFileSystem(err, "stat", artifactPath).
+				WithModule("builder").
+				WithOperation("Store")
 		}
 		metadata.Size = fileInfo.Size()
 	}
@@ -97,7 +115,10 @@ func (m *FileArtifactManager) Store(artifactPath string, metadata *ArtifactMetad
 	// Create target directory
 	targetDir := m.getTargetDir(metadata.Target)
 	if err := os.MkdirAll(targetDir, 0755); err != nil {
-		return fmt.Errorf("failed to create target directory: %w", err)
+		return errors.WrapFileSystem(err, "create directory", targetDir).
+			WithContext("target", metadata.Target).
+			WithModule("builder").
+			WithOperation("Store")
 	}
 
 	// Create version directory if versioning is enabled
@@ -105,7 +126,11 @@ func (m *FileArtifactManager) Store(artifactPath string, metadata *ArtifactMetad
 	if m.enableVersioning {
 		destDir = filepath.Join(targetDir, metadata.Version)
 		if err := os.MkdirAll(destDir, 0755); err != nil {
-			return fmt.Errorf("failed to create version directory: %w", err)
+			return errors.WrapFileSystem(err, "create directory", destDir).
+				WithContext("target", metadata.Target).
+				WithContext("version", metadata.Version).
+				WithModule("builder").
+				WithOperation("Store")
 		}
 	} else {
 		destDir = targetDir
@@ -114,13 +139,20 @@ func (m *FileArtifactManager) Store(artifactPath string, metadata *ArtifactMetad
 	// Copy artifact to destination
 	destPath := filepath.Join(destDir, filepath.Base(artifactPath))
 	if err := m.copyFile(artifactPath, destPath); err != nil {
-		return fmt.Errorf("failed to copy artifact: %w", err)
+		return errors.WrapInternal(err, "failed to copy artifact").
+			WithContext("source", artifactPath).
+			WithContext("destination", destPath).
+			WithModule("builder").
+			WithOperation("Store")
 	}
 
 	// Save metadata
 	metadataPath := filepath.Join(destDir, "metadata.json")
 	if err := m.saveMetadata(metadata, metadataPath); err != nil {
-		return fmt.Errorf("failed to save metadata: %w", err)
+		return errors.WrapInternal(err, "failed to save metadata").
+			WithContext("metadata_path", metadataPath).
+			WithModule("builder").
+			WithOperation("Store")
 	}
 
 	return nil
@@ -129,7 +161,9 @@ func (m *FileArtifactManager) Store(artifactPath string, metadata *ArtifactMetad
 // Get retrieves an artifact by target and version
 func (m *FileArtifactManager) Get(target string, version string) (string, error) {
 	if target == "" {
-		return "", fmt.Errorf("target cannot be empty")
+		return "", errors.NewInvalidInput("target", "cannot be empty").
+			WithModule("builder").
+			WithOperation("Get")
 	}
 
 	// If version is empty, get latest
@@ -143,7 +177,10 @@ func (m *FileArtifactManager) Get(target string, version string) (string, error)
 			// Find latest version
 			latestVersion, err := m.getLatestVersion(target)
 			if err != nil {
-				return "", fmt.Errorf("failed to get latest version: %w", err)
+				return "", errors.WrapInternal(err, "failed to get latest version").
+					WithContext("target", target).
+					WithModule("builder").
+					WithOperation("Get")
 			}
 			version = latestVersion
 		}
@@ -154,13 +191,20 @@ func (m *FileArtifactManager) Get(target string, version string) (string, error)
 
 	// Check if directory exists
 	if _, err := os.Stat(artifactDir); os.IsNotExist(err) {
-		return "", fmt.Errorf("artifact not found for target '%s' version '%s'", target, version)
+		return "", errors.NewNotFound("artifact", target).
+			WithContext("version", version).
+			WithModule("builder").
+			WithOperation("Get")
 	}
 
 	// Find artifact file (first non-metadata file)
 	entries, err := os.ReadDir(artifactDir)
 	if err != nil {
-		return "", fmt.Errorf("failed to read artifact directory: %w", err)
+		return "", errors.WrapFileSystem(err, "read directory", artifactDir).
+			WithContext("target", target).
+			WithContext("version", version).
+			WithModule("builder").
+			WithOperation("Get")
 	}
 
 	for _, entry := range entries {
@@ -170,13 +214,20 @@ func (m *FileArtifactManager) Get(target string, version string) (string, error)
 		return filepath.Join(artifactDir, entry.Name()), nil
 	}
 
-	return "", fmt.Errorf("no artifact file found in directory")
+	return "", errors.NewNotFound("artifact file", "").
+		WithContext("target", target).
+		WithContext("version", version).
+		WithContext("directory", artifactDir).
+		WithModule("builder").
+		WithOperation("Get")
 }
 
 // List lists all artifacts for a target
 func (m *FileArtifactManager) List(target string) ([]*ArtifactMetadata, error) {
 	if target == "" {
-		return nil, fmt.Errorf("target cannot be empty")
+		return nil, errors.NewInvalidInput("target", "cannot be empty").
+			WithModule("builder").
+			WithOperation("List")
 	}
 
 	targetDir := m.getTargetDir(target)
@@ -192,7 +243,10 @@ func (m *FileArtifactManager) List(target string) ([]*ArtifactMetadata, error) {
 		// List all version directories
 		entries, err := os.ReadDir(targetDir)
 		if err != nil {
-			return nil, fmt.Errorf("failed to read target directory: %w", err)
+			return nil, errors.WrapFileSystem(err, "read directory", targetDir).
+				WithContext("target", target).
+				WithModule("builder").
+				WithOperation("List")
 		}
 
 		for _, entry := range entries {
@@ -228,13 +282,18 @@ func (m *FileArtifactManager) List(target string) ([]*ArtifactMetadata, error) {
 // Delete deletes an artifact
 func (m *FileArtifactManager) Delete(target string, version string) error {
 	if target == "" {
-		return fmt.Errorf("target cannot be empty")
+		return errors.NewInvalidInput("target", "cannot be empty").
+			WithModule("builder").
+			WithOperation("Delete")
 	}
 
 	var artifactDir string
 	if m.enableVersioning {
 		if version == "" || version == "latest" {
-			return fmt.Errorf("must specify version when deleting (cannot use 'latest')")
+			return errors.NewInvalidInput("version", "must specify version when deleting, cannot use 'latest'").
+				WithContext("target", target).
+				WithModule("builder").
+				WithOperation("Delete")
 		}
 		artifactDir = filepath.Join(m.getTargetDir(target), version)
 	} else {
@@ -243,12 +302,19 @@ func (m *FileArtifactManager) Delete(target string, version string) error {
 
 	// Check if directory exists
 	if _, err := os.Stat(artifactDir); os.IsNotExist(err) {
-		return fmt.Errorf("artifact not found for target '%s' version '%s'", target, version)
+		return errors.NewNotFound("artifact", target).
+			WithContext("version", version).
+			WithModule("builder").
+			WithOperation("Delete")
 	}
 
 	// Delete directory
 	if err := os.RemoveAll(artifactDir); err != nil {
-		return fmt.Errorf("failed to delete artifact: %w", err)
+		return errors.WrapFileSystem(err, "remove", artifactDir).
+			WithContext("target", target).
+			WithContext("version", version).
+			WithModule("builder").
+			WithOperation("Delete")
 	}
 
 	return nil
@@ -257,7 +323,9 @@ func (m *FileArtifactManager) Delete(target string, version string) error {
 // GetMetadata retrieves artifact metadata
 func (m *FileArtifactManager) GetMetadata(target string, version string) (*ArtifactMetadata, error) {
 	if target == "" {
-		return nil, fmt.Errorf("target cannot be empty")
+		return nil, errors.NewInvalidInput("target", "cannot be empty").
+			WithModule("builder").
+			WithOperation("GetMetadata")
 	}
 
 	// If version is empty, get latest
@@ -271,7 +339,10 @@ func (m *FileArtifactManager) GetMetadata(target string, version string) (*Artif
 			// Find latest version
 			latestVersion, err := m.getLatestVersion(target)
 			if err != nil {
-				return nil, fmt.Errorf("failed to get latest version: %w", err)
+				return nil, errors.WrapInternal(err, "failed to get latest version").
+					WithContext("target", target).
+					WithModule("builder").
+					WithOperation("GetMetadata")
 			}
 			version = latestVersion
 		}
@@ -299,7 +370,10 @@ func (m *FileArtifactManager) getLatestVersion(target string) (string, error) {
 
 	entries, err := os.ReadDir(targetDir)
 	if err != nil {
-		return "", fmt.Errorf("failed to read target directory: %w", err)
+		return "", errors.WrapFileSystem(err, "read directory", targetDir).
+			WithContext("target", target).
+			WithModule("builder").
+			WithOperation("getLatestVersion")
 	}
 
 	var versions []string
@@ -310,7 +384,9 @@ func (m *FileArtifactManager) getLatestVersion(target string) (string, error) {
 	}
 
 	if len(versions) == 0 {
-		return "", fmt.Errorf("no versions found for target '%s'", target)
+		return "", errors.NewNotFound("versions", target).
+			WithModule("builder").
+			WithOperation("getLatestVersion")
 	}
 
 	// Sort versions (lexicographically, works for timestamp format)
@@ -324,17 +400,24 @@ func (m *FileArtifactManager) getLatestVersion(target string) (string, error) {
 func (m *FileArtifactManager) calculateHash(path string) (string, error) {
 	file, err := os.Open(path)
 	if err != nil {
-		return "", fmt.Errorf("failed to open file: %w", err)
+		return "", errors.WrapFileSystem(err, "open", path).
+			WithModule("builder").
+			WithOperation("calculateHash")
 	}
 	defer func() {
 		if closeErr := file.Close(); closeErr != nil {
-			err = fmt.Errorf("failed to close file: %w", closeErr)
+			err = errors.WrapFileSystem(closeErr, "close", path).
+				WithModule("builder").
+				WithOperation("calculateHash")
 		}
 	}()
 
 	hasher := sha256.New()
 	if _, err := io.Copy(hasher, file); err != nil {
-		return "", fmt.Errorf("failed to calculate hash: %w", err)
+		return "", errors.WrapInternal(err, "failed to calculate hash").
+			WithContext("path", path).
+			WithModule("builder").
+			WithOperation("calculateHash")
 	}
 
 	return fmt.Sprintf("%x", hasher.Sum(nil)), nil
@@ -344,26 +427,38 @@ func (m *FileArtifactManager) calculateHash(path string) (string, error) {
 func (m *FileArtifactManager) copyFile(src, dst string) error {
 	sourceFile, err := os.Open(src)
 	if err != nil {
-		return fmt.Errorf("failed to open source file: %w", err)
+		return errors.WrapFileSystem(err, "open", src).
+			WithModule("builder").
+			WithOperation("copyFile")
 	}
 	defer func() {
 		if closeErr := sourceFile.Close(); closeErr != nil {
-			err = fmt.Errorf("failed to close source file: %w", closeErr)
+			err = errors.WrapFileSystem(closeErr, "close", src).
+				WithModule("builder").
+				WithOperation("copyFile")
 		}
 	}()
 
 	destFile, err := os.Create(dst)
 	if err != nil {
-		return fmt.Errorf("failed to create destination file: %w", err)
+		return errors.WrapFileSystem(err, "create", dst).
+			WithModule("builder").
+			WithOperation("copyFile")
 	}
 	defer func() {
 		if closeErr := destFile.Close(); closeErr != nil {
-			err = fmt.Errorf("failed to close destination file: %w", closeErr)
+			err = errors.WrapFileSystem(closeErr, "close", dst).
+				WithModule("builder").
+				WithOperation("copyFile")
 		}
 	}()
 
 	if _, err := io.Copy(destFile, sourceFile); err != nil {
-		return fmt.Errorf("failed to copy file: %w", err)
+		return errors.WrapInternal(err, "failed to copy file").
+			WithContext("source", src).
+			WithContext("destination", dst).
+			WithModule("builder").
+			WithOperation("copyFile")
 	}
 
 	return nil
@@ -373,11 +468,16 @@ func (m *FileArtifactManager) copyFile(src, dst string) error {
 func (m *FileArtifactManager) saveMetadata(metadata *ArtifactMetadata, path string) error {
 	data, err := json.MarshalIndent(metadata, "", "  ")
 	if err != nil {
-		return fmt.Errorf("failed to marshal metadata: %w", err)
+		return errors.WrapInternal(err, "failed to marshal metadata").
+			WithContext("path", path).
+			WithModule("builder").
+			WithOperation("saveMetadata")
 	}
 
 	if err := os.WriteFile(path, data, 0644); err != nil {
-		return fmt.Errorf("failed to write metadata file: %w", err)
+		return errors.WrapFileSystem(err, "write", path).
+			WithModule("builder").
+			WithOperation("saveMetadata")
 	}
 
 	return nil
@@ -387,12 +487,17 @@ func (m *FileArtifactManager) saveMetadata(metadata *ArtifactMetadata, path stri
 func (m *FileArtifactManager) loadMetadata(path string) (*ArtifactMetadata, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read metadata file: %w", err)
+		return nil, errors.WrapFileSystem(err, "read", path).
+			WithModule("builder").
+			WithOperation("loadMetadata")
 	}
 
 	var metadata ArtifactMetadata
 	if err := json.Unmarshal(data, &metadata); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal metadata: %w", err)
+		return nil, errors.WrapInternal(err, "failed to unmarshal metadata").
+			WithContext("path", path).
+			WithModule("builder").
+			WithOperation("loadMetadata")
 	}
 
 	return &metadata, nil
@@ -403,7 +508,9 @@ func (m *FileArtifactManager) getGoVersion() (string, error) {
 	cmd := exec.Command("go", "version")
 	output, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("failed to get go version: %w", err)
+		return "", errors.WrapInternal(err, "failed to get go version").
+			WithModule("builder").
+			WithOperation("getGoVersion")
 	}
 
 	// Parse "go version go1.21.0 darwin/arm64"
@@ -418,7 +525,9 @@ func (m *FileArtifactManager) getGoVersion() (string, error) {
 // Clean removes all artifacts for a target
 func (m *FileArtifactManager) Clean(target string) error {
 	if target == "" {
-		return fmt.Errorf("target cannot be empty")
+		return errors.NewInvalidInput("target", "cannot be empty").
+			WithModule("builder").
+			WithOperation("Clean")
 	}
 
 	targetDir := m.getTargetDir(target)
@@ -430,7 +539,10 @@ func (m *FileArtifactManager) Clean(target string) error {
 
 	// Remove target directory
 	if err := os.RemoveAll(targetDir); err != nil {
-		return fmt.Errorf("failed to clean target artifacts: %w", err)
+		return errors.WrapFileSystem(err, "remove", targetDir).
+			WithContext("target", target).
+			WithModule("builder").
+			WithOperation("Clean")
 	}
 
 	return nil
@@ -440,12 +552,16 @@ func (m *FileArtifactManager) Clean(target string) error {
 func (m *FileArtifactManager) CleanAll() error {
 	// Remove base directory
 	if err := os.RemoveAll(m.baseDir); err != nil {
-		return fmt.Errorf("failed to clean all artifacts: %w", err)
+		return errors.WrapFileSystem(err, "remove", m.baseDir).
+			WithModule("builder").
+			WithOperation("CleanAll")
 	}
 
 	// Recreate base directory
 	if err := os.MkdirAll(m.baseDir, 0755); err != nil {
-		return fmt.Errorf("failed to recreate artifact directory: %w", err)
+		return errors.WrapFileSystem(err, "create directory", m.baseDir).
+			WithModule("builder").
+			WithOperation("CleanAll")
 	}
 
 	return nil

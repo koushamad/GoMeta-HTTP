@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/errors"
 )
 
 // Builder module handles compilation validation and artifact management for generated Go code
@@ -65,13 +66,17 @@ func (b *Builder) Init(ctx *core.Context) error {
 	// Validate configuration
 	if err := b.config.Validate(); err != nil {
 		ctx.Logger.Error("Invalid builder configuration", "error", err)
-		return fmt.Errorf("invalid builder configuration: %w", err)
+		return errors.WrapInvalidConfig(err, "failed to validate builder configuration").
+			WithModule("builder").
+			WithOperation("Init")
 	}
 
 	// Ensure directories exist
 	if err := b.config.EnsureDirectories(); err != nil {
 		ctx.Logger.Error("Failed to create directories", "error", err)
-		return fmt.Errorf("failed to create directories: %w", err)
+		return errors.WrapInternal(err, "failed to create builder directories").
+			WithModule("builder").
+			WithOperation("Init")
 	}
 
 	// Clean artifacts if requested
@@ -89,7 +94,9 @@ func (b *Builder) Init(ctx *core.Context) error {
 	compiler, err := NewGoCompiler(b.config.GoFlags, b.config.Verbose)
 	if err != nil {
 		ctx.Logger.Error("Failed to initialize compiler", "error", err)
-		return fmt.Errorf("failed to initialize compiler: %w", err)
+		return errors.WrapInternal(err, "failed to initialize Go compiler").
+			WithModule("builder").
+			WithOperation("Init")
 	}
 	b.compiler = compiler
 
@@ -105,7 +112,9 @@ func (b *Builder) Init(ctx *core.Context) error {
 	validator, err := NewGoValidator(b.config.VetFlags, b.config.TestFlags, b.config.Verbose)
 	if err != nil {
 		ctx.Logger.Error("Failed to initialize validator", "error", err)
-		return fmt.Errorf("failed to initialize validator: %w", err)
+		return errors.WrapInternal(err, "failed to initialize Go validator").
+			WithModule("builder").
+			WithOperation("Init")
 	}
 	b.validator = validator
 
@@ -113,7 +122,10 @@ func (b *Builder) Init(ctx *core.Context) error {
 	artifactManager, err := NewFileArtifactManager(b.config.GetArtifactPath(), b.config.EnableCaching)
 	if err != nil {
 		ctx.Logger.Error("Failed to initialize artifact manager", "error", err)
-		return fmt.Errorf("failed to initialize artifact manager: %w", err)
+		return errors.WrapInternal(err, "failed to initialize artifact manager").
+			WithContext("artifact_path", b.config.GetArtifactPath()).
+			WithModule("builder").
+			WithOperation("Init")
 	}
 	b.artifactManager = artifactManager
 
@@ -158,7 +170,10 @@ func (b *Builder) Process(ctx *core.Context) error {
 	case StrategyPerTarget:
 		buildResults = b.buildPerTarget(ctx)
 	default:
-		err := fmt.Errorf("unknown build strategy: %s", b.config.BuildStrategy.String())
+		err := errors.NewInvalidInput("build strategy", "unknown build strategy").
+			WithContext("strategy", b.config.BuildStrategy.String()).
+			WithModule("builder").
+			WithOperation("Process")
 		ctx.Logger.Error("Invalid build strategy", "error", err)
 		return err
 	}
@@ -253,7 +268,11 @@ func (b *Builder) Process(ctx *core.Context) error {
 
 		// Don't return error if ContinueOnError is true
 		if !b.config.ContinueOnError {
-			return fmt.Errorf("build failed with %d errors", stats.FailedBuilds)
+			return errors.NewInternal("build failed with errors").
+				WithContext("failed_builds", stats.FailedBuilds).
+				WithContext("total_builds", b.collector.Count()).
+				WithModule("builder").
+				WithOperation("Process")
 		}
 	} else {
 		ctx.EventBus.Publish("build.complete", b.Name(), map[string]interface{}{
@@ -372,7 +391,9 @@ func (b *Builder) buildTarget(ctx *core.Context, target BuildTarget) *BuildResul
 
 	targetPath := b.config.GetTargetPath(target.Name)
 	if targetPath == "" {
-		err := fmt.Errorf("target path not found for target '%s'", target.Name)
+		err := errors.NewNotFound("target path", target.Name).
+			WithModule("builder").
+			WithOperation("buildTarget")
 		ctx.Logger.Error("Invalid target path", "target", target.Name, "error", err)
 		return NewBuildError(target.Name, err, time.Since(startTime))
 	}
