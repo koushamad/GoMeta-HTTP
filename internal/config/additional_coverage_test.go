@@ -208,7 +208,7 @@ func TestValidateBusinessRulesPathConflicts(t *testing.T) {
 					Templates: "./templates",
 				},
 				Logging: LoggingConfig{Level: "info", Format: "text"},
-				Modules:   ModulesConfig{},
+				Modules: ModulesConfig{},
 			},
 			expectErr: false,
 		},

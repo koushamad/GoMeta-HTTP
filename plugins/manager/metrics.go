@@ -406,9 +406,9 @@ func (mc *MetricsCollector) GetLatencyPercentiles(pluginName, operationType stri
 
 	if len(durations) == 0 {
 		return map[string]float64{
-			"p50": 0,
-			"p95": 0,
-			"p99": 0,
+			"p50":   0,
+			"p95":   0,
+			"p99":   0,
 			"count": 0,
 		}
 	}
