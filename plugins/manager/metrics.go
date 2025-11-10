@@ -14,6 +14,8 @@ type MetricsCollector struct {
 	// Prometheus metrics
 	loadTime       *prometheus.HistogramVec
 	execTime       *prometheus.HistogramVec
+	unloadTime     *prometheus.HistogramVec
+	reloadTime     *prometheus.HistogramVec
 	errorCount     *prometheus.CounterVec
 	stateGauge     *prometheus.GaugeVec
 	operationCount *prometheus.CounterVec
@@ -21,6 +23,8 @@ type MetricsCollector struct {
 	// Internal metrics
 	pluginLoadTimes   map[string][]time.Duration
 	pluginExecTimes   map[string][]time.Duration
+	pluginUnloadTimes map[string][]time.Duration
+	pluginReloadTimes map[string][]time.Duration
 	pluginErrorCounts map[string]int64
 	operationCounts   map[string]int64
 	lastUpdated       time.Time
@@ -31,6 +35,8 @@ func NewMetricsCollector() *MetricsCollector {
 	mc := &MetricsCollector{
 		pluginLoadTimes:   make(map[string][]time.Duration),
 		pluginExecTimes:   make(map[string][]time.Duration),
+		pluginUnloadTimes: make(map[string][]time.Duration),
+		pluginReloadTimes: make(map[string][]time.Duration),
 		pluginErrorCounts: make(map[string]int64),
 		operationCounts:   make(map[string]int64),
 		lastUpdated:       time.Now(),
@@ -44,12 +50,19 @@ func NewMetricsCollector() *MetricsCollector {
 
 // initPrometheusMetrics initializes Prometheus metric collectors
 func (mc *MetricsCollector) initPrometheusMetrics() {
+	// Define latency buckets optimized for plugin operations
+	// Range from 1ms to 60s to capture fast and slow operations
+	latencyBuckets := []float64{
+		0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5,
+		1.0, 2.5, 5.0, 10.0, 30.0, 60.0,
+	}
+
 	// Plugin load time histogram
 	mc.loadTime = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
 			Name:    "gometa_plugin_load_duration_seconds",
-			Help:    "Time taken to load plugins",
-			Buckets: prometheus.DefBuckets,
+			Help:    "Time taken to load plugins (includes initialization)",
+			Buckets: latencyBuckets,
 		},
 		[]string{"plugin"},
 	)
@@ -58,10 +71,30 @@ func (mc *MetricsCollector) initPrometheusMetrics() {
 	mc.execTime = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
 			Name:    "gometa_plugin_exec_duration_seconds",
-			Help:    "Time taken for plugin operations",
-			Buckets: prometheus.DefBuckets,
+			Help:    "Time taken for plugin operations (start, stop, execute)",
+			Buckets: latencyBuckets,
 		},
 		[]string{"plugin", "operation"},
+	)
+
+	// Plugin unload time histogram
+	mc.unloadTime = prometheus.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "gometa_plugin_unload_duration_seconds",
+			Help:    "Time taken to unload plugins (includes cleanup)",
+			Buckets: latencyBuckets,
+		},
+		[]string{"plugin"},
+	)
+
+	// Plugin hot-reload time histogram
+	mc.reloadTime = prometheus.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "gometa_plugin_reload_duration_seconds",
+			Help:    "Time taken to hot-reload plugins (stop + start)",
+			Buckets: latencyBuckets,
+		},
+		[]string{"plugin"},
 	)
 
 	// Error counter
@@ -132,6 +165,50 @@ func (mc *MetricsCollector) RecordExecTime(pluginName, operation string, duratio
 	// Keep only last 100 measurements
 	if len(mc.pluginExecTimes[key]) > 100 {
 		mc.pluginExecTimes[key] = mc.pluginExecTimes[key][1:]
+	}
+
+	mc.lastUpdated = time.Now()
+}
+
+// RecordUnloadTime records the time taken to unload a plugin
+func (mc *MetricsCollector) RecordUnloadTime(pluginName string, duration time.Duration) {
+	mc.mu.Lock()
+	defer mc.mu.Unlock()
+
+	// Update Prometheus metric
+	mc.unloadTime.WithLabelValues(pluginName).Observe(duration.Seconds())
+
+	// Store internally
+	if _, exists := mc.pluginUnloadTimes[pluginName]; !exists {
+		mc.pluginUnloadTimes[pluginName] = make([]time.Duration, 0)
+	}
+	mc.pluginUnloadTimes[pluginName] = append(mc.pluginUnloadTimes[pluginName], duration)
+
+	// Keep only last 100 measurements
+	if len(mc.pluginUnloadTimes[pluginName]) > 100 {
+		mc.pluginUnloadTimes[pluginName] = mc.pluginUnloadTimes[pluginName][1:]
+	}
+
+	mc.lastUpdated = time.Now()
+}
+
+// RecordReloadTime records the time taken to hot-reload a plugin
+func (mc *MetricsCollector) RecordReloadTime(pluginName string, duration time.Duration) {
+	mc.mu.Lock()
+	defer mc.mu.Unlock()
+
+	// Update Prometheus metric
+	mc.reloadTime.WithLabelValues(pluginName).Observe(duration.Seconds())
+
+	// Store internally
+	if _, exists := mc.pluginReloadTimes[pluginName]; !exists {
+		mc.pluginReloadTimes[pluginName] = make([]time.Duration, 0)
+	}
+	mc.pluginReloadTimes[pluginName] = append(mc.pluginReloadTimes[pluginName], duration)
+
+	// Keep only last 100 measurements
+	if len(mc.pluginReloadTimes[pluginName]) > 100 {
+		mc.pluginReloadTimes[pluginName] = mc.pluginReloadTimes[pluginName][1:]
 	}
 
 	mc.lastUpdated = time.Now()
@@ -307,6 +384,128 @@ func (mc *MetricsCollector) GetAllMetrics() PluginMetrics {
 	return metrics
 }
 
+// GetLatencyPercentiles returns latency percentiles for a specific plugin and operation type
+func (mc *MetricsCollector) GetLatencyPercentiles(pluginName, operationType string) map[string]float64 {
+	mc.mu.RLock()
+	defer mc.mu.RUnlock()
+
+	var durations []time.Duration
+
+	switch operationType {
+	case "load":
+		durations = mc.pluginLoadTimes[pluginName]
+	case "unload":
+		durations = mc.pluginUnloadTimes[pluginName]
+	case "reload":
+		durations = mc.pluginReloadTimes[pluginName]
+	default:
+		// For exec operations, use the key format
+		key := pluginName + ":" + operationType
+		durations = mc.pluginExecTimes[key]
+	}
+
+	if len(durations) == 0 {
+		return map[string]float64{
+			"p50": 0,
+			"p95": 0,
+			"p99": 0,
+			"count": 0,
+		}
+	}
+
+	// Sort durations for percentile calculation
+	sorted := make([]time.Duration, len(durations))
+	copy(sorted, durations)
+	sortDurations(sorted)
+
+	return map[string]float64{
+		"p50":   calculatePercentile(sorted, 0.50).Seconds() * 1000, // Convert to ms
+		"p95":   calculatePercentile(sorted, 0.95).Seconds() * 1000,
+		"p99":   calculatePercentile(sorted, 0.99).Seconds() * 1000,
+		"count": float64(len(durations)),
+		"min":   sorted[0].Seconds() * 1000,
+		"max":   sorted[len(sorted)-1].Seconds() * 1000,
+		"avg":   calculateAverageDuration(durations).Seconds() * 1000,
+	}
+}
+
+// GetAllLatencyMetrics returns all latency metrics for a specific plugin
+func (mc *MetricsCollector) GetAllLatencyMetrics(pluginName string) map[string]interface{} {
+	mc.mu.RLock()
+	defer mc.mu.RUnlock()
+
+	metrics := map[string]interface{}{
+		"plugin": pluginName,
+	}
+
+	// Load latency
+	if loadTimes, exists := mc.pluginLoadTimes[pluginName]; exists && len(loadTimes) > 0 {
+		sorted := make([]time.Duration, len(loadTimes))
+		copy(sorted, loadTimes)
+		sortDurations(sorted)
+		metrics["load"] = map[string]interface{}{
+			"p50_ms": calculatePercentile(sorted, 0.50).Seconds() * 1000,
+			"p95_ms": calculatePercentile(sorted, 0.95).Seconds() * 1000,
+			"p99_ms": calculatePercentile(sorted, 0.99).Seconds() * 1000,
+			"avg_ms": calculateAverageDuration(loadTimes).Seconds() * 1000,
+			"count":  len(loadTimes),
+		}
+	}
+
+	// Unload latency
+	if unloadTimes, exists := mc.pluginUnloadTimes[pluginName]; exists && len(unloadTimes) > 0 {
+		sorted := make([]time.Duration, len(unloadTimes))
+		copy(sorted, unloadTimes)
+		sortDurations(sorted)
+		metrics["unload"] = map[string]interface{}{
+			"p50_ms": calculatePercentile(sorted, 0.50).Seconds() * 1000,
+			"p95_ms": calculatePercentile(sorted, 0.95).Seconds() * 1000,
+			"p99_ms": calculatePercentile(sorted, 0.99).Seconds() * 1000,
+			"avg_ms": calculateAverageDuration(unloadTimes).Seconds() * 1000,
+			"count":  len(unloadTimes),
+		}
+	}
+
+	// Reload latency
+	if reloadTimes, exists := mc.pluginReloadTimes[pluginName]; exists && len(reloadTimes) > 0 {
+		sorted := make([]time.Duration, len(reloadTimes))
+		copy(sorted, reloadTimes)
+		sortDurations(sorted)
+		metrics["reload"] = map[string]interface{}{
+			"p50_ms": calculatePercentile(sorted, 0.50).Seconds() * 1000,
+			"p95_ms": calculatePercentile(sorted, 0.95).Seconds() * 1000,
+			"p99_ms": calculatePercentile(sorted, 0.99).Seconds() * 1000,
+			"avg_ms": calculateAverageDuration(reloadTimes).Seconds() * 1000,
+			"count":  len(reloadTimes),
+		}
+	}
+
+	// Execution times by operation
+	execMetrics := make(map[string]interface{})
+	for key, times := range mc.pluginExecTimes {
+		if len(key) > len(pluginName)+1 && key[:len(pluginName)] == pluginName {
+			operation := key[len(pluginName)+1:]
+			if len(times) > 0 {
+				sorted := make([]time.Duration, len(times))
+				copy(sorted, times)
+				sortDurations(sorted)
+				execMetrics[operation] = map[string]interface{}{
+					"p50_ms": calculatePercentile(sorted, 0.50).Seconds() * 1000,
+					"p95_ms": calculatePercentile(sorted, 0.95).Seconds() * 1000,
+					"p99_ms": calculatePercentile(sorted, 0.99).Seconds() * 1000,
+					"avg_ms": calculateAverageDuration(times).Seconds() * 1000,
+					"count":  len(times),
+				}
+			}
+		}
+	}
+	if len(execMetrics) > 0 {
+		metrics["operations"] = execMetrics
+	}
+
+	return metrics
+}
+
 // Reset resets all metrics
 func (mc *MetricsCollector) Reset() {
 	mc.mu.Lock()
@@ -314,6 +513,8 @@ func (mc *MetricsCollector) Reset() {
 
 	mc.pluginLoadTimes = make(map[string][]time.Duration)
 	mc.pluginExecTimes = make(map[string][]time.Duration)
+	mc.pluginUnloadTimes = make(map[string][]time.Duration)
+	mc.pluginReloadTimes = make(map[string][]time.Duration)
 	mc.pluginErrorCounts = make(map[string]int64)
 	mc.operationCounts = make(map[string]int64)
 	mc.lastUpdated = time.Now()
@@ -439,4 +640,48 @@ func splitOnce(s, sep string) []string {
 		return []string{s}
 	}
 	return []string{s[:idx], s[idx+len(sep):]}
+}
+
+// sortDurations sorts a slice of time.Duration values in ascending order
+func sortDurations(durations []time.Duration) {
+	// Simple bubble sort for small slices (we keep max 100 items)
+	n := len(durations)
+	for i := 0; i < n-1; i++ {
+		for j := 0; j < n-i-1; j++ {
+			if durations[j] > durations[j+1] {
+				durations[j], durations[j+1] = durations[j+1], durations[j]
+			}
+		}
+	}
+}
+
+// calculatePercentile calculates the percentile value from sorted durations
+func calculatePercentile(sortedDurations []time.Duration, percentile float64) time.Duration {
+	if len(sortedDurations) == 0 {
+		return 0
+	}
+
+	if percentile <= 0 {
+		return sortedDurations[0]
+	}
+	if percentile >= 1 {
+		return sortedDurations[len(sortedDurations)-1]
+	}
+
+	// Calculate index for percentile
+	index := percentile * float64(len(sortedDurations)-1)
+	lowerIndex := int(index)
+	upperIndex := lowerIndex + 1
+
+	if upperIndex >= len(sortedDurations) {
+		return sortedDurations[lowerIndex]
+	}
+
+	// Linear interpolation between two closest values
+	fraction := index - float64(lowerIndex)
+	lower := float64(sortedDurations[lowerIndex])
+	upper := float64(sortedDurations[upperIndex])
+	value := lower + fraction*(upper-lower)
+
+	return time.Duration(value)
 }

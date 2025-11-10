@@ -110,6 +110,9 @@ func (m *Manager) Unregister(name string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	// Measure unload time
+	startTime := time.Now()
+
 	// Get the plugin entry first
 	entry, err := m.registry.Get(name)
 	if err != nil {
@@ -128,8 +131,9 @@ func (m *Manager) Unregister(name string) error {
 		return fmt.Errorf("failed to unregister plugin: %w", err)
 	}
 
-	// Record metric
+	// Record metrics
 	if m.config.EnableMetrics {
+		m.metrics.RecordUnloadTime(name, time.Since(startTime))
 		m.metrics.RecordOperation(name, "unregister")
 	}
 
@@ -269,7 +273,22 @@ func (m *Manager) Stop(name string) error {
 
 // Restart restarts a plugin
 func (m *Manager) Restart(name string) error {
-	return m.lifecycle.Restart(name)
+	// Measure reload time (hot-reload)
+	startTime := time.Now()
+
+	err := m.lifecycle.Restart(name)
+
+	// Record reload metrics
+	if m.config.EnableMetrics {
+		m.metrics.RecordReloadTime(name, time.Since(startTime))
+		m.metrics.RecordOperation(name, "restart")
+
+		if err != nil {
+			m.metrics.RecordError(name, ErrorTypeStart)
+		}
+	}
+
+	return err
 }
 
 // GetState returns the current state of a plugin
