@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-plugin"
+	"github.com/kousha/gometa/internal/observability"
 	"github.com/kousha/gometa/plugins/proto"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -17,18 +18,29 @@ import (
 
 // GRPCPluginClient implements the ExtendedPlugin interface using gRPC
 type GRPCPluginClient struct {
-	broker *plugin.GRPCBroker
-	client proto.PluginClient
-	conn   *grpc.ClientConn
+	broker           *plugin.GRPCBroker
+	client           proto.PluginClient
+	conn             *grpc.ClientConn
+	metricsCollector *observability.MetricsCollector
+	enableMetrics    bool
+	pluginName       string
 }
 
 // NewGRPCPluginClient creates a new gRPC client for plugin communication
 func NewGRPCPluginClient(conn *grpc.ClientConn, broker *plugin.GRPCBroker) *GRPCPluginClient {
-	return &GRPCPluginClient{
-		broker: broker,
-		client: proto.NewPluginClient(conn),
-		conn:   conn,
+	c := &GRPCPluginClient{
+		broker:           broker,
+		client:           proto.NewPluginClient(conn),
+		conn:             conn,
+		metricsCollector: observability.NewMetricsCollector(),
+		enableMetrics:    true,
 	}
+	// Get plugin name from the Name() method
+	c.pluginName = c.Name()
+	if c.pluginName == "" {
+		c.pluginName = "unknown"
+	}
+	return c
 }
 
 // Name returns the plugin name via gRPC
@@ -81,6 +93,9 @@ func (c *GRPCPluginClient) Dependencies() []string {
 
 // Initialize initializes the plugin via gRPC
 func (c *GRPCPluginClient) Initialize(ctx context.Context, config PluginConfig) error {
+	// Record start time for metrics
+	startTime := time.Now()
+
 	timeout := 30 * time.Second
 	if deadline, ok := ctx.Deadline(); ok {
 		timeout = time.Until(deadline)
@@ -93,7 +108,7 @@ func (c *GRPCPluginClient) Initialize(ctx context.Context, config PluginConfig) 
 		Config: &proto.PluginConfig{
 			Name:     config.Name,
 			Version:  config.Version,
-			Settings: config.Settings,
+			Settings:  config.Settings,
 			Enabled:  config.Enabled,
 			Priority: int32(config.Priority),
 		},
@@ -101,22 +116,33 @@ func (c *GRPCPluginClient) Initialize(ctx context.Context, config PluginConfig) 
 	}
 
 	resp, err := c.client.Initialize(ctx, req)
+
+	// Record metrics
+	duration := time.Since(startTime)
 	if err != nil {
+		c.recordPluginMetrics("initialize", duration, false)
 		return fmt.Errorf("gRPC initialize failed: %w", err)
 	}
 
 	if !resp.Success {
+		c.recordPluginMetrics("initialize", duration, false)
 		return fmt.Errorf("plugin initialization failed: %s", resp.Error)
 	}
 
+	c.recordPluginMetrics("initialize", duration, true)
 	return nil
 }
 
 // Execute executes the plugin via gRPC
 func (c *GRPCPluginClient) Execute(ctx context.Context, input interface{}) (interface{}, error) {
+	// Record start time for metrics
+	startTime := time.Now()
+
 	// Serialize input
 	inputBytes, err := serializeInput(input)
 	if err != nil {
+		duration := time.Since(startTime)
+		c.recordPluginMetrics("execute", duration, false)
 		return nil, fmt.Errorf("failed to serialize input: %w", err)
 	}
 
@@ -135,20 +161,27 @@ func (c *GRPCPluginClient) Execute(ctx context.Context, input interface{}) (inte
 	}
 
 	resp, err := c.client.Execute(ctx, req)
+
+	// Record metrics on gRPC error
+	duration := time.Since(startTime)
 	if err != nil {
+		c.recordPluginMetrics("execute", duration, false)
 		return nil, fmt.Errorf("gRPC execute failed: %w", err)
 	}
 
 	if !resp.Success {
+		c.recordPluginMetrics("execute", duration, false)
 		return nil, fmt.Errorf("plugin execution failed: %s", resp.Error)
 	}
 
 	// Deserialize output
 	output, err := deserializeOutput(resp.Output)
 	if err != nil {
+		c.recordPluginMetrics("execute", duration, false)
 		return nil, fmt.Errorf("failed to deserialize output: %w", err)
 	}
 
+	c.recordPluginMetrics("execute", duration, true)
 	return output, nil
 }
 
@@ -769,4 +802,86 @@ func (p *ConnectionPool) ActiveConnections() int {
 		}
 	}
 	return active
+}
+// SetMetricsCollector sets a custom metrics collector for the plugin client.
+//
+// This allows using a shared metrics collector across multiple plugin clients
+// or providing a pre-configured collector.
+//
+// Parameters:
+//   - collector: Custom metrics collector (nil to disable metrics)
+//
+// Example:
+//
+//	collector := observability.NewMetricsCollector()
+//	client.SetMetricsCollector(collector)
+func (c *GRPCPluginClient) SetMetricsCollector(collector *observability.MetricsCollector) {
+	c.metricsCollector = collector
+	c.enableMetrics = (collector != nil)
+}
+
+// GetMetricsCollector returns the current metrics collector.
+//
+// Returns:
+//   - *observability.MetricsCollector: Current collector (nil if metrics disabled)
+//
+// Example:
+//
+//	collector := client.GetMetricsCollector()
+//	allMetrics := collector.GetAllMetrics()
+func (c *GRPCPluginClient) GetMetricsCollector() *observability.MetricsCollector {
+	return c.metricsCollector
+}
+
+// recordPluginMetrics records plugin call metrics to the metrics collector.
+//
+// This method records comprehensive metrics for plugin calls:
+//   - Counters: Total calls, successes, failures
+//   - Histograms: Call duration
+//   - Labels: Plugin name and operation type for dimensional filtering
+//
+// Metrics are only recorded if metrics collection is enabled and a collector is configured.
+//
+// Metrics Format:
+//   - plugin.calls.total{plugin="name",operation="initialize|execute"} - Total call count
+//   - plugin.calls.success{plugin="name",operation="initialize|execute"} - Successful call count
+//   - plugin.calls.failure{plugin="name",operation="initialize|execute"} - Failed call count
+//   - plugin.duration{plugin="name",operation="initialize|execute"} - Call duration (histogram)
+//
+// Parameters:
+//   - operation: Operation type ("initialize" or "execute")
+//   - duration: Call duration
+//   - success: Whether the call completed successfully
+//
+// Example:
+//
+//	c.recordPluginMetrics("execute", duration, true)
+func (c *GRPCPluginClient) recordPluginMetrics(operation string, duration time.Duration, success bool) {
+	// Skip if metrics disabled
+	if !c.enableMetrics || c.metricsCollector == nil {
+		return
+	}
+
+	// Set labels for this plugin call
+	labels := map[string]string{
+		"plugin":    c.pluginName,
+		"operation": operation,
+	}
+
+	// Record total calls counter
+	c.metricsCollector.IncrementCounter("plugin.calls.total", 1)
+	c.metricsCollector.SetLabels("plugin.calls.total", labels)
+
+	// Record success or failure counter
+	if success {
+		c.metricsCollector.IncrementCounter("plugin.calls.success", 1)
+		c.metricsCollector.SetLabels("plugin.calls.success", labels)
+	} else {
+		c.metricsCollector.IncrementCounter("plugin.calls.failure", 1)
+		c.metricsCollector.SetLabels("plugin.calls.failure", labels)
+	}
+
+	// Record duration histogram (in milliseconds)
+	c.metricsCollector.RecordHistogram("plugin.duration", float64(duration.Milliseconds()))
+	c.metricsCollector.SetLabels("plugin.duration", labels)
 }

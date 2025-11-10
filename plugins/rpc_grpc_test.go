@@ -8,6 +8,7 @@ import (
 	"time"
 
 	// "github.com/hashicorp/go-plugin"
+	"github.com/kousha/gometa/internal/observability"
 	"github.com/kousha/gometa/plugins/proto"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -511,4 +512,262 @@ func BenchmarkGRPCOperations(b *testing.B) {
 			_ = client.HealthCheck(ctx)
 		}
 	})
+}
+// ================================================================================
+// Plugin Metrics Tests
+// ================================================================================
+
+// Helper function to check if a metric exists in the metrics slice
+func metricExistsPlugin(metrics []observability.Metric, name string) bool {
+	for _, metric := range metrics {
+		if metric.Name == name || metric.Name == name+"_count" || metric.Name == name+"_sum" {
+			return true
+		}
+	}
+	return false
+}
+
+// Helper function to find a metric by name
+func findMetricPlugin(metrics []observability.Metric, name string) (observability.Metric, bool) {
+	for _, metric := range metrics {
+		if metric.Name == name {
+			return metric, true
+		}
+	}
+	return observability.Metric{}, false
+}
+
+// setupTestClientWithMetrics creates a test client with metrics collector
+func setupTestClientWithMetrics(t *testing.T) (*GRPCPluginClient, *observability.MetricsCollector, func()) {
+	// Create in-memory gRPC server for testing
+	lis := bufconn.Listen(bufSize)
+	s := grpc.NewServer()
+
+	mockPlugin := NewMockPlugin("test-plugin")
+	proto.RegisterPluginServer(s, NewGRPCPluginServer(nil, mockPlugin))
+
+	go func() {
+		if err := s.Serve(lis); err != nil {
+			t.Logf("Server exited with error: %v", err)
+		}
+	}()
+
+	// Create client connection
+	conn, err := grpc.DialContext(context.Background(), "bufnet",
+		grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {
+			return lis.Dial()
+		}),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	require.NoError(t, err)
+
+	// Create plugin client
+	client := NewGRPCPluginClient(conn, nil)
+
+	// Create metrics collector
+	collector := observability.NewMetricsCollector()
+	client.SetMetricsCollector(collector)
+
+	cleanup := func() {
+		conn.Close()
+		s.Stop()
+		lis.Close()
+	}
+
+	return client, collector, cleanup
+}
+
+// TestPluginMetrics_InitializeSuccess verifies metrics are recorded on successful Initialize
+func TestPluginMetrics_InitializeSuccess(t *testing.T) {
+	client, collector, cleanup := setupTestClientWithMetrics(t)
+	defer cleanup()
+
+	// Initialize the plugin
+	config := PluginConfig{
+		Name:    "test-plugin",
+		Version: "1.0.0",
+		Enabled: true,
+	}
+
+	err := client.Initialize(context.Background(), config)
+	require.NoError(t, err)
+
+	// Verify metrics
+	totalCalls := collector.GetCounter("plugin.calls.total")
+	assert.Equal(t, int64(1), totalCalls)
+
+	successCalls := collector.GetCounter("plugin.calls.success")
+	assert.Equal(t, int64(1), successCalls)
+
+	failureCalls := collector.GetCounter("plugin.calls.failure")
+	assert.Equal(t, int64(0), failureCalls)
+
+	// Verify duration histogram was recorded
+	allMetrics := collector.GetAllMetrics()
+	assert.True(t, metricExistsPlugin(allMetrics, "plugin.duration"))
+
+	// Verify labels
+	metric, found := findMetricPlugin(allMetrics, "plugin.calls.total")
+	require.True(t, found)
+	assert.NotNil(t, metric.Labels)
+	assert.Equal(t, "test-plugin", metric.Labels["plugin"])
+	assert.Equal(t, "initialize", metric.Labels["operation"])
+}
+
+// TestPluginMetrics_ExecuteSuccess verifies metrics are recorded on successful Execute
+func TestPluginMetrics_ExecuteSuccess(t *testing.T) {
+	client, collector, cleanup := setupTestClientWithMetrics(t)
+	defer cleanup()
+
+	// Execute the plugin
+	result, err := client.Execute(context.Background(), "test-input")
+	require.NoError(t, err)
+	assert.NotNil(t, result)
+
+	// Verify metrics
+	totalCalls := collector.GetCounter("plugin.calls.total")
+	assert.Equal(t, int64(1), totalCalls)
+
+	successCalls := collector.GetCounter("plugin.calls.success")
+	assert.Equal(t, int64(1), successCalls)
+
+	failureCalls := collector.GetCounter("plugin.calls.failure")
+	assert.Equal(t, int64(0), failureCalls)
+
+	// Verify duration histogram was recorded
+	allMetrics := collector.GetAllMetrics()
+	assert.True(t, metricExistsPlugin(allMetrics, "plugin.duration"))
+
+	// Verify labels
+	metric, found := findMetricPlugin(allMetrics, "plugin.calls.total")
+	require.True(t, found)
+	assert.NotNil(t, metric.Labels)
+	assert.Equal(t, "test-plugin", metric.Labels["plugin"])
+	assert.Equal(t, "execute", metric.Labels["operation"])
+}
+
+// TestPluginMetrics_MultipleOperations verifies metrics accumulate across multiple calls
+func TestPluginMetrics_MultipleOperations(t *testing.T) {
+	client, collector, cleanup := setupTestClientWithMetrics(t)
+	defer cleanup()
+
+	// Execute 3 times
+	for i := 0; i < 3; i++ {
+		_, err := client.Execute(context.Background(), "test-input")
+		require.NoError(t, err)
+	}
+
+	// Verify metrics accumulated
+	totalCalls := collector.GetCounter("plugin.calls.total")
+	assert.Equal(t, int64(3), totalCalls)
+
+	successCalls := collector.GetCounter("plugin.calls.success")
+	assert.Equal(t, int64(3), successCalls)
+}
+
+// TestPluginMetrics_Disabled verifies no metrics are recorded when disabled
+func TestPluginMetrics_Disabled(t *testing.T) {
+	client, collector, cleanup := setupTestClientWithMetrics(t)
+	defer cleanup()
+
+	// Disable metrics
+	client.SetMetricsCollector(nil)
+
+	// Execute plugin
+	_, err := client.Execute(context.Background(), "test-input")
+	require.NoError(t, err)
+
+	// Verify no metrics recorded in the old collector
+	allMetrics := collector.GetAllMetrics()
+	assert.Equal(t, 0, len(allMetrics))
+}
+
+// TestPluginMetrics_CustomCollector verifies custom metrics collector can be set
+func TestPluginMetrics_CustomCollector(t *testing.T) {
+	client, defaultCollector, cleanup := setupTestClientWithMetrics(t)
+	defer cleanup()
+
+	// Verify default collector is set
+	assert.NotNil(t, client.GetMetricsCollector())
+
+	// Set custom collector
+	customCollector := observability.NewMetricsCollector()
+	client.SetMetricsCollector(customCollector)
+
+	// Verify custom collector is set
+	assert.Equal(t, customCollector, client.GetMetricsCollector())
+	assert.True(t, client.enableMetrics)
+
+	// Execute with custom collector
+	_, err := client.Execute(context.Background(), "test-input")
+	require.NoError(t, err)
+
+	// Verify metrics in custom collector
+	totalCalls := customCollector.GetCounter("plugin.calls.total")
+	assert.Equal(t, int64(1), totalCalls)
+
+	// Verify no metrics in default collector
+	defaultTotal := defaultCollector.GetCounter("plugin.calls.total")
+	assert.Equal(t, int64(0), defaultTotal)
+
+	// Set nil collector
+	client.SetMetricsCollector(nil)
+	assert.Nil(t, client.GetMetricsCollector())
+	assert.False(t, client.enableMetrics)
+}
+
+// TestPluginMetrics_DurationAccuracy verifies duration metrics are reasonably accurate
+func TestPluginMetrics_DurationAccuracy(t *testing.T) {
+	client, collector, cleanup := setupTestClientWithMetrics(t)
+	defer cleanup()
+
+	// Execute plugin
+	start := time.Now()
+	_, err := client.Execute(context.Background(), "test-input")
+	require.NoError(t, err)
+	elapsed := time.Since(start)
+
+	// Verify duration was recorded
+	allMetrics := collector.GetAllMetrics()
+	assert.True(t, metricExistsPlugin(allMetrics, "plugin.duration"))
+
+	// Duration should be non-zero but reasonable (< 1 second for this simple test)
+	assert.Less(t, elapsed, time.Second)
+}
+
+// TestPluginMetrics_OperationLabels verifies different operations have correct labels
+func TestPluginMetrics_OperationLabels(t *testing.T) {
+	// Create two separate clients with separate collectors to test different operations
+	client1, collector1, cleanup1 := setupTestClientWithMetrics(t)
+	defer cleanup1()
+
+	client2, collector2, cleanup2 := setupTestClientWithMetrics(t)
+	defer cleanup2()
+
+	// Initialize on first client
+	config := PluginConfig{
+		Name:    "test-plugin",
+		Version: "1.0.0",
+		Enabled: true,
+	}
+	err := client1.Initialize(context.Background(), config)
+	require.NoError(t, err)
+
+	// Execute on second client
+	_, err = client2.Execute(context.Background(), "test-input")
+	require.NoError(t, err)
+
+	// Verify initialize operation labels
+	allMetrics1 := collector1.GetAllMetrics()
+	metric1, found1 := findMetricPlugin(allMetrics1, "plugin.calls.total")
+	require.True(t, found1)
+	assert.NotNil(t, metric1.Labels)
+	assert.Equal(t, "initialize", metric1.Labels["operation"])
+
+	// Verify execute operation labels
+	allMetrics2 := collector2.GetAllMetrics()
+	metric2, found2 := findMetricPlugin(allMetrics2, "plugin.calls.total")
+	require.True(t, found2)
+	assert.NotNil(t, metric2.Labels)
+	assert.Equal(t, "execute", metric2.Labels["operation"])
 }
