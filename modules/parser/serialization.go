@@ -3,6 +3,8 @@ package parser
 import (
 	"encoding/json"
 	"fmt"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // JSONFieldMetadata represents field in JSON format
@@ -51,11 +53,15 @@ type JSONStructMetadata struct {
 // ToJSON converts enriched struct to JSON structure
 func ToJSON(metadata *StructMetadata) (*JSONStructMetadata, error) {
 	if metadata == nil {
-		return nil, fmt.Errorf("metadata cannot be nil")
+		return nil, errors.NewInvalidInput("metadata", "cannot be nil").
+			WithModule("parser").
+			WithOperation("ToJSON")
 	}
 
 	if err := metadata.Validate(); err != nil {
-		return nil, fmt.Errorf("invalid metadata: %w", err)
+		return nil, errors.WrapInternal(err, "invalid metadata").
+			WithModule("parser").
+			WithOperation("ToJSON")
 	}
 
 	jsonMeta := &JSONStructMetadata{
@@ -147,7 +153,9 @@ func ToJSONString(metadata *StructMetadata) (string, error) {
 
 	bytes, err := json.Marshal(jsonMeta)
 	if err != nil {
-		return "", fmt.Errorf("failed to marshal JSON: %w", err)
+		return "", errors.WrapInternal(err, "failed to marshal JSON").
+			WithModule("parser").
+			WithOperation("ToJSONString")
 	}
 
 	return string(bytes), nil
@@ -162,7 +170,9 @@ func ToJSONBytes(metadata *StructMetadata) ([]byte, error) {
 
 	bytes, err := json.Marshal(jsonMeta)
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal JSON: %w", err)
+		return nil, errors.WrapInternal(err, "failed to marshal JSON").
+			WithModule("parser").
+			WithOperation("ToJSONBytes")
 	}
 
 	return bytes, nil
@@ -177,7 +187,9 @@ func ToJSONPretty(metadata *StructMetadata) (string, error) {
 
 	bytes, err := json.MarshalIndent(jsonMeta, "", "  ")
 	if err != nil {
-		return "", fmt.Errorf("failed to marshal JSON: %w", err)
+		return "", errors.WrapInternal(err, "failed to marshal JSON").
+			WithModule("parser").
+			WithOperation("ToJSONPretty")
 	}
 
 	return string(bytes), nil
@@ -186,13 +198,17 @@ func ToJSONPretty(metadata *StructMetadata) (string, error) {
 // FromJSON parses JSON back to JSONStructMetadata
 func FromJSON(jsonStr string) (*JSONStructMetadata, error) {
 	if jsonStr == "" {
-		return nil, fmt.Errorf("json string cannot be empty")
+		return nil, errors.NewInvalidInput("json string", "cannot be empty").
+			WithModule("parser").
+			WithOperation("FromJSON")
 	}
 
 	var jsonMeta JSONStructMetadata
 	err := json.Unmarshal([]byte(jsonStr), &jsonMeta)
 	if err != nil {
-		return nil, fmt.Errorf("failed to unmarshal JSON: %w", err)
+		return nil, errors.WrapInternal(err, "failed to unmarshal JSON").
+			WithModule("parser").
+			WithOperation("FromJSON")
 	}
 
 	return &jsonMeta, nil
@@ -203,15 +219,21 @@ func ValidateJSON(jsonBytes []byte) error {
 	var jsonMeta JSONStructMetadata
 	err := json.Unmarshal(jsonBytes, &jsonMeta)
 	if err != nil {
-		return fmt.Errorf("invalid JSON format: %w", err)
+		return errors.WrapInternal(err, "invalid JSON format").
+			WithModule("parser").
+			WithOperation("ValidateJSON")
 	}
 
 	// Validate required fields
 	if jsonMeta.StructName == "" {
-		return fmt.Errorf("struct_name is required")
+		return errors.NewInvalidInput("struct_name", "is required").
+			WithModule("parser").
+			WithOperation("ValidateJSON")
 	}
 	if jsonMeta.Package == "" {
-		return fmt.Errorf("package is required")
+		return errors.NewInvalidInput("package", "is required").
+			WithModule("parser").
+			WithOperation("ValidateJSON")
 	}
 
 	return nil
@@ -224,28 +246,49 @@ func ValidateJSONSchema(data interface{}) error {
 
 	jsonMeta, ok := data.(*JSONStructMetadata)
 	if !ok {
-		return fmt.Errorf("data must be *JSONStructMetadata")
+		return errors.NewInvalidInput("data", "must be *JSONStructMetadata").
+			WithModule("parser").
+			WithOperation("ValidateJSONSchema")
 	}
 
 	if jsonMeta.StructName == "" {
-		return fmt.Errorf("struct_name is required")
+		return errors.NewInvalidInput("struct_name", "is required").
+			WithModule("parser").
+			WithOperation("ValidateJSONSchema")
 	}
 	if jsonMeta.Package == "" {
-		return fmt.Errorf("package is required")
+		return errors.NewInvalidInput("package", "is required").
+			WithModule("parser").
+			WithOperation("ValidateJSONSchema")
 	}
 
 	for i, field := range jsonMeta.Fields {
 		if field.Name == "" {
-			return fmt.Errorf("field %d: name is required", i)
+			return errors.NewInvalidInput("field name", fmt.Sprintf("field %d: name is required", i)).
+				WithContext("field_index", i).
+				WithModule("parser").
+				WithOperation("ValidateJSONSchema")
 		}
 		if field.Type == "" {
-			return fmt.Errorf("field %d: type is required", i)
+			return errors.NewInvalidInput("field type", fmt.Sprintf("field %d: type is required", i)).
+				WithContext("field_index", i).
+				WithContext("field_name", field.Name).
+				WithModule("parser").
+				WithOperation("ValidateJSONSchema")
 		}
 		if field.TypeClassification == "" {
-			return fmt.Errorf("field %d: type_classification is required", i)
+			return errors.NewInvalidInput("type_classification", fmt.Sprintf("field %d: type_classification is required", i)).
+				WithContext("field_index", i).
+				WithContext("field_name", field.Name).
+				WithModule("parser").
+				WithOperation("ValidateJSONSchema")
 		}
 		if field.Cardinality == "" {
-			return fmt.Errorf("field %d: cardinality is required", i)
+			return errors.NewInvalidInput("cardinality", fmt.Sprintf("field %d: cardinality is required", i)).
+				WithContext("field_index", i).
+				WithContext("field_name", field.Name).
+				WithModule("parser").
+				WithOperation("ValidateJSONSchema")
 		}
 	}
 
@@ -261,10 +304,14 @@ func (jm *JSONStructMetadata) String() string {
 // Validate checks JSONStructMetadata validity
 func (jm *JSONStructMetadata) Validate() error {
 	if jm.StructName == "" {
-		return fmt.Errorf("struct_name cannot be empty")
+		return errors.NewInvalidInput("struct_name", "cannot be empty").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if jm.Package == "" {
-		return fmt.Errorf("package cannot be empty")
+		return errors.NewInvalidInput("package", "cannot be empty").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if jm.Fields == nil {
 		jm.Fields = make([]*JSONFieldMetadata, 0)
@@ -284,16 +331,28 @@ func (jf *JSONFieldMetadata) String() string {
 // Validate checks JSONFieldMetadata validity
 func (jf *JSONFieldMetadata) Validate() error {
 	if jf.Name == "" && !jf.Embedded {
-		return fmt.Errorf("name cannot be empty for non-embedded field")
+		return errors.NewInvalidInput("field name", "cannot be empty for non-embedded field").
+			WithContext("embedded", jf.Embedded).
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if jf.Type == "" {
-		return fmt.Errorf("type cannot be empty")
+		return errors.NewInvalidInput("field type", "cannot be empty").
+			WithContext("field_name", jf.Name).
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if jf.TypeClassification == "" {
-		return fmt.Errorf("type_classification cannot be empty")
+		return errors.NewInvalidInput("type_classification", "cannot be empty").
+			WithContext("field_name", jf.Name).
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if jf.Cardinality == "" {
-		return fmt.Errorf("cardinality cannot be empty")
+		return errors.NewInvalidInput("cardinality", "cannot be empty").
+			WithContext("field_name", jf.Name).
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	return nil
 }

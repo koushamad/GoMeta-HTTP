@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // TagParser handles struct tag parsing and validation
@@ -71,7 +73,10 @@ func ParseTagString(tagStr string) (map[string]*TagInfo, error) {
 
 		tagInfo, err := ParseSingleTag(key, value)
 		if err != nil {
-			return nil, fmt.Errorf("failed to parse tag '%s': %w", key, err)
+			return nil, errors.WrapInternal(err, "failed to parse tag").
+				WithContext("tag_key", key).
+				WithModule("parser").
+				WithOperation("ParseTagString")
 		}
 
 		result[key] = tagInfo
@@ -85,7 +90,9 @@ func ParseTagString(tagStr string) (map[string]*TagInfo, error) {
 // Output: TagInfo with parsed options
 func ParseSingleTag(key, value string) (*TagInfo, error) {
 	if key == "" {
-		return nil, fmt.Errorf("tag key cannot be empty")
+		return nil, errors.NewInvalidInput("tag key", "cannot be empty").
+			WithModule("parser").
+			WithOperation("ParseSingleTag")
 	}
 
 	info := &TagInfo{
@@ -118,12 +125,18 @@ func ParseSingleTag(key, value string) (*TagInfo, error) {
 // ValidateTag validates tag syntax and semantics
 func ValidateTag(key, value string) error {
 	if key == "" {
-		return fmt.Errorf("tag key cannot be empty")
+		return errors.NewInvalidInput("tag key", "cannot be empty").
+			WithModule("parser").
+			WithOperation("ValidateTag")
 	}
 
 	// Check for common syntax errors
 	if strings.Contains(value, "\"") {
-		return fmt.Errorf("tag value contains quotes: %s", value)
+		return errors.NewInvalidInput("tag value", fmt.Sprintf("contains quotes: %s", value)).
+			WithContext("tag_key", key).
+			WithContext("tag_value", value).
+			WithModule("parser").
+			WithOperation("ValidateTag")
 	}
 
 	// Validate specific tag formats
@@ -154,14 +167,20 @@ func validateJSONTag(value string) error {
 
 	// Field name validation
 	if fieldName != "" && !isValidJSONFieldName(fieldName) {
-		return fmt.Errorf("invalid json field name: %s", fieldName)
+		return errors.NewInvalidInput("json field name", fieldName).
+			WithContext("field_name", fieldName).
+			WithModule("parser").
+			WithOperation("validateJSONTag")
 	}
 
 	// Validate flags
 	for i := 1; i < len(parts); i++ {
 		flag := strings.TrimSpace(parts[i])
 		if !isValidJSONFlag(flag) {
-			return fmt.Errorf("invalid json flag: %s", flag)
+			return errors.NewInvalidInput("json flag", flag).
+				WithContext("flag", flag).
+				WithModule("parser").
+				WithOperation("validateJSONTag")
 		}
 	}
 
@@ -171,7 +190,9 @@ func validateJSONTag(value string) error {
 // validateDBTag validates database tag syntax
 func validateDBTag(value string) error {
 	if value == "" {
-		return fmt.Errorf("db tag cannot be empty")
+		return errors.NewInvalidInput("db tag", "cannot be empty").
+			WithModule("parser").
+			WithOperation("validateDBTag")
 	}
 
 	if value == "-" {
@@ -183,7 +204,10 @@ func validateDBTag(value string) error {
 	columnName := parts[0]
 
 	if !isValidIdentifier(columnName) {
-		return fmt.Errorf("invalid database column name: %s", columnName)
+		return errors.NewInvalidInput("database column name", columnName).
+			WithContext("column_name", columnName).
+			WithModule("parser").
+			WithOperation("validateDBTag")
 	}
 
 	return nil
@@ -209,7 +233,10 @@ func validateValidateTag(value string) error {
 
 		// Check if it's a known validation rule
 		if !isValidValidationRule(rule) {
-			return fmt.Errorf("unknown validation rule: %s", rule)
+			return errors.NewInvalidInput("validation rule", rule).
+				WithContext("rule", rule).
+				WithModule("parser").
+				WithOperation("validateValidateTag")
 		}
 	}
 
@@ -392,7 +419,9 @@ func (ti *TagInfo) String() string {
 // Validate checks TagInfo validity
 func (ti *TagInfo) Validate() error {
 	if ti.Key == "" {
-		return fmt.Errorf("tag key cannot be empty")
+		return errors.NewInvalidInput("tag key", "cannot be empty").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	return nil
 }

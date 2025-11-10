@@ -1,13 +1,14 @@
 package parser
 
 import (
-	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/ioutil"
 	"os"
 	"path/filepath"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // ASTParser is the main parser implementation
@@ -27,19 +28,26 @@ func NewASTParser() *ASTParser {
 func (p *ASTParser) ParseFile(path string) (*ast.File, error) {
 	// Check file exists
 	if _, err := os.Stat(path); err != nil {
-		return nil, fmt.Errorf("failed to read file '%s': %w", path, err)
+		return nil, errors.WrapFileSystem(err, "stat", path).
+			WithModule("parser").
+			WithOperation("ParseFile")
 	}
 
 	// Read file content
 	src, err := ioutil.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read file '%s': %w", path, err)
+		return nil, errors.WrapFileSystem(err, "read", path).
+			WithModule("parser").
+			WithOperation("ParseFile")
 	}
 
 	// Parse file
 	file, err := parser.ParseFile(p.fileSet, path, src, parser.ParseComments)
 	if err != nil {
-		return nil, fmt.Errorf("syntax error in '%s': %w", path, err)
+		return nil, errors.WrapInternal(err, "syntax error in file").
+			WithContext("file", path).
+			WithModule("parser").
+			WithOperation("ParseFile")
 	}
 
 	return file, nil
@@ -49,13 +57,17 @@ func (p *ASTParser) ParseFile(path string) (*ast.File, error) {
 func (p *ASTParser) ParsePackage(dir string) ([]*ast.File, error) {
 	// Check directory exists
 	if _, err := os.Stat(dir); err != nil {
-		return nil, fmt.Errorf("failed to read directory '%s': %w", dir, err)
+		return nil, errors.WrapFileSystem(err, "stat", dir).
+			WithModule("parser").
+			WithOperation("ParsePackage")
 	}
 
 	// List Go files
 	entries, err := ioutil.ReadDir(dir)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read directory '%s': %w", dir, err)
+		return nil, errors.WrapFileSystem(err, "read directory", dir).
+			WithModule("parser").
+			WithOperation("ParsePackage")
 	}
 
 	var files []*ast.File
