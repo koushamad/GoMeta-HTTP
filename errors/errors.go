@@ -15,8 +15,9 @@ type Error struct {
 	recoverable bool
 }
 
-// Ensure Error implements error interface
+// Ensure Error implements required interfaces at compile time
 var _ error = (*Error)(nil)
+var _ CoreError = (*Error)(nil)
 var _ ErrorWithContext = (*Error)(nil)
 
 // Error implements the error interface
@@ -45,6 +46,13 @@ func (e *Error) Is(target error) bool {
 // Code returns the error code
 func (e *Error) Code() ErrorCode {
 	return e.code
+}
+
+// Message returns the human-readable error message without error code prefix
+// This implements the CoreError interface and provides clean error messages
+// for display to users or structured logging where code is shown separately.
+func (e *Error) Message() string {
+	return e.message
 }
 
 // Category returns the error category

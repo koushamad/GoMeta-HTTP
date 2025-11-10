@@ -645,3 +645,268 @@ func TestWrapWithNilCause(t *testing.T) {
 func contains(s, substr string) bool {
 	return strings.Contains(s, substr)
 }
+
+// TestCoreErrorInterface tests that Error implements CoreError interface
+func TestCoreErrorInterface(t *testing.T) {
+	// Create a test error
+	err := NewInvalidConfig("test config error")
+
+	// Verify it implements CoreError interface
+	var coreErr CoreError
+	var ok bool
+	coreErr, ok = err.(CoreError)
+	if !ok {
+		t.Fatal("Error should implement CoreError interface")
+	}
+
+	// Test Error() method (standard Go error)
+	errorStr := coreErr.Error()
+	if errorStr == "" {
+		t.Error("Error() should return non-empty string")
+	}
+	if !contains(errorStr, "ERR_INVALID_CONFIG") {
+		t.Error("Error() should contain error code")
+	}
+	if !contains(errorStr, "test config error") {
+		t.Error("Error() should contain message")
+	}
+
+	// Test Code() method
+	code := coreErr.Code()
+	if code != ErrCodeInvalidConfig {
+		t.Errorf("Code() expected %s, got %s", ErrCodeInvalidConfig, code)
+	}
+
+	// Test Message() method
+	message := coreErr.Message()
+	if message != "test config error" {
+		t.Errorf("Message() expected 'test config error', got '%s'", message)
+	}
+
+	// Test Unwrap() method (should return nil for error without cause)
+	unwrapped := coreErr.Unwrap()
+	if unwrapped != nil {
+		t.Error("Unwrap() should return nil for error without cause")
+	}
+}
+
+// TestCoreErrorMessage tests the Message() method specifically
+func TestCoreErrorMessage(t *testing.T) {
+	tests := []struct {
+		name            string
+		err             error
+		expectedMessage string
+	}{
+		{
+			name:            "InvalidConfig",
+			err:             NewInvalidConfig("invalid database configuration"),
+			expectedMessage: "invalid database configuration",
+		},
+		{
+			name:            "ModuleNotFound",
+			err:             NewModuleNotFound("parser"),
+			expectedMessage: "module 'parser' not found",
+		},
+		{
+			name:            "NotFound",
+			err:             NewNotFound("User", "123"),
+			expectedMessage: "User '123' not found",
+		},
+		{
+			name:            "InvalidInput",
+			err:             NewInvalidInput("email", "invalid format"),
+			expectedMessage: "invalid input: email (invalid format)",
+		},
+		{
+			name:            "Internal",
+			err:             NewInternal("unexpected state"),
+			expectedMessage: "unexpected state",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			coreErr, ok := tt.err.(CoreError)
+			if !ok {
+				t.Fatal("error should implement CoreError")
+			}
+
+			message := coreErr.Message()
+			if message != tt.expectedMessage {
+				t.Errorf("Message() expected '%s', got '%s'", tt.expectedMessage, message)
+			}
+
+			// Verify Message() returns clean message without error code prefix
+			if contains(message, "ERR_") {
+				t.Error("Message() should not contain error code prefix")
+			}
+		})
+	}
+}
+
+// TestCoreErrorUnwrap tests the Unwrap() method with error chains
+func TestCoreErrorUnwrap(t *testing.T) {
+	// Test with wrapped error
+	cause := fmt.Errorf("original cause")
+	wrappedErr := WrapInvalidConfig(cause, "configuration parsing failed")
+
+	coreErr, ok := wrappedErr.(CoreError)
+	if !ok {
+		t.Fatal("wrapped error should implement CoreError")
+	}
+
+	// Test Unwrap() returns the cause
+	unwrapped := coreErr.Unwrap()
+	if unwrapped != cause {
+		t.Errorf("Unwrap() should return original cause, got %v", unwrapped)
+	}
+
+	// Test with error without cause
+	simpleErr := NewInvalidConfig("simple error")
+	coreErr2, ok := simpleErr.(CoreError)
+	if !ok {
+		t.Fatal("simple error should implement CoreError")
+	}
+
+	unwrapped2 := coreErr2.Unwrap()
+	if unwrapped2 != nil {
+		t.Error("Unwrap() should return nil for error without cause")
+	}
+}
+
+// TestCoreErrorCode tests the Code() method across error types
+func TestCoreErrorCode(t *testing.T) {
+	tests := []struct {
+		name         string
+		err          error
+		expectedCode ErrorCode
+	}{
+		{"InvalidConfig", NewInvalidConfig("test"), ErrCodeInvalidConfig},
+		{"ModuleNotFound", NewModuleNotFound("test"), ErrCodeModuleNotFound},
+		{"ModuleLoadFailed", NewModuleLoadFailed("test", "reason"), ErrCodeModuleLoadFailed},
+		{"NotFound", NewNotFound("type", "id"), ErrCodeNotFound},
+		{"InvalidInput", NewInvalidInput("field", "reason"), ErrCodeInvalidInput},
+		{"Internal", NewInternal("test"), ErrCodeInternal},
+		{"Database", NewDatabase("op", "test"), ErrCodeDatabase},
+		{"FileSystem", NewFileSystem("read", "/path", "test"), ErrCodeFileSystem},
+		{"Unauthorized", NewUnauthorized("resource"), ErrCodeUnauthorized},
+		{"DependencyFailed", NewDependencyFailed("dep", "reason"), ErrCodeDependencyFailed},
+		{"CircularDependency", NewCircularDependency([]string{"a", "b"}), ErrCodeCircularDep},
+		{"ValidationFailed", NewValidationFailed("entity", "reason"), ErrCodeValidationFailed},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			coreErr, ok := tt.err.(CoreError)
+			if !ok {
+				t.Fatal("error should implement CoreError interface")
+			}
+
+			code := coreErr.Code()
+			if code != tt.expectedCode {
+				t.Errorf("Code() expected %s, got %s", tt.expectedCode, code)
+			}
+		})
+	}
+}
+
+// TestCoreErrorInterfaceHierarchy tests the interface hierarchy
+func TestCoreErrorInterfaceHierarchy(t *testing.T) {
+	err := NewInvalidConfig("test")
+
+	// Should implement error interface (Go standard)
+	var stdErr error
+	stdErr, ok := err.(error)
+	if !ok {
+		t.Fatal("should implement error interface")
+	}
+	if stdErr.Error() == "" {
+		t.Error("Error() should return non-empty string")
+	}
+
+	// Should implement CoreError interface
+	var coreErr CoreError
+	coreErr, ok = err.(CoreError)
+	if !ok {
+		t.Fatal("should implement CoreError interface")
+	}
+	if coreErr.Code() == "" {
+		t.Error("Code() should return non-empty code")
+	}
+
+	// Should implement ErrorWithContext interface (extends CoreError)
+	var ctxErr ErrorWithContext
+	ctxErr, ok = err.(ErrorWithContext)
+	if !ok {
+		t.Fatal("should implement ErrorWithContext interface")
+	}
+
+	// ErrorWithContext extends CoreError, so should have all CoreError methods
+	if ctxErr.Code() != coreErr.Code() {
+		t.Error("ErrorWithContext.Code() should match CoreError.Code()")
+	}
+	if ctxErr.Message() != coreErr.Message() {
+		t.Error("ErrorWithContext.Message() should match CoreError.Message()")
+	}
+
+	// ErrorWithContext adds additional methods
+	category := ctxErr.Category()
+	if category == "" {
+		t.Error("Category() should return non-empty category")
+	}
+
+	recovery := ctxErr.Recovery()
+	if recovery == "" {
+		t.Error("Recovery() should return non-empty suggestion")
+	}
+}
+
+// TestCoreErrorWithErrorsIsAndAs tests compatibility with errors.Is and errors.As
+func TestCoreErrorWithErrorsIsAndAs(t *testing.T) {
+	// Create error chain
+	cause := fmt.Errorf("connection refused")
+	dbErr := WrapDatabase(cause, "query")
+	depErr := WrapDependencyFailed(dbErr, "database")
+
+	// Test errors.Is for matching error codes
+	target := NewDependencyFailed("any", "any")
+	if !errors.Is(depErr, target) {
+		t.Error("errors.Is should work with CoreError errors")
+	}
+
+	// Test errors.Unwrap chain
+	unwrapped := errors.Unwrap(depErr)
+	if unwrapped == nil {
+		t.Fatal("errors.Unwrap should work with CoreError")
+	}
+
+	// Verify unwrapped is the database error
+	if Code(unwrapped) != ErrCodeDatabase {
+		t.Error("unwrapped error should be database error")
+	}
+
+	// Test errors.As for type assertion
+	var coreErr CoreError
+	if !errors.As(depErr, &coreErr) {
+		t.Fatal("errors.As should work with CoreError interface")
+	}
+
+	if coreErr.Code() != ErrCodeDependencyFailed {
+		t.Error("errors.As should extract correct error type")
+	}
+}
+
+// TestCoreErrorCompilationCheck ensures Error type satisfies CoreError at compile time
+func TestCoreErrorCompilationCheck(t *testing.T) {
+	// This test verifies that the compile-time check works
+	// The actual check is in errors.go: var _ CoreError = (*Error)(nil)
+	// If Error doesn't implement CoreError, this won't compile
+
+	err := NewInvalidConfig("test")
+
+	// Runtime check for additional validation
+	_, ok := err.(CoreError)
+	if !ok {
+		t.Fatal("Error type must implement CoreError interface")
+	}
+}

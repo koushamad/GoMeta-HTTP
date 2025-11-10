@@ -51,14 +51,67 @@ const (
 	SuggestionLog RecoverySuggestion = "log"
 )
 
-// ErrorWithContext represents an error that can carry contextual information
-type ErrorWithContext interface {
-	error
+// CoreError is the fundamental error interface for GoMeta.
+// All GoMeta errors must implement this interface to ensure consistent error handling
+// across the framework. It provides the minimum set of methods needed for robust
+// error diagnostics and error chain support.
+//
+// This interface extends the standard Go error interface with:
+//   - Code(): Machine-readable error code for programmatic error handling
+//   - Message(): Human-readable error message without error code prefix
+//   - Unwrap(): Error chain support for error wrapping (errors.Is/As compatibility)
+//
+// Example implementation:
+//
+//	type MyError struct {
+//	    code    ErrorCode
+//	    message string
+//	    cause   error
+//	}
+//
+//	func (e *MyError) Error() string { return fmt.Sprintf("%s: %s", e.code, e.message) }
+//	func (e *MyError) Code() ErrorCode { return e.code }
+//	func (e *MyError) Message() string { return e.message }
+//	func (e *MyError) Unwrap() error { return e.cause }
+type CoreError interface {
+	error // Standard Go error interface (provides Error() string method)
+
+	// Code returns the machine-readable error code for programmatic handling.
+	// Error codes allow callers to identify specific error types without
+	// relying on error message string matching.
 	Code() ErrorCode
+
+	// Message returns the human-readable error message without any formatting
+	// or error code prefix. This is useful for displaying clean error messages
+	// to end users or in logs where the code is displayed separately.
+	Message() string
+
+	// Unwrap returns the wrapped error (if any) to support error chains.
+	// This enables compatibility with Go 1.13+ error wrapping and allows
+	// errors.Is() and errors.As() to work correctly with GoMeta errors.
+	// Returns nil if this error does not wrap another error.
+	Unwrap() error
+}
+
+// ErrorWithContext represents an error that can carry contextual information
+// beyond the core error data. This extends CoreError with additional methods
+// for error categorization, recovery suggestions, and dynamic context.
+type ErrorWithContext interface {
+	CoreError // Extends CoreError with core error methods
+
+	// Category returns the category of this error for classification
 	Category() ErrorCategory
+
+	// Cause returns the wrapped error (alias for Unwrap for backwards compatibility)
 	Cause() error
+
+	// Context returns the contextual data associated with this error
 	Context() map[string]interface{}
+
+	// WithContext adds contextual information to the error
 	WithContext(key string, value interface{}) ErrorWithContext
+
+	// Recovery returns the suggested recovery strategy for this error
 	Recovery() RecoverySuggestion
 }
 
