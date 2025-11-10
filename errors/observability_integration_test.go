@@ -2,6 +2,7 @@ package errors
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -409,9 +410,9 @@ func TestGlobalIntegration(t *testing.T) {
 // TestClassifyError verifies error classification.
 func TestClassifyError(t *testing.T) {
 	tests := []struct {
-		name          string
-		err           error
-		expectedType  string
+		name         string
+		err          error
+		expectedType string
 	}{
 		{"InvalidConfigError", NewInvalidConfig("test"), "invalid_config"},
 		{"ModuleNotFoundError", NewModuleNotFound("test"), "module_not_found"},
@@ -506,5 +507,44 @@ func BenchmarkTrackErrorWithTrace(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		integration.TrackError(ctx, err)
+	}
+}
+
+// TestClassifyError_WrappedErrors verifies error classification with wrapped errors.
+func TestClassifyError_WrappedErrors(t *testing.T) {
+	tests := []struct {
+		name     string
+		err      error
+		expected string
+	}{
+		{
+			name:     "wrapped invalid_config",
+			err:      fmt.Errorf("module 'test' process: %w", NewInvalidConfig("test config error")),
+			expected: "invalid_config",
+		},
+		{
+			name:     "wrapped internal_error",
+			err:      fmt.Errorf("module 'test' process: %w", NewInternal("test internal error")),
+			expected: "internal_error",
+		},
+		{
+			name:     "double wrapped invalid_config",
+			err:      fmt.Errorf("outer: %w", fmt.Errorf("module 'test' process: %w", NewInvalidConfig("test"))),
+			expected: "invalid_config",
+		},
+		{
+			name:     "wrapped invalid_input with nested invalid_config",
+			err:      NewInvalidInput("field", fmt.Sprintf("%v", NewInvalidConfig("nested"))),
+			expected: "invalid_input", // String conversion breaks chain
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := classifyError(tt.err)
+			if result != tt.expected {
+				t.Errorf("expected %s, got %s", tt.expected, result)
+			}
+		})
 	}
 }

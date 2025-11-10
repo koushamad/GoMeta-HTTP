@@ -38,9 +38,9 @@ func TestContextErrorImplementsCoreError(t *testing.T) {
 
 func TestContextErrorHelperFunctions(t *testing.T) {
 	tests := []struct {
-		name        string
-		createFunc  func() *ContextError
-		expectedOp  ContextOperation
+		name         string
+		createFunc   func() *ContextError
+		expectedOp   ContextOperation
 		expectedType ContextErrorType
 	}{
 		{

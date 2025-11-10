@@ -13,15 +13,15 @@ import (
 
 // mockModule is a test module implementation
 type mockModuleObservability struct {
-	name         string
-	dependencies []string
-	priority     int
-	initCalled   bool
-	processCalled bool
+	name           string
+	dependencies   []string
+	priority       int
+	initCalled     bool
+	processCalled  bool
 	shutdownCalled bool
-	initError    error
-	processError error
-	shutdownError error
+	initError      error
+	processError   error
+	shutdownError  error
 }
 
 func newMockModuleObservability(name string) *mockModuleObservability {

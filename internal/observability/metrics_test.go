@@ -158,9 +158,9 @@ func TestRecordHistogramBuckets(t *testing.T) {
 	collector := NewMetricsCollector()
 
 	// Record values that should fall into different buckets
-	collector.RecordHistogram("test.histogram", 0.5)  // <= 1
-	collector.RecordHistogram("test.histogram", 7.0)  // <= 10
-	collector.RecordHistogram("test.histogram", 75.0) // <= 100
+	collector.RecordHistogram("test.histogram", 0.5)   // <= 1
+	collector.RecordHistogram("test.histogram", 7.0)   // <= 10
+	collector.RecordHistogram("test.histogram", 75.0)  // <= 100
 	collector.RecordHistogram("test.histogram", 500.0) // <= 500
 
 	collector.mu.RLock()

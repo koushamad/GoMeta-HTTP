@@ -83,19 +83,19 @@ func DefaultSamplingConfig() SamplingConfig {
 		FirstN:        100,
 		EveryNth:      100,
 		WindowSize:    time.Minute,
-		MinSampleRate: 0.01,  // 1%
-		MaxSampleRate: 1.0,   // 100%
+		MinSampleRate: 0.01, // 1%
+		MaxSampleRate: 1.0,  // 100%
 	}
 }
 
 // errorCounter tracks error occurrences for sampling.
 type errorCounter struct {
-	mu              sync.Mutex
-	count           int64         // Total occurrences
-	lastLog         time.Time     // Last time this error was logged
-	windowStart     time.Time     // Start of current window
-	windowCount     int64         // Count in current window
-	currentRate     float64       // Current sampling rate (for adaptive)
+	mu          sync.Mutex
+	count       int64     // Total occurrences
+	lastLog     time.Time // Last time this error was logged
+	windowStart time.Time // Start of current window
+	windowCount int64     // Count in current window
+	currentRate float64   // Current sampling rate (for adaptive)
 }
 
 // NewErrorSampler creates a new ErrorSampler with the given configuration.

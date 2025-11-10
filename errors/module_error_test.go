@@ -93,8 +93,8 @@ func TestModuleErrorImplementsErrorWithContext(t *testing.T) {
 // TestModuleErrorFormatting tests error message formatting
 func TestModuleErrorFormatting(t *testing.T) {
 	tests := []struct {
-		name         string
-		err          *ModuleError
+		name          string
+		err           *ModuleError
 		expectedParts []string
 	}{
 		{

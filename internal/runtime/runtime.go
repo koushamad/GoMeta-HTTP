@@ -188,7 +188,7 @@ func NewRuntime(config *internalconfig.Config) *Runtime {
 		collectErrors:         false, // Default: fail-fast
 		errors:                make([]error, 0),
 		metricsCollector:      metricsCollector,
-		enableMetrics:         true,              // Enable metrics by default
+		enableMetrics:         true, // Enable metrics by default
 		performanceTracker:    performanceTracker,
 		errorIntegration:      errorIntegration,
 	}

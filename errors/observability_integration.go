@@ -6,6 +6,7 @@ package errors
 
 import (
 	"context"
+	stdErrors "errors"
 	"fmt"
 	"sync"
 	"time"
@@ -116,44 +117,78 @@ func (o *ObservabilityIntegration) TrackError(ctx context.Context, err error) {
 }
 
 // classifyError determines the error type/category.
+//
+// This function unwraps errors to find the underlying CoreError for accurate classification.
+// This is important because errors may be wrapped multiple times (e.g., by executor),
+// and we want to classify based on the root cause, not the wrapper.
 func classifyError(err error) string {
-	// Check if error implements CoreError interface
-	if coreErr, ok := err.(CoreError); ok {
-		code := coreErr.Code()
+	// First, try to find the most specific CoreError by unwrapping
+	// This handles cases where errors are wrapped by executor or other layers
+	var mostSpecificCode string
+	current := err
 
-		// Map error codes to classification strings
-		switch code {
-		case ErrCodeInvalidConfig:
-			return "invalid_config"
-		case ErrCodeModuleNotFound:
-			return "module_not_found"
-		case ErrCodeModuleLoadFailed:
-			return "module_load_failed"
-		case ErrCodeNotFound:
-			return "not_found"
-		case ErrCodeInvalidInput:
-			return "invalid_input"
-		case ErrCodeInternal:
-			return "internal_error"
-		case ErrCodeDatabase:
-			return "database_error"
-		case ErrCodeFileSystem:
-			return "filesystem_error"
-		case ErrCodeUnauthorized:
-			return "unauthorized"
-		case ErrCodeDependencyFailed:
-			return "dependency_failed"
-		case ErrCodeCircularDep:
-			return "circular_dependency"
-		case ErrCodeValidationFailed:
-			return "validation_error"
-		case ErrCodeCircuitOpen:
-			return "circuit_open"
-		case ErrCodeRetryExhausted:
-			return "retry_exhausted"
-		default:
-			return string(code)
+	for current != nil {
+		if coreErr, ok := current.(CoreError); ok {
+			code := coreErr.Code()
+
+			// Map error codes to classification strings
+			var classification string
+			switch code {
+			case ErrCodeInvalidConfig:
+				classification = "invalid_config"
+			case ErrCodeModuleNotFound:
+				classification = "module_not_found"
+			case ErrCodeModuleLoadFailed:
+				classification = "module_load_failed"
+			case ErrCodeNotFound:
+				classification = "not_found"
+			case ErrCodeInvalidInput:
+				classification = "invalid_input"
+			case ErrCodeInternal:
+				classification = "internal_error"
+			case ErrCodeDatabase:
+				classification = "database_error"
+			case ErrCodeFileSystem:
+				classification = "filesystem_error"
+			case ErrCodeUnauthorized:
+				classification = "unauthorized"
+			case ErrCodeDependencyFailed:
+				classification = "dependency_failed"
+			case ErrCodeCircularDep:
+				classification = "circular_dependency"
+			case ErrCodeValidationFailed:
+				classification = "validation_error"
+			case ErrCodeCircuitOpen:
+				classification = "circuit_open"
+			case ErrCodeRetryExhausted:
+				classification = "retry_exhausted"
+			default:
+				classification = string(code)
+			}
+
+			// If this is not a wrapper error (InvalidInput), use it immediately
+			// InvalidInput is commonly used by executor to wrap other errors
+			if code != ErrCodeInvalidInput {
+				return classification
+			}
+
+			// Store InvalidInput as fallback but keep unwrapping
+			if mostSpecificCode == "" {
+				mostSpecificCode = classification
+			}
 		}
+
+		// Try to unwrap
+		unwrapped := stdErrors.Unwrap(current)
+		if unwrapped == nil {
+			break
+		}
+		current = unwrapped
+	}
+
+	// Return the most specific classification found, or "unknown_error"
+	if mostSpecificCode != "" {
+		return mostSpecificCode
 	}
 
 	return "unknown_error"
