@@ -1,7 +1,7 @@
 package template
 
 import (
-	"fmt"
+	"github.com/kousha/gometa/errors"
 )
 
 // BuiltinTemplates contains predefined templates for common code generation tasks
@@ -794,11 +794,18 @@ func RegisterBuiltinTemplates(registry *Registry) error {
 		category := categories[name]
 		if category != "" {
 			if err := registry.RegisterWithCategory(name, content, category); err != nil {
-				return fmt.Errorf("failed to register builtin template '%s': %w", name, err)
+				return errors.WrapInternal(err, "failed to register builtin template").
+					WithContext("template_name", name).
+					WithContext("category", category).
+					WithModule("template").
+					WithOperation("RegisterBuiltinTemplates")
 			}
 		} else {
 			if err := registry.Register(name, content); err != nil {
-				return fmt.Errorf("failed to register builtin template '%s': %w", name, err)
+				return errors.WrapInternal(err, "failed to register builtin template").
+					WithContext("template_name", name).
+					WithModule("template").
+					WithOperation("RegisterBuiltinTemplates")
 			}
 		}
 	}

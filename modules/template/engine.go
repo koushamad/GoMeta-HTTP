@@ -2,9 +2,10 @@ package template
 
 import (
 	"bytes"
-	"fmt"
 	"io"
 	"text/template"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // Engine is the core template engine using text/template
@@ -28,10 +29,15 @@ func NewEngine() *Engine {
 // RegisterFunction registers a single custom function
 func (e *Engine) RegisterFunction(name string, fn interface{}) error {
 	if name == "" {
-		return fmt.Errorf("function name cannot be empty")
+		return errors.NewInvalidInput("function name", "cannot be empty").
+			WithModule("template").
+			WithOperation("RegisterFunction")
 	}
 	if fn == nil {
-		return fmt.Errorf("function cannot be nil")
+		return errors.NewInvalidInput("function", "cannot be nil").
+			WithContext("function_name", name).
+			WithModule("template").
+			WithOperation("RegisterFunction")
 	}
 
 	e.funcMap[name] = fn
@@ -45,15 +51,22 @@ func (e *Engine) RegisterFunction(name string, fn interface{}) error {
 // RegisterFunctions registers multiple custom functions
 func (e *Engine) RegisterFunctions(funcs template.FuncMap) error {
 	if funcs == nil {
-		return fmt.Errorf("function map cannot be nil")
+		return errors.NewInvalidInput("function map", "cannot be nil").
+			WithModule("template").
+			WithOperation("RegisterFunctions")
 	}
 
 	for name, fn := range funcs {
 		if name == "" {
-			return fmt.Errorf("function name cannot be empty")
+			return errors.NewInvalidInput("function name", "cannot be empty").
+				WithModule("template").
+				WithOperation("RegisterFunctions")
 		}
 		if fn == nil {
-			return fmt.Errorf("function cannot be nil")
+			return errors.NewInvalidInput("function", "cannot be nil").
+				WithContext("function_name", name).
+				WithModule("template").
+				WithOperation("RegisterFunctions")
 		}
 		e.funcMap[name] = fn
 	}
@@ -67,15 +80,23 @@ func (e *Engine) RegisterFunctions(funcs template.FuncMap) error {
 // LoadTemplate loads a template from a string
 func (e *Engine) LoadTemplate(name, content string) error {
 	if name == "" {
-		return fmt.Errorf("template name cannot be empty")
+		return errors.NewInvalidInput("template name", "cannot be empty").
+			WithModule("template").
+			WithOperation("LoadTemplate")
 	}
 	if content == "" {
-		return fmt.Errorf("template content cannot be empty")
+		return errors.NewInvalidInput("template content", "cannot be empty").
+			WithContext("template_name", name).
+			WithModule("template").
+			WithOperation("LoadTemplate")
 	}
 
 	_, err := e.templates.New(name).Parse(content)
 	if err != nil {
-		return fmt.Errorf("failed to parse template '%s': %w", name, err)
+		return errors.WrapInternal(err, "failed to parse template").
+			WithContext("template_name", name).
+			WithModule("template").
+			WithOperation("LoadTemplate")
 	}
 
 	return nil
@@ -84,12 +105,17 @@ func (e *Engine) LoadTemplate(name, content string) error {
 // LoadTemplates loads multiple templates from strings
 func (e *Engine) LoadTemplates(templates map[string]string) error {
 	if templates == nil {
-		return fmt.Errorf("templates map cannot be nil")
+		return errors.NewInvalidInput("templates map", "cannot be nil").
+			WithModule("template").
+			WithOperation("LoadTemplates")
 	}
 
 	for name, content := range templates {
 		if err := e.LoadTemplate(name, content); err != nil {
-			return fmt.Errorf("failed to load template '%s': %w", name, err)
+			return errors.WrapInternal(err, "failed to load template").
+				WithContext("template_name", name).
+				WithModule("template").
+				WithOperation("LoadTemplates")
 		}
 	}
 
@@ -99,17 +125,24 @@ func (e *Engine) LoadTemplates(templates map[string]string) error {
 // Execute executes a template with the given data
 func (e *Engine) Execute(name string, data interface{}) (string, error) {
 	if name == "" {
-		return "", fmt.Errorf("template name cannot be empty")
+		return "", errors.NewInvalidInput("template name", "cannot be empty").
+			WithModule("template").
+			WithOperation("Execute")
 	}
 
 	tmpl := e.templates.Lookup(name)
 	if tmpl == nil {
-		return "", fmt.Errorf("template '%s' not found", name)
+		return "", errors.NewNotFound("template", name).
+			WithModule("template").
+			WithOperation("Execute")
 	}
 
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, data); err != nil {
-		return "", fmt.Errorf("failed to execute template '%s': %w", name, err)
+		return "", errors.WrapInternal(err, "failed to execute template").
+			WithContext("template_name", name).
+			WithModule("template").
+			WithOperation("Execute")
 	}
 
 	return buf.String(), nil
@@ -118,19 +151,28 @@ func (e *Engine) Execute(name string, data interface{}) (string, error) {
 // ExecuteToWriter executes a template and writes the result to a writer
 func (e *Engine) ExecuteToWriter(name string, data interface{}, w io.Writer) error {
 	if name == "" {
-		return fmt.Errorf("template name cannot be empty")
+		return errors.NewInvalidInput("template name", "cannot be empty").
+			WithModule("template").
+			WithOperation("ExecuteToWriter")
 	}
 	if w == nil {
-		return fmt.Errorf("writer cannot be nil")
+		return errors.NewInvalidInput("writer", "cannot be nil").
+			WithModule("template").
+			WithOperation("ExecuteToWriter")
 	}
 
 	tmpl := e.templates.Lookup(name)
 	if tmpl == nil {
-		return fmt.Errorf("template '%s' not found", name)
+		return errors.NewNotFound("template", name).
+			WithModule("template").
+			WithOperation("ExecuteToWriter")
 	}
 
 	if err := tmpl.Execute(w, data); err != nil {
-		return fmt.Errorf("failed to execute template '%s': %w", name, err)
+		return errors.WrapInternal(err, "failed to execute template").
+			WithContext("template_name", name).
+			WithModule("template").
+			WithOperation("ExecuteToWriter")
 	}
 
 	return nil
