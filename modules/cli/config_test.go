@@ -70,9 +70,9 @@ func TestCLIConfig_Validate(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name: "valid urfave config",
+			name: "unsupported framework (urfave)",
 			config: &CLIConfig{
-				Framework:          FrameworkUrfave,
+				Framework:          "urfave", // No longer supported
 				OutputFormat:       OutputYAML,
 				GenerateHelp:       false,
 				GenerateCompletion: false,
@@ -81,7 +81,7 @@ func TestCLIConfig_Validate(t *testing.T) {
 				EnableValidation:   false,
 				StrictMode:         true,
 			},
-			wantErr: false,
+			wantErr: true, // Should fail - only Cobra is supported
 		},
 		{
 			name: "invalid framework",
@@ -123,23 +123,46 @@ func TestCLIConfig_Validate(t *testing.T) {
 }
 
 func TestCLIFramework(t *testing.T) {
-	frameworks := []CLIFramework{
-		FrameworkCobra,
-		FrameworkUrfave,
-		FrameworkKingpin,
-		FrameworkGeneric,
+	tests := []struct {
+		name      string
+		framework CLIFramework
+		wantErr   bool
+	}{
+		{
+			name:      "cobra (supported)",
+			framework: FrameworkCobra,
+			wantErr:   false,
+		},
+		{
+			name:      "urfave (not supported)",
+			framework: "urfave",
+			wantErr:   true,
+		},
+		{
+			name:      "kingpin (not supported)",
+			framework: "kingpin",
+			wantErr:   true,
+		},
+		{
+			name:      "generic (not supported)",
+			framework: "generic",
+			wantErr:   true,
+		},
 	}
 
-	for _, framework := range frameworks {
-		config := &CLIConfig{
-			Framework:         framework,
-			OutputFormat:      OutputJSON,
-			DefaultFlagPrefix: "--",
-		}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			config := &CLIConfig{
+				Framework:         tt.framework,
+				OutputFormat:      OutputJSON,
+				DefaultFlagPrefix: "--",
+			}
 
-		if err := config.Validate(); err != nil {
-			t.Errorf("Validate() failed for framework %s: %v", framework, err)
-		}
+			err := config.Validate()
+			if (err != nil) != tt.wantErr {
+				t.Errorf("Validate() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
 	}
 }
 
@@ -165,7 +188,7 @@ func TestOutputFormat(t *testing.T) {
 
 func TestCLIConfig_CustomSettings(t *testing.T) {
 	config := &CLIConfig{
-		Framework:          FrameworkKingpin,
+		Framework:          FrameworkCobra, // Only Cobra is supported
 		OutputFormat:       OutputTOML,
 		GenerateHelp:       false,
 		GenerateCompletion: false,
@@ -179,8 +202,8 @@ func TestCLIConfig_CustomSettings(t *testing.T) {
 		t.Errorf("Validate() failed for custom config: %v", err)
 	}
 
-	if config.Framework != FrameworkKingpin {
-		t.Errorf("Framework = %s, want %s", config.Framework, FrameworkKingpin)
+	if config.Framework != FrameworkCobra {
+		t.Errorf("Framework = %s, want %s", config.Framework, FrameworkCobra)
 	}
 
 	if config.OutputFormat != OutputTOML {

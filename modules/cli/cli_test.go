@@ -26,7 +26,7 @@ func TestNew(t *testing.T) {
 
 func TestNewWithConfig(t *testing.T) {
 	config := &CLIConfig{
-		Framework:         FrameworkUrfave,
+		Framework:         FrameworkCobra, // Only Cobra is supported
 		OutputFormat:      OutputYAML,
 		DefaultFlagPrefix: "-",
 	}
@@ -37,8 +37,8 @@ func TestNewWithConfig(t *testing.T) {
 		t.Fatal("NewWithConfig() returned nil")
 	}
 
-	if module.config.Framework != FrameworkUrfave {
-		t.Errorf("Framework = %s, want %s", module.config.Framework, FrameworkUrfave)
+	if module.config.Framework != FrameworkCobra {
+		t.Errorf("Framework = %s, want %s", module.config.Framework, FrameworkCobra)
 	}
 }
 
