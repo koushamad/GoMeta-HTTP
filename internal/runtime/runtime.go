@@ -75,10 +75,12 @@
 package runtime
 
 import (
+	"context"
 	"fmt"
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/errors"
 	internalconfig "github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/internal/observability"
 	"github.com/kousha/gometa/internal/pipeline"
@@ -138,6 +140,12 @@ type Runtime struct {
 
 	// enableMetrics determines whether metrics collection is enabled
 	enableMetrics bool
+
+	// performanceTracker tracks performance metrics and tracing
+	performanceTracker *observability.PerformanceTracker
+
+	// errorIntegration tracks error metrics and correlates with traces
+	errorIntegration *errors.ObservabilityIntegration
 }
 
 // NewRuntime creates a new Runtime instance with the provided configuration.
@@ -162,6 +170,15 @@ type Runtime struct {
 //	}
 //	rt := runtime.NewRuntime(cfg)
 func NewRuntime(config *internalconfig.Config) *Runtime {
+	// Create metrics and tracing infrastructure
+	metricsCollector := observability.NewMetricsCollector()
+	traceCollector := observability.NewTraceCollector(10000) // Buffer 10k traces
+	performanceTracker := observability.NewPerformanceTracker(metricsCollector, traceCollector)
+	errorIntegration := errors.NewObservabilityIntegration(performanceTracker)
+
+	// Set global error integration for convenience
+	errors.SetGlobalIntegration(errorIntegration)
+
 	return &Runtime{
 		registry:              core.NewRegistry(),
 		pipeline:              nil, // Created when UseStages() is called
@@ -171,8 +188,10 @@ func NewRuntime(config *internalconfig.Config) *Runtime {
 		moduleRecoveryConfigs: make(map[string]RecoveryConfig),
 		collectErrors:         false, // Default: fail-fast
 		errors:                make([]error, 0),
-		metricsCollector:      observability.NewMetricsCollector(),
-		enableMetrics:         true, // Enable metrics by default
+		metricsCollector:      metricsCollector,
+		enableMetrics:         true,              // Enable metrics by default
+		performanceTracker:    performanceTracker,
+		errorIntegration:      errorIntegration,
 	}
 }
 
@@ -331,6 +350,44 @@ func (r *Runtime) GetMetricsCollector() *observability.MetricsCollector {
 	return r.metricsCollector
 }
 
+// GetPerformanceTracker returns the performance tracker.
+//
+// The performance tracker provides unified metrics and tracing across
+// the entire runtime execution.
+//
+// Returns:
+//   - *observability.PerformanceTracker: Performance tracker
+//
+// Example:
+//
+//	tracker := rt.GetPerformanceTracker()
+//	err := tracker.TrackOperation(ctx, "custom.operation", observability.SpanKindInternal, func(ctx context.Context, span *observability.Span) error {
+//	    // Your operation here
+//	    return nil
+//	})
+func (r *Runtime) GetPerformanceTracker() *observability.PerformanceTracker {
+	return r.performanceTracker
+}
+
+// GetErrorIntegration returns the error observability integration.
+//
+// The error integration tracks error metrics, correlates errors with traces,
+// and provides error statistics and rates.
+//
+// Returns:
+//   - *errors.ObservabilityIntegration: Error integration
+//
+// Example:
+//
+//	integration := rt.GetErrorIntegration()
+//	stats, ok := integration.GetErrorStats("invalid_config")
+//	if ok {
+//	    fmt.Printf("Error count: %d, Rate: %.2f/sec\n", stats.Count, integration.GetErrorRate("invalid_config", time.Minute))
+//	}
+func (r *Runtime) GetErrorIntegration() *errors.ObservabilityIntegration {
+	return r.errorIntegration
+}
+
 // getRecoveryConfig returns the recovery config for a module (module-specific or default).
 func (r *Runtime) getRecoveryConfig(moduleName string) RecoveryConfig {
 	if config, ok := r.moduleRecoveryConfigs[moduleName]; ok {
@@ -433,6 +490,13 @@ func (r *Runtime) Run(ctx *core.Context) error {
 		metrics, err := executor.ExecuteModuleWithRecovery(module, ctx)
 
 		if err != nil {
+			// Track error with observability integration
+			// Note: Using context.Background() since core.Context doesn't implement context.Context
+			// TODO: Enhance core.Context to embed context.Context for trace correlation
+			if r.errorIntegration != nil {
+				r.errorIntegration.TrackError(context.Background(), err)
+			}
+
 			// Log execution failure with metrics
 			ctx.Logger.Error("module execution failed",
 				"module", module.Name(),
