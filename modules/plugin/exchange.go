@@ -2,8 +2,9 @@ package plugin
 
 import (
 	"encoding/json"
-	"fmt"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // This file defines type-specific data exchange formats for plugin operations.
@@ -342,7 +343,10 @@ type ExecutionContext struct {
 func MarshalInput(inputType string, data interface{}) (*PluginInput, error) {
 	jsonData, err := json.Marshal(data)
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal input: %w", err)
+		return nil, errors.WrapInternal(err, "failed to marshal input").
+			WithContext("input_type", inputType).
+			WithModule("plugin").
+			WithOperation("MarshalInput")
 	}
 
 	return &PluginInput{
@@ -354,14 +358,21 @@ func MarshalInput(inputType string, data interface{}) (*PluginInput, error) {
 // UnmarshalInput unmarshals PluginInput to typed input
 func UnmarshalInput(input *PluginInput, target interface{}) error {
 	if input == nil {
-		return fmt.Errorf("input is nil")
+		return errors.NewInvalidInput("input", "input is nil").
+			WithModule("plugin").
+			WithOperation("UnmarshalInput")
 	}
 	if input.Data == nil {
-		return fmt.Errorf("input data is nil")
+		return errors.NewInvalidInput("input data", "input data is nil").
+			WithModule("plugin").
+			WithOperation("UnmarshalInput")
 	}
 
 	if err := json.Unmarshal(input.Data, target); err != nil {
-		return fmt.Errorf("failed to unmarshal input: %w", err)
+		return errors.WrapInternal(err, "failed to unmarshal input").
+			WithContext("input_type", input.Type).
+			WithModule("plugin").
+			WithOperation("UnmarshalInput")
 	}
 
 	return nil
@@ -371,7 +382,9 @@ func UnmarshalInput(input *PluginInput, target interface{}) error {
 func MarshalOutput(data interface{}) (json.RawMessage, error) {
 	jsonData, err := json.Marshal(data)
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal output: %w", err)
+		return nil, errors.WrapInternal(err, "failed to marshal output").
+			WithModule("plugin").
+			WithOperation("MarshalOutput")
 	}
 	return jsonData, nil
 }
@@ -379,14 +392,20 @@ func MarshalOutput(data interface{}) (json.RawMessage, error) {
 // UnmarshalOutput unmarshals PluginOutput data to typed output
 func UnmarshalOutput(output *PluginOutput, target interface{}) error {
 	if output == nil {
-		return fmt.Errorf("output is nil")
+		return errors.NewInvalidInput("output", "output is nil").
+			WithModule("plugin").
+			WithOperation("UnmarshalOutput")
 	}
 	if output.Data == nil {
-		return fmt.Errorf("output data is nil")
+		return errors.NewInvalidInput("output data", "output data is nil").
+			WithModule("plugin").
+			WithOperation("UnmarshalOutput")
 	}
 
 	if err := json.Unmarshal(output.Data, target); err != nil {
-		return fmt.Errorf("failed to unmarshal output: %w", err)
+		return errors.WrapInternal(err, "failed to unmarshal output").
+			WithModule("plugin").
+			WithOperation("UnmarshalOutput")
 	}
 
 	return nil

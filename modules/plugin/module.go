@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/errors"
 )
 
 // PluginModule integrates the PluginManager into GoMeta's module system
@@ -57,7 +58,9 @@ func (p *PluginModule) Init(ctx *core.Context) error {
 	pluginNames, err := p.manager.DiscoverPlugins()
 	if err != nil {
 		ctx.Logger.Error("plugin discovery failed", "error", err)
-		return fmt.Errorf("failed to discover plugins: %w", err)
+		return errors.WrapInternal(err, "failed to discover plugins").
+			WithModule("plugin").
+			WithOperation("PluginModule.Init")
 	}
 
 	// Store discovered plugin names in context
@@ -97,7 +100,10 @@ func (p *PluginModule) Process(ctx *core.Context) error {
 
 	names, ok := pluginNames.([]string)
 	if !ok {
-		return fmt.Errorf("invalid plugin.discovered type in context")
+		return errors.NewInternal("invalid plugin.discovered type in context").
+			WithContext("type", fmt.Sprintf("%T", pluginNames)).
+			WithModule("plugin").
+			WithOperation("PluginModule.Process")
 	}
 
 	if len(names) == 0 {
@@ -192,7 +198,9 @@ func (p *PluginModule) Shutdown(ctx *core.Context) error {
 	if p.manager != nil {
 		if err := p.manager.StopAll(); err != nil {
 			ctx.Logger.Error("error stopping plugins", "error", err)
-			return fmt.Errorf("failed to stop plugins: %w", err)
+			return errors.WrapInternal(err, "failed to stop plugins").
+				WithModule("plugin").
+				WithOperation("PluginModule.Shutdown")
 		}
 
 		// Publish shutdown event

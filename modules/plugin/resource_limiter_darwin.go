@@ -12,6 +12,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // DarwinResourceEnforcer implements resource enforcement for macOS
@@ -65,7 +67,12 @@ func (e *DarwinResourceEnforcer) ApplyCPULimits(pid int, quota, period int64, sh
 	cmd := exec.Command("renice", strconv.Itoa(niceValue), "-p", strconv.Itoa(pid))
 	if err := cmd.Run(); err != nil {
 		// renice might require privileges
-		return fmt.Errorf("failed to set process priority: %w", err)
+		return errors.WrapInternal(err, "failed to set process priority").
+			WithContext("pid", pid).
+			WithContext("nice_value", niceValue).
+			WithContext("note", "may require privileges").
+			WithModule("plugin").
+			WithOperation("DarwinResourceEnforcer.ApplyCPULimits")
 	}
 
 	return nil
@@ -93,7 +100,11 @@ func (e *DarwinResourceEnforcer) ApplyMemoryLimits(pid int, limit, swap int64) e
 	if err := syscall.Setrlimit(syscall.RLIMIT_AS, rlim); err != nil {
 		// Try RLIMIT_DATA as fallback
 		if err := syscall.Setrlimit(syscall.RLIMIT_DATA, rlim); err != nil {
-			return fmt.Errorf("failed to set memory limit: %w", err)
+			return errors.WrapInternal(err, "failed to set memory limit").
+				WithContext("pid", pid).
+				WithContext("limit", limit).
+				WithModule("plugin").
+				WithOperation("DarwinResourceEnforcer.ApplyMemoryLimits")
 		}
 	}
 
@@ -126,7 +137,11 @@ func (e *DarwinResourceEnforcer) ApplyProcessLimits(pid int, maxProcs, maxFiles,
 			Max: uint64(maxFiles),
 		}
 		if err := syscall.Setrlimit(syscall.RLIMIT_NOFILE, rlim); err != nil {
-			return fmt.Errorf("failed to set file descriptor limit: %w", err)
+			return errors.WrapInternal(err, "failed to set file descriptor limit").
+				WithContext("pid", pid).
+				WithContext("max_files", maxFiles).
+				WithModule("plugin").
+				WithOperation("DarwinResourceEnforcer.ApplyProcessLimits")
 		}
 	}
 
@@ -154,12 +169,19 @@ func (e *DarwinResourceEnforcer) GetResourceUsage(pid int) (*ResourceUsage, erro
 	cmd := exec.Command("ps", "-o", "pid,%cpu,%mem,rss,threads", "-p", strconv.Itoa(pid))
 	output, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get process info: %w", err)
+		return nil, errors.WrapInternal(err, "failed to get process info").
+			WithContext("pid", pid).
+			WithModule("plugin").
+			WithOperation("DarwinResourceEnforcer.GetResourceUsage")
 	}
 
 	lines := strings.Split(string(output), "\n")
 	if len(lines) < 2 {
-		return nil, fmt.Errorf("unexpected ps output")
+		return nil, errors.NewInternal("unexpected ps output").
+			WithContext("pid", pid).
+			WithContext("output", string(output)).
+			WithModule("plugin").
+			WithOperation("DarwinResourceEnforcer.GetResourceUsage")
 	}
 
 	// Parse the second line (first is header)
@@ -234,7 +256,11 @@ func (e *DarwinResourceEnforcer) ApplySandboxProfile(pid int, profile string) er
 	tmpFile := fmt.Sprintf("/tmp/gometa-sandbox-%d.sb", pid)
 	cmd := exec.Command("sh", "-c", fmt.Sprintf("echo '%s' > %s", sandboxProfile, tmpFile))
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to write sandbox profile: %w", err)
+		return errors.WrapInternal(err, "failed to write sandbox profile").
+			WithContext("pid", pid).
+			WithContext("profile_path", tmpFile).
+			WithModule("plugin").
+			WithOperation("DarwinResourceEnforcer.ApplySandboxProfile")
 	}
 
 	// Note: sandbox-exec needs to be used when starting the process
