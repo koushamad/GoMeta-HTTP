@@ -9,6 +9,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // ProcessIsolator provides process-level isolation for plugins
@@ -106,7 +108,10 @@ func DefaultIsolationConfig() *IsolationConfig {
 // StartIsolatedPlugin starts a plugin in an isolated process
 func (i *ProcessIsolator) StartIsolatedPlugin(ctx context.Context, pluginID string, pluginPath string, args []string, sandbox *SecuritySandbox) error {
 	if !i.enabled {
-		return fmt.Errorf("process isolation is disabled")
+		return errors.NewInvalidInput("process isolation", "process isolation is disabled").
+			WithContext("plugin_id", pluginID).
+			WithModule("plugin").
+			WithOperation("ProcessIsolator.StartIsolatedPlugin")
 	}
 
 	i.mu.Lock()
@@ -114,13 +119,19 @@ func (i *ProcessIsolator) StartIsolatedPlugin(ctx context.Context, pluginID stri
 
 	// Check if already running
 	if proc, exists := i.processes[pluginID]; exists && proc.running {
-		return fmt.Errorf("plugin %s is already running", pluginID)
+		return errors.NewInvalidInput("plugin state", "plugin is already running").
+			WithContext("plugin_id", pluginID).
+			WithModule("plugin").
+			WithOperation("ProcessIsolator.StartIsolatedPlugin")
 	}
 
 	// Create work directory
 	workDir := fmt.Sprintf("%s/%s", i.workDir, pluginID)
 	if err := os.MkdirAll(workDir, 0755); err != nil {
-		return fmt.Errorf("failed to create work directory: %w", err)
+		return errors.WrapFileSystem(err, "mkdir", workDir).
+			WithContext("plugin_id", pluginID).
+			WithModule("plugin").
+			WithOperation("ProcessIsolator.StartIsolatedPlugin")
 	}
 
 	// Build command
@@ -129,28 +140,45 @@ func (i *ProcessIsolator) StartIsolatedPlugin(ctx context.Context, pluginID stri
 
 	// Apply isolation based on platform
 	if err := i.applyIsolation(cmd); err != nil {
-		return fmt.Errorf("failed to apply isolation: %w", err)
+		return errors.WrapInternal(err, "failed to apply isolation").
+			WithContext("plugin_id", pluginID).
+			WithContext("plugin_path", pluginPath).
+			WithModule("plugin").
+			WithOperation("ProcessIsolator.StartIsolatedPlugin")
 	}
 
 	// Setup pipes for communication
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
-		return fmt.Errorf("failed to create stdin pipe: %w", err)
+		return errors.WrapInternal(err, "failed to create stdin pipe").
+			WithContext("plugin_id", pluginID).
+			WithModule("plugin").
+			WithOperation("ProcessIsolator.StartIsolatedPlugin")
 	}
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return fmt.Errorf("failed to create stdout pipe: %w", err)
+		return errors.WrapInternal(err, "failed to create stdout pipe").
+			WithContext("plugin_id", pluginID).
+			WithModule("plugin").
+			WithOperation("ProcessIsolator.StartIsolatedPlugin")
 	}
 
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
-		return fmt.Errorf("failed to create stderr pipe: %w", err)
+		return errors.WrapInternal(err, "failed to create stderr pipe").
+			WithContext("plugin_id", pluginID).
+			WithModule("plugin").
+			WithOperation("ProcessIsolator.StartIsolatedPlugin")
 	}
 
 	// Start the process
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("failed to start plugin process: %w", err)
+		return errors.WrapInternal(err, "failed to start plugin process").
+			WithContext("plugin_id", pluginID).
+			WithContext("plugin_path", pluginPath).
+			WithModule("plugin").
+			WithOperation("ProcessIsolator.StartIsolatedPlugin")
 	}
 
 	// Create process monitor
@@ -190,7 +218,9 @@ func (i *ProcessIsolator) StopIsolatedPlugin(pluginID string, timeout time.Durat
 	proc, exists := i.processes[pluginID]
 	if !exists {
 		i.mu.Unlock()
-		return fmt.Errorf("plugin %s not found", pluginID)
+		return errors.NewNotFound("plugin process", pluginID).
+			WithModule("plugin").
+			WithOperation("ProcessIsolator.StopIsolatedPlugin")
 	}
 	i.mu.Unlock()
 
@@ -198,7 +228,10 @@ func (i *ProcessIsolator) StopIsolatedPlugin(pluginID string, timeout time.Durat
 	defer proc.mu.Unlock()
 
 	if !proc.running {
-		return fmt.Errorf("plugin %s is not running", pluginID)
+		return errors.NewInvalidInput("plugin state", "plugin is not running").
+			WithContext("plugin_id", pluginID).
+			WithModule("plugin").
+			WithOperation("ProcessIsolator.StopIsolatedPlugin")
 	}
 
 	// Try graceful shutdown first
@@ -402,7 +435,9 @@ func (i *ProcessIsolator) GetProcessInfo(pluginID string) (map[string]interface{
 	i.mu.RUnlock()
 
 	if !exists {
-		return nil, fmt.Errorf("plugin %s not found", pluginID)
+		return nil, errors.NewNotFound("plugin process", pluginID).
+			WithModule("plugin").
+			WithOperation("ProcessIsolator.GetProcessInfo")
 	}
 
 	proc.mu.Lock()

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/kousha/gometa/errors"
 	"github.com/kousha/gometa/modules/plugin"
 )
 
@@ -33,12 +34,16 @@ func NewGeneratorPlugin() *GeneratorPlugin {
 // Init initializes the plugin with its configuration
 func (gp *GeneratorPlugin) Init(config *plugin.PluginConfig) error {
 	if config == nil {
-		return fmt.Errorf("config is required")
+		return errors.NewInvalidInput("plugin config", "cannot be nil").
+			WithModule("plugin").
+			WithOperation("GeneratorPlugin.Init")
 	}
 
 	// Validate configuration
 	if err := config.ValidateConfig(); err != nil {
-		return fmt.Errorf("invalid config: %w", err)
+		return errors.WrapInternal(err, "invalid plugin config").
+			WithModule("plugin").
+			WithOperation("GeneratorPlugin.Init")
 	}
 
 	gp.config = config
@@ -51,7 +56,9 @@ func (gp *GeneratorPlugin) Init(config *plugin.PluginConfig) error {
 func (gp *GeneratorPlugin) Execute(ctx context.Context, input *plugin.PluginInput) (*plugin.PluginOutput, error) {
 	if !gp.initialized {
 		return plugin.CreateErrorOutputFromError(
-			fmt.Errorf("plugin not initialized"),
+			errors.NewInternal("plugin not initialized").
+				WithModule("plugin").
+				WithOperation("GeneratorPlugin.Execute"),
 			plugin.NewExecutionMetrics(),
 		), nil
 	}
@@ -59,7 +66,9 @@ func (gp *GeneratorPlugin) Execute(ctx context.Context, input *plugin.PluginInpu
 	// Validate input
 	if err := input.ValidateInput(); err != nil {
 		return plugin.CreateErrorOutputFromError(
-			fmt.Errorf("invalid input: %w", err),
+			errors.WrapInternal(err, "invalid plugin input").
+				WithModule("plugin").
+				WithOperation("GeneratorPlugin.Execute"),
 			plugin.NewExecutionMetrics(),
 		), nil
 	}
@@ -86,7 +95,10 @@ func (gp *GeneratorPlugin) Execute(ctx context.Context, input *plugin.PluginInpu
 	default:
 		metrics.Complete()
 		return plugin.CreateErrorOutputFromError(
-			fmt.Errorf("unsupported operation type: %s", input.Type),
+			errors.NewInvalidInput("operation type", "unsupported operation type").
+				WithContext("type", input.Type).
+				WithModule("plugin").
+				WithOperation("GeneratorPlugin.Execute"),
 			metrics,
 		), nil
 	}
@@ -109,7 +121,9 @@ func (gp *GeneratorPlugin) handleGenerate(ctx context.Context, input *plugin.Plu
 	}
 
 	if err := json.Unmarshal(input.Data, &generateInput); err != nil {
-		return nil, fmt.Errorf("failed to parse generate input: %w", err)
+		return nil, errors.WrapInternal(err, "failed to parse generate input").
+			WithModule("plugin").
+			WithOperation("GeneratorPlugin.handleGenerate")
 	}
 
 	// Generate code based on template
@@ -129,7 +143,9 @@ func (gp *GeneratorPlugin) handleGenerate(ctx context.Context, input *plugin.Plu
 
 	outputJSON, err := json.Marshal(outputData)
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal output: %w", err)
+		return nil, errors.WrapInternal(err, "failed to marshal output").
+			WithModule("plugin").
+			WithOperation("GeneratorPlugin.handleGenerate")
 	}
 
 	metrics.LinesProcessed = 10
@@ -161,7 +177,9 @@ func (gp *GeneratorPlugin) handleValidate(ctx context.Context, input *plugin.Plu
 	}
 
 	if err := json.Unmarshal(input.Data, &validateInput); err != nil {
-		return nil, fmt.Errorf("failed to parse validate input: %w", err)
+		return nil, errors.WrapInternal(err, "failed to parse validate input").
+			WithModule("plugin").
+			WithOperation("GeneratorPlugin.handleValidate")
 	}
 
 	// Perform validation (simplified for testing)
@@ -183,7 +201,9 @@ func (gp *GeneratorPlugin) handleValidate(ctx context.Context, input *plugin.Plu
 
 	outputJSON, err := json.Marshal(outputData)
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal output: %w", err)
+		return nil, errors.WrapInternal(err, "failed to marshal output").
+			WithModule("plugin").
+			WithOperation("GeneratorPlugin.handleValidate")
 	}
 
 	metrics.LinesProcessed = len(validateInput.Code) / 80
@@ -206,7 +226,9 @@ func (gp *GeneratorPlugin) handleTransform(ctx context.Context, input *plugin.Pl
 	}
 
 	if err := json.Unmarshal(input.Data, &transformInput); err != nil {
-		return nil, fmt.Errorf("failed to parse transform input: %w", err)
+		return nil, errors.WrapInternal(err, "failed to parse transform input").
+			WithModule("plugin").
+			WithOperation("GeneratorPlugin.handleTransform")
 	}
 
 	// Perform transformation (simplified for testing)
@@ -229,7 +251,9 @@ func (gp *GeneratorPlugin) handleTransform(ctx context.Context, input *plugin.Pl
 
 	outputJSON, err := json.Marshal(outputData)
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal output: %w", err)
+		return nil, errors.WrapInternal(err, "failed to marshal output").
+			WithModule("plugin").
+			WithOperation("GeneratorPlugin.handleTransform")
 	}
 
 	metrics.LinesProcessed = 1
@@ -251,7 +275,9 @@ func (gp *GeneratorPlugin) handleEcho(ctx context.Context, input *plugin.PluginI
 	}
 
 	if err := json.Unmarshal(input.Data, &echoInput); err != nil {
-		return nil, fmt.Errorf("failed to parse echo input: %w", err)
+		return nil, errors.WrapInternal(err, "failed to parse echo input").
+			WithModule("plugin").
+			WithOperation("GeneratorPlugin.handleEcho")
 	}
 
 	// Echo back the message
@@ -263,7 +289,9 @@ func (gp *GeneratorPlugin) handleEcho(ctx context.Context, input *plugin.PluginI
 
 	outputJSON, err := json.Marshal(outputData)
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal output: %w", err)
+		return nil, errors.WrapInternal(err, "failed to marshal output").
+			WithModule("plugin").
+			WithOperation("GeneratorPlugin.handleEcho")
 	}
 
 	return &plugin.PluginOutput{

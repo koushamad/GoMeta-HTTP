@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // SecurityPolicy defines the security constraints for a plugin
@@ -140,7 +142,11 @@ func (s *SecuritySandbox) ValidatePath(pluginID, path string, write bool) error 
 	absPath, err := filepath.Abs(cleanPath)
 	if err != nil {
 		s.recordViolation(pluginID, "filesystem", fmt.Sprintf("invalid path: %s", path), nil)
-		return fmt.Errorf("invalid path: %w", err)
+		return errors.WrapInternal(err, "invalid path").
+			WithContext("path", path).
+			WithContext("plugin_id", pluginID).
+			WithModule("plugin").
+			WithOperation("SecuritySandbox.ValidatePath")
 	}
 
 	// Check denied paths first
@@ -149,7 +155,11 @@ func (s *SecuritySandbox) ValidatePath(pluginID, path string, write bool) error 
 		if strings.HasPrefix(absPath, deniedAbs) {
 			s.recordViolation(pluginID, "filesystem", fmt.Sprintf("access to denied path: %s", absPath), nil)
 			s.auditLog.Record(pluginID, "filesystem_access", absPath, false, "denied path")
-			return fmt.Errorf("access denied: path %s is restricted", absPath)
+			return errors.NewUnauthorized(fmt.Sprintf("access denied: path %s is restricted", absPath)).
+				WithContext("path", absPath).
+				WithContext("plugin_id", pluginID).
+				WithModule("plugin").
+				WithOperation("SecuritySandbox.ValidatePath")
 		}
 	}
 
@@ -161,7 +171,11 @@ func (s *SecuritySandbox) ValidatePath(pluginID, path string, write bool) error 
 			if write && perm.ReadOnly {
 				s.recordViolation(pluginID, "filesystem", fmt.Sprintf("write access denied to read-only path: %s", absPath), nil)
 				s.auditLog.Record(pluginID, "filesystem_write", absPath, false, "read-only path")
-				return fmt.Errorf("write access denied: path %s is read-only", absPath)
+				return errors.NewUnauthorized(fmt.Sprintf("write access denied: path %s is read-only", absPath)).
+					WithContext("path", absPath).
+					WithContext("plugin_id", pluginID).
+					WithModule("plugin").
+					WithOperation("SecuritySandbox.ValidatePath")
 			}
 			allowed = true
 			break
@@ -171,7 +185,11 @@ func (s *SecuritySandbox) ValidatePath(pluginID, path string, write bool) error 
 	if !allowed {
 		s.recordViolation(pluginID, "filesystem", fmt.Sprintf("access to non-whitelisted path: %s", absPath), nil)
 		s.auditLog.Record(pluginID, "filesystem_access", absPath, false, "not in whitelist")
-		return fmt.Errorf("access denied: path %s is not in the allowed list", absPath)
+		return errors.NewUnauthorized(fmt.Sprintf("access denied: path %s is not in the allowed list", absPath)).
+			WithContext("path", absPath).
+			WithContext("plugin_id", pluginID).
+			WithModule("plugin").
+			WithOperation("SecuritySandbox.ValidatePath")
 	}
 
 	s.auditLog.Record(pluginID, "filesystem_access", absPath, true, "")
@@ -189,7 +207,12 @@ func (s *SecuritySandbox) ValidateNetwork(pluginID, domain, protocol string) err
 			"protocol": protocol,
 		})
 		s.auditLog.Record(pluginID, "network_access", domain, false, "network disabled")
-		return fmt.Errorf("network access is disabled for this plugin")
+		return errors.NewUnauthorized("network access is disabled").
+			WithContext("plugin_id", pluginID).
+			WithContext("domain", domain).
+			WithContext("protocol", protocol).
+			WithModule("plugin").
+			WithOperation("SecuritySandbox.ValidateNetwork")
 	}
 
 	// Check protocol
@@ -206,7 +229,12 @@ func (s *SecuritySandbox) ValidateNetwork(pluginID, domain, protocol string) err
 			"domain": domain,
 		})
 		s.auditLog.Record(pluginID, "network_protocol", protocol, false, "protocol not allowed")
-		return fmt.Errorf("protocol %s is not allowed", protocol)
+		return errors.NewUnauthorized(fmt.Sprintf("protocol %s is not allowed", protocol)).
+			WithContext("plugin_id", pluginID).
+			WithContext("protocol", protocol).
+			WithContext("domain", domain).
+			WithModule("plugin").
+			WithOperation("SecuritySandbox.ValidateNetwork")
 	}
 
 	// Check domain - if allowed domains are specified, domain must be in list
@@ -231,7 +259,11 @@ func (s *SecuritySandbox) ValidateNetwork(pluginID, domain, protocol string) err
 	if !domainAllowed {
 		s.recordViolation(pluginID, "network", fmt.Sprintf("domain %s not in whitelist", domain), nil)
 		s.auditLog.Record(pluginID, "network_domain", domain, false, "domain not whitelisted")
-		return fmt.Errorf("domain %s is not in the allowed list", domain)
+		return errors.NewUnauthorized(fmt.Sprintf("domain %s is not in the allowed list", domain)).
+			WithContext("plugin_id", pluginID).
+			WithContext("domain", domain).
+			WithModule("plugin").
+			WithOperation("SecuritySandbox.ValidateNetwork")
 	}
 
 	s.auditLog.Record(pluginID, "network_access", domain, true, "")
@@ -252,7 +284,11 @@ func (s *SecuritySandbox) ValidateCapability(pluginID, capability string) error 
 
 	s.recordViolation(pluginID, "capability", fmt.Sprintf("capability %s not granted", capability), nil)
 	s.auditLog.Record(pluginID, "capability_check", capability, false, "capability not granted")
-	return fmt.Errorf("plugin does not have capability: %s", capability)
+	return errors.NewUnauthorized("plugin does not have capability").
+		WithContext("plugin_id", pluginID).
+		WithContext("capability", capability).
+		WithModule("plugin").
+		WithOperation("SecuritySandbox.ValidateCapability")
 }
 
 // StartMonitoring begins resource monitoring for a plugin
@@ -261,7 +297,10 @@ func (s *SecuritySandbox) StartMonitoring(pluginID string) error {
 	defer s.mu.Unlock()
 
 	if _, exists := s.monitors[pluginID]; exists {
-		return fmt.Errorf("monitoring already started for plugin %s", pluginID)
+		return errors.NewInvalidInput("plugin monitoring", "monitoring already started for plugin").
+			WithContext("plugin_id", pluginID).
+			WithModule("plugin").
+			WithOperation("SecuritySandbox.StartMonitoring")
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -288,7 +327,9 @@ func (s *SecuritySandbox) StopMonitoring(pluginID string) error {
 
 	monitor, exists := s.monitors[pluginID]
 	if !exists {
-		return fmt.Errorf("no monitoring found for plugin %s", pluginID)
+		return errors.NewNotFound("plugin monitoring", pluginID).
+			WithModule("plugin").
+			WithOperation("SecuritySandbox.StopMonitoring")
 	}
 
 	monitor.cancel()
@@ -380,7 +421,9 @@ func (s *SecuritySandbox) GetResourceUsage(pluginID string) (map[string]interfac
 
 	monitor, exists := s.monitors[pluginID]
 	if !exists {
-		return nil, fmt.Errorf("no monitoring data for plugin %s", pluginID)
+		return nil, errors.NewNotFound("monitoring data for plugin", pluginID).
+			WithModule("plugin").
+			WithOperation("SecuritySandbox.GetResourceUsage")
 	}
 
 	monitor.mu.RLock()
