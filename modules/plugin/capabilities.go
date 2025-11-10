@@ -1,8 +1,9 @@
 package plugin
 
 import (
-	"fmt"
 	"strings"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // PluginCapabilities declares what features a plugin provides.
@@ -403,11 +404,17 @@ func union(a, b []string) []string {
 // Capability-related errors
 var (
 	// ErrNoCapabilities indicates the plugin has no capabilities enabled
-	ErrNoCapabilities = fmt.Errorf("plugin must have at least one capability")
+	ErrNoCapabilities = errors.NewInvalidInput("plugin capabilities", "plugin must have at least one capability").
+		WithModule("plugin").
+		WithOperation("CapabilityValidation")
 
 	// ErrInvalidSupportedType indicates a supported type is invalid
-	ErrInvalidSupportedType = fmt.Errorf("supported type cannot be empty")
+	ErrInvalidSupportedType = errors.NewInvalidInput("supported type", "supported type cannot be empty").
+		WithModule("plugin").
+		WithOperation("CapabilityValidation")
 
 	// ErrInvalidSupportedFormat indicates a supported format is invalid
-	ErrInvalidSupportedFormat = fmt.Errorf("supported format cannot be empty")
+	ErrInvalidSupportedFormat = errors.NewInvalidInput("supported format", "supported format cannot be empty").
+		WithModule("plugin").
+		WithOperation("CapabilityValidation")
 )
