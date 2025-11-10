@@ -1,12 +1,16 @@
 package parser
 
 import (
+	"time"
+
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/observability"
 )
 
 // Parser module reads model files and extracts metadata
 type Parser struct {
 	*core.BaseModule
+	metrics *observability.MetricsCollector
 }
 
 // NewParser creates a new parser module
@@ -19,12 +23,52 @@ func NewParser() *Parser {
 
 // Init initializes the parser module
 func (p *Parser) Init(ctx *core.Context) error {
+	startTime := time.Now()
+	defer func() {
+		if p.metrics != nil {
+			p.metrics.RecordHistogram("module.init.duration_ms", float64(time.Since(startTime).Milliseconds()))
+			p.metrics.SetLabels("module.init.duration_ms", map[string]string{"module": p.Name()})
+		}
+	}()
+
+	// Get or create metrics collector from context
+	if metricsRaw, ok := ctx.Get("metrics.collector"); ok {
+		if metrics, ok := metricsRaw.(*observability.MetricsCollector); ok {
+			p.metrics = metrics
+		}
+	}
+	if p.metrics == nil {
+		p.metrics = observability.NewMetricsCollector()
+		ctx.Set("metrics.collector", p.metrics)
+	}
+
 	ctx.Logger.Info("Parser module initialized", "module", p.Name())
 	return nil
 }
 
 // Process parses model files and extracts metadata
 func (p *Parser) Process(ctx *core.Context) error {
+	startTime := time.Now()
+	var processingErr error
+
+	defer func() {
+		duration := time.Since(startTime)
+		if p.metrics != nil {
+			p.metrics.RecordHistogram("module.process.duration_ms", float64(duration.Milliseconds()))
+			p.metrics.SetLabels("module.process.duration_ms", map[string]string{"module": p.Name()})
+			p.metrics.IncrementCounter("module.executions.total", 1)
+			p.metrics.SetLabels("module.executions.total", map[string]string{"module": p.Name()})
+
+			if processingErr != nil {
+				p.metrics.IncrementCounter("module.failure.total", 1)
+				p.metrics.SetLabels("module.failure.total", map[string]string{"module": p.Name()})
+			} else {
+				p.metrics.IncrementCounter("module.success.total", 1)
+				p.metrics.SetLabels("module.success.total", map[string]string{"module": p.Name()})
+			}
+		}
+	}()
+
 	// Publish before.parse event
 	ctx.EventBus.Publish(core.EventBeforeParse, p.Name(), map[string]interface{}{
 		"model_dir": ctx.Config.Paths.Models,
@@ -39,10 +83,25 @@ func (p *Parser) Process(ctx *core.Context) error {
 	structs, err := astParser.ExtractStructsFromPackage(ctx.Config.Paths.Models)
 	if err != nil {
 		ctx.Logger.Error("Failed to parse models", "error", err)
+		processingErr = err
 		return err
 	}
 
 	ctx.Logger.Info("Successfully parsed models", "count", len(structs))
+
+	// Record parser-specific metrics
+	if p.metrics != nil {
+		p.metrics.IncrementCounter("parser.structs.parsed", int64(len(structs)))
+		p.metrics.SetGauge("parser.structs.count", float64(len(structs)))
+
+		// Count total fields across all structs
+		totalFields := 0
+		for _, s := range structs {
+			totalFields += len(s.Fields)
+		}
+		p.metrics.IncrementCounter("parser.fields.extracted", int64(totalFields))
+		p.metrics.SetGauge("parser.fields.total", float64(totalFields))
+	}
 
 	// Store structs in context
 	ctx.Set("parser.structs", structs)
@@ -52,6 +111,7 @@ func (p *Parser) Process(ctx *core.Context) error {
 	enrichedStructs, err := EnrichMetadata(structs)
 	if err != nil {
 		ctx.Logger.Error("Failed to enrich metadata", "error", err)
+		processingErr = err
 		return err
 	}
 
@@ -60,6 +120,18 @@ func (p *Parser) Process(ctx *core.Context) error {
 	// Detect relationships between structs
 	relationshipMap := DetectRelationships(enrichedStructs)
 	ctx.Logger.Info("Detected relationships", "struct_count", len(relationshipMap))
+
+	// Record relationship metrics
+	if p.metrics != nil {
+		totalRelationships := 0
+		for _, rels := range relationshipMap {
+			if rels != nil {
+				totalRelationships += len(rels.Direct) + len(rels.Reverse)
+			}
+		}
+		p.metrics.IncrementCounter("parser.relationships.detected", int64(totalRelationships))
+		p.metrics.SetGauge("parser.relationships.total", float64(totalRelationships))
+	}
 
 	// Create struct metadata with relationships
 	structMetadata := make([]*StructMetadata, 0, len(enrichedStructs))
@@ -115,6 +187,14 @@ func (p *Parser) Process(ctx *core.Context) error {
 
 // Shutdown performs cleanup
 func (p *Parser) Shutdown(ctx *core.Context) error {
+	startTime := time.Now()
+	defer func() {
+		if p.metrics != nil {
+			p.metrics.RecordHistogram("module.shutdown.duration_ms", float64(time.Since(startTime).Milliseconds()))
+			p.metrics.SetLabels("module.shutdown.duration_ms", map[string]string{"module": p.Name()})
+		}
+	}()
+
 	ctx.Logger.Info("Parser module shutdown", "module", "parser")
 	return nil
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/internal/observability"
 )
 
 // Migration represents a database migration with up and down operations
@@ -22,6 +23,7 @@ type Migration struct {
 type MigrationModule struct {
 	*core.BaseModule
 	registry *MigrationRegistry
+	metrics  *observability.MetricsCollector
 }
 
 // NewMigrationModule creates a new migration module
@@ -36,12 +38,48 @@ func NewMigrationModule() *MigrationModule {
 
 // Init initializes the migration module
 func (m *MigrationModule) Init(ctx *core.Context) error {
+	startTime := time.Now()
+	defer func() {
+		if m.metrics != nil {
+			m.metrics.RecordHistogram("module.init.duration_ms", float64(time.Since(startTime).Milliseconds()))
+			m.metrics.SetLabels("module.init.duration_ms", map[string]string{"module": m.Name()})
+		}
+	}()
+
+	// Get metrics collector from context
+	if metricsRaw, ok := ctx.Get("metrics.collector"); ok {
+		if metrics, ok := metricsRaw.(*observability.MetricsCollector); ok {
+			m.metrics = metrics
+		}
+	}
+
 	ctx.Logger.Info("Migration module initialized", "module", "migration")
 	return nil
 }
 
 // Process processes migrations
 func (m *MigrationModule) Process(ctx *core.Context) error {
+	startTime := time.Now()
+	var processingErr error
+
+	defer func() {
+		duration := time.Since(startTime)
+		if m.metrics != nil {
+			m.metrics.RecordHistogram("module.process.duration_ms", float64(duration.Milliseconds()))
+			m.metrics.SetLabels("module.process.duration_ms", map[string]string{"module": m.Name()})
+			m.metrics.IncrementCounter("module.executions.total", 1)
+			m.metrics.SetLabels("module.executions.total", map[string]string{"module": m.Name()})
+
+			if processingErr != nil {
+				m.metrics.IncrementCounter("module.failure.total", 1)
+				m.metrics.SetLabels("module.failure.total", map[string]string{"module": m.Name()})
+			} else {
+				m.metrics.IncrementCounter("module.success.total", 1)
+				m.metrics.SetLabels("module.success.total", map[string]string{"module": m.Name()})
+			}
+		}
+	}()
+
 	ctx.Logger.Info("Processing migrations", "module", "migration")
 
 	// Publish before.migrate event
@@ -77,12 +115,26 @@ func (m *MigrationModule) Process(ctx *core.Context) error {
 		"plan":            plan,
 	})
 
+	// Record migration-specific metrics
+	if m.metrics != nil {
+		m.metrics.IncrementCounter("migration.count.total", int64(len(migrations)))
+		m.metrics.SetGauge("migration.registered.count", float64(m.registry.Count()))
+	}
+
 	ctx.Logger.Info("Migration processing complete", "count", len(migrations))
 	return nil
 }
 
 // Shutdown cleans up the migration module
 func (m *MigrationModule) Shutdown(ctx *core.Context) error {
+	startTime := time.Now()
+	defer func() {
+		if m.metrics != nil {
+			m.metrics.RecordHistogram("module.shutdown.duration_ms", float64(time.Since(startTime).Milliseconds()))
+			m.metrics.SetLabels("module.shutdown.duration_ms", map[string]string{"module": m.Name()})
+		}
+	}()
+
 	ctx.Logger.Info("Migration module shutdown", "module", "migration")
 	return nil
 }
