@@ -2,6 +2,8 @@ package parser
 
 import (
 	"fmt"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // RelationType categorizes the relationship
@@ -197,13 +199,19 @@ func (r *Relationship) String() string {
 // Validate checks relationship validity
 func (r *Relationship) Validate() error {
 	if r.SourceStruct == "" {
-		return fmt.Errorf("source struct cannot be empty")
+		return errors.NewInvalidInput("source struct", "cannot be empty").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if r.TargetStruct == "" {
-		return fmt.Errorf("target struct cannot be empty")
+		return errors.NewInvalidInput("target struct", "cannot be empty").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if r.Type == "" {
-		return fmt.Errorf("relationship type cannot be empty")
+		return errors.NewInvalidInput("relationship type", "cannot be empty").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	return nil
 }
@@ -345,16 +353,24 @@ func (sm *StructMetadata) String() string {
 // Validate checks StructMetadata validity
 func (sm *StructMetadata) Validate() error {
 	if sm.Struct == nil {
-		return fmt.Errorf("struct cannot be nil")
+		return errors.NewInvalidInput("struct", "cannot be nil").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if err := sm.Struct.Validate(); err != nil {
-		return err
+		return errors.WrapInternal(err, "failed to validate struct").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if sm.Relationships == nil {
-		return fmt.Errorf("relationships cannot be nil")
+		return errors.NewInvalidInput("relationships", "cannot be nil").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if err := sm.Relationships.Validate(); err != nil {
-		return err
+		return errors.WrapInternal(err, "failed to validate relationships").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	return nil
 }

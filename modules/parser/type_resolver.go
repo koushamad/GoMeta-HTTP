@@ -1,7 +1,6 @@
 package parser
 
 import (
-	"fmt"
 	"go/ast"
 	"go/importer"
 	"go/parser"
@@ -9,6 +8,8 @@ import (
 	"go/types"
 	"path/filepath"
 	"strings"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // TypeResolver resolves custom types to their definitions using go/types
@@ -105,7 +106,9 @@ type ResolvedMethod struct {
 // ResolveType resolves a type string to its complete definition
 func (tr *TypeResolver) ResolveType(typeStr string, pkgPath string) (*ResolvedType, error) {
 	if typeStr == "" {
-		return nil, fmt.Errorf("type string cannot be empty")
+		return nil, errors.NewInvalidInput("type string", "cannot be empty").
+			WithModule("parser").
+			WithOperation("ResolveType")
 	}
 
 	// Handle basic types
@@ -150,11 +153,19 @@ func (tr *TypeResolver) ResolveType(typeStr string, pkgPath string) (*ResolvedTy
 		keyType, valueType := ExtractMapTypes(typeStr)
 		resolvedKey, err := tr.ResolveType(keyType, pkgPath)
 		if err != nil {
-			return nil, fmt.Errorf("failed to resolve map key type: %w", err)
+			return nil, errors.WrapInternal(err, "failed to resolve map key type").
+				WithContext("key_type", keyType).
+				WithContext("type_string", typeStr).
+				WithModule("parser").
+				WithOperation("ResolveType")
 		}
 		resolvedValue, err := tr.ResolveType(valueType, pkgPath)
 		if err != nil {
-			return nil, fmt.Errorf("failed to resolve map value type: %w", err)
+			return nil, errors.WrapInternal(err, "failed to resolve map value type").
+				WithContext("value_type", valueType).
+				WithContext("type_string", typeStr).
+				WithModule("parser").
+				WithOperation("ResolveType")
 		}
 		return &ResolvedType{
 			Name:          typeStr,
@@ -222,7 +233,10 @@ func (tr *TypeResolver) LoadPackage(pkgPath string) (*types.Package, error) {
 	// Parse the package directory
 	files, err := tr.parsePackageFiles(pkgPath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to parse package files: %w", err)
+		return nil, errors.WrapInternal(err, "failed to parse package files").
+			WithContext("package_path", pkgPath).
+			WithModule("parser").
+			WithOperation("LoadPackage")
 	}
 
 	// Type-check the package
@@ -232,7 +246,10 @@ func (tr *TypeResolver) LoadPackage(pkgPath string) (*types.Package, error) {
 
 	pkg, err := config.Check(pkgPath, tr.fset, files, tr.info)
 	if err != nil {
-		return nil, fmt.Errorf("failed to type-check package: %w", err)
+		return nil, errors.WrapInternal(err, "failed to type-check package").
+			WithContext("package_path", pkgPath).
+			WithModule("parser").
+			WithOperation("LoadPackage")
 	}
 
 	// Cache the package
@@ -246,7 +263,11 @@ func (tr *TypeResolver) parsePackageFiles(dirPath string) ([]*ast.File, error) {
 	pattern := filepath.Join(dirPath, "*.go")
 	matches, err := filepath.Glob(pattern)
 	if err != nil {
-		return nil, fmt.Errorf("failed to glob files: %w", err)
+		return nil, errors.WrapInternal(err, "failed to glob files").
+			WithContext("pattern", pattern).
+			WithContext("directory", dirPath).
+			WithModule("parser").
+			WithOperation("parsePackageFiles")
 	}
 
 	files := make([]*ast.File, 0, len(matches))
@@ -258,7 +279,11 @@ func (tr *TypeResolver) parsePackageFiles(dirPath string) ([]*ast.File, error) {
 
 		file, err := parser.ParseFile(tr.fset, path, nil, parser.ParseComments)
 		if err != nil {
-			return nil, fmt.Errorf("failed to parse file %s: %w", path, err)
+			return nil, errors.WrapInternal(err, "failed to parse file").
+				WithContext("file", path).
+				WithContext("directory", dirPath).
+				WithModule("parser").
+				WithOperation("parsePackageFiles")
 		}
 
 		files = append(files, file)
@@ -270,7 +295,9 @@ func (tr *TypeResolver) parsePackageFiles(dirPath string) ([]*ast.File, error) {
 // GetTypeInfo returns detailed type information for an identifier
 func (tr *TypeResolver) GetTypeInfo(ident *ast.Ident) (*ResolvedType, error) {
 	if ident == nil {
-		return nil, fmt.Errorf("identifier cannot be nil")
+		return nil, errors.NewInvalidInput("identifier", "cannot be nil").
+			WithModule("parser").
+			WithOperation("GetTypeInfo")
 	}
 
 	// Look up the type in our info
@@ -280,7 +307,10 @@ func (tr *TypeResolver) GetTypeInfo(ident *ast.Ident) (*ResolvedType, error) {
 	}
 
 	if obj == nil {
-		return nil, fmt.Errorf("no type information found for %s", ident.Name)
+		return nil, errors.NewNotFound("type information", ident.Name).
+			WithContext("identifier", ident.Name).
+			WithModule("parser").
+			WithOperation("GetTypeInfo")
 	}
 
 	return tr.convertTypesObject(obj), nil
@@ -398,7 +428,10 @@ func (tr *TypeResolver) ResolveImport(importPath string) (*types.Package, error)
 	imp := importer.Default()
 	pkg, err := imp.Import(importPath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to import package %s: %w", importPath, err)
+		return nil, errors.WrapInternal(err, "failed to import package").
+			WithContext("import_path", importPath).
+			WithModule("parser").
+			WithOperation("ResolveImport")
 	}
 
 	tr.packages[importPath] = pkg
@@ -408,13 +441,19 @@ func (tr *TypeResolver) ResolveImport(importPath string) (*types.Package, error)
 // FindTypeInPackage finds a type by name in a package
 func (tr *TypeResolver) FindTypeInPackage(pkg *types.Package, typeName string) (*ResolvedType, error) {
 	if pkg == nil {
-		return nil, fmt.Errorf("package cannot be nil")
+		return nil, errors.NewInvalidInput("package", "cannot be nil").
+			WithModule("parser").
+			WithOperation("FindTypeInPackage")
 	}
 
 	scope := pkg.Scope()
 	obj := scope.Lookup(typeName)
 	if obj == nil {
-		return nil, fmt.Errorf("type %s not found in package %s", typeName, pkg.Path())
+		return nil, errors.NewNotFound("type", typeName).
+			WithContext("type_name", typeName).
+			WithContext("package", pkg.Path()).
+			WithModule("parser").
+			WithOperation("FindTypeInPackage")
 	}
 
 	return tr.convertTypesObject(obj), nil
@@ -437,7 +476,9 @@ func (rt *ResolvedType) String() string {
 // Validate checks ResolvedType validity
 func (rt *ResolvedType) Validate() error {
 	if rt.Name == "" {
-		return fmt.Errorf("type name cannot be empty")
+		return errors.NewInvalidInput("type name", "cannot be empty").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	return nil
 }

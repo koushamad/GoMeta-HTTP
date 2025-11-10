@@ -2,8 +2,9 @@ package parser
 
 import (
 	"encoding/json"
-	"fmt"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // MetadataSchema defines the complete schema for parsed metadata
@@ -197,7 +198,9 @@ func NewMetadataSchema(sourcePackage string) *MetadataSchema {
 // ConvertToSchema converts parsed structs to metadata schema
 func ConvertToSchema(enrichedStructs []*EnrichedStruct, relationships map[string]*RelationshipMap) (*MetadataSchema, error) {
 	if enrichedStructs == nil {
-		return nil, fmt.Errorf("enriched structs cannot be nil")
+		return nil, errors.NewInvalidInput("enriched structs", "cannot be nil").
+			WithModule("parser").
+			WithOperation("ConvertToSchema")
 	}
 
 	schema := NewMetadataSchema("")
@@ -525,7 +528,9 @@ func FromJSONSchema(data []byte) (*MetadataSchema, error) {
 	var schema MetadataSchema
 	err := json.Unmarshal(data, &schema)
 	if err != nil {
-		return nil, fmt.Errorf("failed to unmarshal schema: %w", err)
+		return nil, errors.WrapInternal(err, "failed to unmarshal schema").
+			WithModule("parser").
+			WithOperation("FromJSONSchema")
 	}
 	return &schema, nil
 }
@@ -533,13 +538,19 @@ func FromJSONSchema(data []byte) (*MetadataSchema, error) {
 // Validate validates the metadata schema
 func (ms *MetadataSchema) Validate() error {
 	if ms.Version == "" {
-		return fmt.Errorf("schema version cannot be empty")
+		return errors.NewInvalidInput("schema version", "cannot be empty").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if ms.SourcePackage == "" {
-		return fmt.Errorf("source package cannot be empty")
+		return errors.NewInvalidInput("source package", "cannot be empty").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if len(ms.Structs) == 0 {
-		return fmt.Errorf("schema must contain at least one struct")
+		return errors.NewInvalidInput("schema structs", "must contain at least one struct").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	return nil
 }

@@ -3,6 +3,8 @@ package parser
 import (
 	"fmt"
 	"strings"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // TypeClassification categorizes field types
@@ -370,10 +372,14 @@ func (t *TypeInfo) String() string {
 // Validate checks TypeInfo validity
 func (t *TypeInfo) Validate() error {
 	if t.Classification == "" {
-		return fmt.Errorf("classification cannot be empty")
+		return errors.NewInvalidInput("classification", "cannot be empty").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if t.Cardinality == "" {
-		return fmt.Errorf("cardinality cannot be empty")
+		return errors.NewInvalidInput("cardinality", "cannot be empty").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	return nil
 }

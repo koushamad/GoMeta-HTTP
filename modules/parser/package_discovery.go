@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // PackageDiscovery handles Go package discovery and scanning
@@ -59,18 +61,25 @@ type PackageInfo struct {
 // DiscoverPackage discovers a single package at the given path
 func (pd *PackageDiscovery) DiscoverPackage(path string) (*PackageInfo, error) {
 	if path == "" {
-		return nil, fmt.Errorf("path cannot be empty")
+		return nil, errors.NewInvalidInput("path", "cannot be empty").
+			WithModule("parser").
+			WithOperation("DiscoverPackage")
 	}
 
 	// Check if path exists
 	if _, err := os.Stat(path); err != nil {
-		return nil, fmt.Errorf("path does not exist: %w", err)
+		return nil, errors.WrapFileSystem(err, "stat", path).
+			WithModule("parser").
+			WithOperation("DiscoverPackage")
 	}
 
 	// Import the package
 	pkg, err := pd.BuildContext.ImportDir(path, build.ImportComment)
 	if err != nil {
-		return nil, fmt.Errorf("failed to import package: %w", err)
+		return nil, errors.WrapInternal(err, "failed to import package").
+			WithContext("path", path).
+			WithModule("parser").
+			WithOperation("DiscoverPackage")
 	}
 
 	return &PackageInfo{
@@ -87,7 +96,9 @@ func (pd *PackageDiscovery) DiscoverPackage(path string) (*PackageInfo, error) {
 // DiscoverPackages discovers all packages in a directory tree
 func (pd *PackageDiscovery) DiscoverPackages(rootPath string) ([]*PackageInfo, error) {
 	if rootPath == "" {
-		return nil, fmt.Errorf("root path cannot be empty")
+		return nil, errors.NewInvalidInput("root path", "cannot be empty").
+			WithModule("parser").
+			WithOperation("DiscoverPackages")
 	}
 
 	packages := make([]*PackageInfo, 0)
@@ -172,7 +183,10 @@ func (pd *PackageDiscovery) FindGoFiles(rootPath string) ([]string, error) {
 	})
 
 	if err != nil {
-		return nil, fmt.Errorf("failed to walk directory: %w", err)
+		return nil, errors.WrapInternal(err, "failed to walk directory").
+			WithContext("root_path", rootPath).
+			WithModule("parser").
+			WithOperation("FindGoFiles")
 	}
 
 	return files, nil
@@ -182,7 +196,9 @@ func (pd *PackageDiscovery) FindGoFiles(rootPath string) ([]string, error) {
 func (pd *PackageDiscovery) GetPackageFiles(pkgPath string) ([]string, error) {
 	files, err := ioutil.ReadDir(pkgPath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read directory: %w", err)
+		return nil, errors.WrapFileSystem(err, "read directory", pkgPath).
+			WithModule("parser").
+			WithOperation("GetPackageFiles")
 	}
 
 	goFiles := make([]string, 0)
@@ -219,7 +235,10 @@ func (pd *PackageDiscovery) IsGoPackage(path string) bool {
 func (pd *PackageDiscovery) GetPackageName(path string) (string, error) {
 	pkg, err := pd.BuildContext.ImportDir(path, 0)
 	if err != nil {
-		return "", fmt.Errorf("failed to get package name: %w", err)
+		return "", errors.WrapInternal(err, "failed to get package name").
+			WithContext("path", path).
+			WithModule("parser").
+			WithOperation("GetPackageName")
 	}
 	return pkg.Name, nil
 }
@@ -233,10 +252,14 @@ func (pi *PackageInfo) String() string {
 // Validate checks PackageInfo validity
 func (pi *PackageInfo) Validate() error {
 	if pi.Name == "" {
-		return fmt.Errorf("package name cannot be empty")
+		return errors.NewInvalidInput("package name", "cannot be empty").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	if pi.Dir == "" {
-		return fmt.Errorf("package directory cannot be empty")
+		return errors.NewInvalidInput("package directory", "cannot be empty").
+			WithModule("parser").
+			WithOperation("Validate")
 	}
 	return nil
 }
@@ -296,7 +319,9 @@ func (rs *RecursiveScanner) scanRecursive(path string, callback func(*ScanResult
 	// Get file info
 	info, err := os.Lstat(path)
 	if err != nil {
-		return fmt.Errorf("failed to stat %s: %w", path, err)
+		return errors.WrapFileSystem(err, "stat", path).
+			WithModule("parser").
+			WithOperation("scanRecursive")
 	}
 
 	// Handle symlinks
@@ -308,12 +333,17 @@ func (rs *RecursiveScanner) scanRecursive(path string, callback func(*ScanResult
 		// Resolve symlink
 		realPath, err := filepath.EvalSymlinks(path)
 		if err != nil {
-			return fmt.Errorf("failed to resolve symlink %s: %w", path, err)
+			return errors.WrapFileSystem(err, "resolve symlink", path).
+				WithModule("parser").
+				WithOperation("scanRecursive")
 		}
 
 		info, err = os.Stat(realPath)
 		if err != nil {
-			return fmt.Errorf("failed to stat symlink target %s: %w", realPath, err)
+			return errors.WrapFileSystem(err, "stat symlink target", realPath).
+				WithContext("symlink", path).
+				WithModule("parser").
+				WithOperation("scanRecursive")
 		}
 	}
 
@@ -351,7 +381,9 @@ func (rs *RecursiveScanner) scanRecursive(path string, callback func(*ScanResult
 	if info.IsDir() {
 		entries, err := ioutil.ReadDir(path)
 		if err != nil {
-			return fmt.Errorf("failed to read directory %s: %w", path, err)
+			return errors.WrapFileSystem(err, "read directory", path).
+				WithModule("parser").
+				WithOperation("scanRecursive")
 		}
 
 		for _, entry := range entries {

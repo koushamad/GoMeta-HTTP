@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // ParseAnnotations extracts and parses all directive comments from a comment slice
@@ -57,14 +59,20 @@ func ParseAnnotations(comments []string) (*AnnotationSet, error) {
 		switch ann.Name {
 		case "model":
 			if annotations.Model != nil {
-				return nil, fmt.Errorf("line %d: duplicate @model directive (already defined at line %d)",
-					lineNum, annotations.Model.LineNumber)
+				return nil, errors.NewInvalidInput("@model directive", fmt.Sprintf("duplicate @model directive at line %d (already defined at line %d)", lineNum, annotations.Model.LineNumber)).
+					WithContext("line", lineNum).
+					WithContext("previous_line", annotations.Model.LineNumber).
+					WithModule("parser").
+					WithOperation("ParseAnnotations")
 			}
 			annotations.Model = ann
 		case "table":
 			if annotations.Table != nil {
-				return nil, fmt.Errorf("line %d: duplicate @table directive (already defined at line %d)",
-					lineNum, annotations.Table.LineNumber)
+				return nil, errors.NewInvalidInput("@table directive", fmt.Sprintf("duplicate @table directive at line %d (already defined at line %d)", lineNum, annotations.Table.LineNumber)).
+					WithContext("line", lineNum).
+					WithContext("previous_line", annotations.Table.LineNumber).
+					WithModule("parser").
+					WithOperation("ParseAnnotations")
 			}
 			annotations.Table = ann
 		case "http":
@@ -124,8 +132,11 @@ func parseAnnotation(line string, lineNum int) (*Annotation, error) {
 
 	if separatorIdx == -1 {
 		// Malformed: @something without separator
-		return nil, fmt.Errorf("line %d: invalid directive syntax: missing ':' after @%s",
-			lineNum, rest)
+		return nil, errors.NewInvalidInput("directive syntax", fmt.Sprintf("missing ':' after @%s at line %d", rest, lineNum)).
+			WithContext("line", lineNum).
+			WithContext("directive", rest).
+			WithModule("parser").
+			WithOperation("parseAnnotation")
 	}
 
 	name = strings.TrimSpace(rest[:separatorIdx])
@@ -136,13 +147,20 @@ func parseAnnotation(line string, lineNum int) (*Annotation, error) {
 
 	// Validate directive name
 	if !isValidDirectiveName(name) {
-		return nil, fmt.Errorf("line %d: unknown directive @%s (expected @model, @table, @http, or @policy)",
-			lineNum, name)
+		return nil, errors.NewInvalidInput("directive name", fmt.Sprintf("unknown directive @%s at line %d (expected @model, @table, @http, or @policy)", name, lineNum)).
+			WithContext("line", lineNum).
+			WithContext("directive", name).
+			WithModule("parser").
+			WithOperation("parseAnnotation")
 	}
 
 	// Value cannot be empty
 	if value == "" {
-		return nil, fmt.Errorf("line %d: @%s directive requires a value", lineNum, name)
+		return nil, errors.NewInvalidInput("directive value", fmt.Sprintf("@%s directive requires a value at line %d", name, lineNum)).
+			WithContext("line", lineNum).
+			WithContext("directive", name).
+			WithModule("parser").
+			WithOperation("parseAnnotation")
 	}
 
 	// Parse properties
@@ -221,30 +239,44 @@ func parseProperties(value string) map[string]string {
 // Returns error with line number and suggestion for fix
 func ValidateAnnotation(ann *Annotation) error {
 	if ann == nil {
-		return fmt.Errorf("annotation cannot be nil")
+		return errors.NewInvalidInput("annotation", "cannot be nil").
+			WithModule("parser").
+			WithOperation("ValidateAnnotation")
 	}
 
 	// Validate name
 	if !isValidDirectiveName(ann.Name) {
-		return fmt.Errorf("line %d: invalid directive @%s: must be one of @model, @table, @http, @policy",
-			ann.LineNumber, ann.Name)
+		return errors.NewInvalidInput("directive name", fmt.Sprintf("invalid directive @%s at line %d: must be one of @model, @table, @http, @policy", ann.Name, ann.LineNumber)).
+			WithContext("line", ann.LineNumber).
+			WithContext("directive", ann.Name).
+			WithModule("parser").
+			WithOperation("ValidateAnnotation")
 	}
 
 	// Validate value
 	if strings.TrimSpace(ann.Value) == "" {
-		return fmt.Errorf("line %d: @%s directive requires a non-empty value",
-			ann.LineNumber, ann.Name)
+		return errors.NewInvalidInput("directive value", fmt.Sprintf("@%s directive requires a non-empty value at line %d", ann.Name, ann.LineNumber)).
+			WithContext("line", ann.LineNumber).
+			WithContext("directive", ann.Name).
+			WithModule("parser").
+			WithOperation("ValidateAnnotation")
 	}
 
 	// Validate properties
 	for key, val := range ann.Properties {
 		if !isValidPropertyKey(key) {
-			return fmt.Errorf("line %d: invalid property key '%s': must be alphanumeric and underscore only",
-				ann.LineNumber, key)
+			return errors.NewInvalidInput("property key", fmt.Sprintf("invalid property key '%s' at line %d: must be alphanumeric and underscore only", key, ann.LineNumber)).
+				WithContext("line", ann.LineNumber).
+				WithContext("property_key", key).
+				WithModule("parser").
+				WithOperation("ValidateAnnotation")
 		}
 		if val == "" {
-			return fmt.Errorf("line %d: property '%s' has empty value",
-				ann.LineNumber, key)
+			return errors.NewInvalidInput("property value", fmt.Sprintf("property '%s' has empty value at line %d", key, ann.LineNumber)).
+				WithContext("line", ann.LineNumber).
+				WithContext("property_key", key).
+				WithModule("parser").
+				WithOperation("ValidateAnnotation")
 		}
 	}
 
