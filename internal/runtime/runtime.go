@@ -75,7 +75,6 @@
 package runtime
 
 import (
-	"context"
 	"fmt"
 	"time"
 
@@ -491,10 +490,9 @@ func (r *Runtime) Run(ctx *core.Context) error {
 
 		if err != nil {
 			// Track error with observability integration
-			// Note: Using context.Background() since core.Context doesn't implement context.Context
-			// TODO: Enhance core.Context to embed context.Context for trace correlation
+			// core.Context now implements context.Context for proper trace correlation
 			if r.errorIntegration != nil {
-				r.errorIntegration.TrackError(context.Background(), err)
+				r.errorIntegration.TrackError(ctx, err)
 			}
 
 			// Log execution failure with metrics
