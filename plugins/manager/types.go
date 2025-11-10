@@ -178,6 +178,26 @@ const (
 	ErrorTypeValidation
 )
 
+// String returns the string representation of ErrorType
+func (e ErrorType) String() string {
+	switch e {
+	case ErrorTypeLoad:
+		return "load"
+	case ErrorTypeStart:
+		return "start"
+	case ErrorTypeStop:
+		return "stop"
+	case ErrorTypeHealth:
+		return "health"
+	case ErrorTypeCommunication:
+		return "communication"
+	case ErrorTypeValidation:
+		return "validation"
+	default:
+		return "unknown"
+	}
+}
+
 // RecoveryStrategy defines how to recover from a plugin error
 type RecoveryStrategy int
 
