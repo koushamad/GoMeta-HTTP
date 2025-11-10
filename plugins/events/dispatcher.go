@@ -10,16 +10,17 @@ import (
 
 // Dispatcher manages event routing and hook execution
 type Dispatcher struct {
-	registry *HookRegistry
-	executor *HookExecutor
-	queue    chan dispatchTask
-	workers  int
-	wg       sync.WaitGroup
-	ctx      context.Context
-	cancel   context.CancelFunc
-	stats    *DispatcherStats
-	filters  []EventFilter
-	mu       sync.RWMutex
+	registry  *HookRegistry
+	executor  *HookExecutor
+	queue     chan dispatchTask
+	workers   int
+	wg        sync.WaitGroup
+	ctx       context.Context
+	cancel    context.CancelFunc
+	stats     *DispatcherStats
+	filters   []EventFilter
+	mu        sync.RWMutex
+	closeOnce sync.Once // Ensures queue is closed only once
 }
 
 // dispatchTask represents a task to dispatch
@@ -95,8 +96,9 @@ func (d *Dispatcher) Stop() error {
 	// Wait for workers to finish processing
 	d.wg.Wait()
 
-	// Close queue after workers stop (to avoid send on closed channel)
-	close(d.queue)
+	// Don't close the queue channel - it can cause races with concurrent sends.
+	// Workers exit via context cancellation, so closing is unnecessary.
+	// The channel will be garbage collected when the Dispatcher is.
 
 	return nil
 }
