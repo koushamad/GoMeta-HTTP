@@ -6,6 +6,8 @@ import (
 	"strings"
 	"text/template"
 	"unicode"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // DefaultFunctions returns the default template functions for code generation
@@ -593,14 +595,21 @@ func Mod(a, b int) int {
 // Dict creates a map from alternating key-value pairs
 func Dict(values ...interface{}) (map[string]interface{}, error) {
 	if len(values)%2 != 0 {
-		return nil, fmt.Errorf("dict requires an even number of arguments")
+		return nil, errors.NewInvalidInput("dict arguments", "requires even number of arguments").
+			WithContext("arg_count", len(values)).
+			WithModule("template").
+			WithOperation("Dict")
 	}
 
 	dict := make(map[string]interface{}, len(values)/2)
 	for i := 0; i < len(values); i += 2 {
 		key, ok := values[i].(string)
 		if !ok {
-			return nil, fmt.Errorf("dict keys must be strings")
+			return nil, errors.NewInvalidInput("dict key", "keys must be strings").
+				WithContext("key_index", i).
+				WithContext("key_type", fmt.Sprintf("%T", values[i])).
+				WithModule("template").
+				WithOperation("Dict")
 		}
 		dict[key] = values[i+1]
 	}
