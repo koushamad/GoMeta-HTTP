@@ -688,3 +688,81 @@ func TestPluginDependencyErrorDetails(t *testing.T) {
 		t.Error("dependency error should have PhasePluginValidation")
 	}
 }
+
+// TestPluginErrorComponent tests the Component() method
+func TestPluginErrorComponent(t *testing.T) {
+	err := NewPluginError("my-plugin", PhasePluginLoad, ErrCodeModuleLoadFailed, "test")
+
+	component := err.Component()
+	if component != "my-plugin" {
+		t.Errorf("Component() should return plugin name, got %s", component)
+	}
+}
+
+// TestPluginErrorSeverity tests the Severity() method
+func TestPluginErrorSeverity(t *testing.T) {
+	err := NewPluginError("my-plugin", PhasePluginLoad, ErrCodeModuleLoadFailed, "test")
+
+	severity := err.Severity()
+	if severity != SeverityError {
+		t.Errorf("Severity() should return SeverityError, got %s", severity)
+	}
+}
+
+// TestPluginErrorWithContextNilMap tests WithContext with nil pluginContext
+func TestPluginErrorWithContextNilMap(t *testing.T) {
+	err := NewPluginError("test", PhasePluginLoad, ErrCodeModuleLoadFailed, "test")
+	err.pluginContext = nil
+
+	result := err.WithContext("key", "value")
+
+	if result == nil {
+		t.Errorf("WithContext should return non-nil")
+	}
+
+	ctx := result.Context()
+	if ctx["key"] != "value" {
+		t.Errorf("WithContext should initialize nil map")
+	}
+}
+
+// TestPluginErrorWithPluginContextNilMap tests WithPluginContext with nil map
+func TestPluginErrorWithPluginContextNilMap(t *testing.T) {
+	err := NewPluginError("test", PhasePluginLoad, ErrCodeModuleLoadFailed, "test")
+	err.pluginContext = nil
+
+	result := err.WithPluginContext("key", "value")
+
+	if result == nil {
+		t.Errorf("WithPluginContext should return non-nil")
+	}
+
+	ctx := result.PluginContext()
+	if ctx["key"] != "value" {
+		t.Errorf("WithPluginContext should initialize nil map")
+	}
+}
+
+// TestPluginErrorPluginContextNilMap tests PluginContext() with nil map
+func TestPluginErrorPluginContextNilMap(t *testing.T) {
+	err := NewPluginError("test", PhasePluginLoad, ErrCodeModuleLoadFailed, "test")
+	err.pluginContext = nil
+
+	ctx := err.PluginContext()
+	if ctx == nil {
+		t.Errorf("PluginContext() should return empty map, not nil")
+	}
+	if len(ctx) != 0 {
+		t.Errorf("PluginContext() should return empty map")
+	}
+}
+
+// TestPluginErrorIsWithNonPluginError tests Is() with non-PluginError
+func TestPluginErrorIsWithNonPluginError(t *testing.T) {
+	err := NewPluginError("test", PhasePluginLoad, ErrCodeModuleLoadFailed, "test")
+
+	stdErr := fmt.Errorf("standard error")
+	if err.Is(stdErr) {
+		t.Errorf("Is() should not match standard error")
+	}
+}

@@ -581,3 +581,81 @@ func TestModuleDependencyErrorDetails(t *testing.T) {
 		t.Error("dependency error should have PhaseValidation")
 	}
 }
+
+// TestModuleErrorComponent tests the Component() method
+func TestModuleErrorComponent(t *testing.T) {
+	err := NewModuleError("my-module", PhaseInit, ErrCodeModuleLoadFailed, "test")
+
+	component := err.Component()
+	if component != "my-module" {
+		t.Errorf("Component() should return module name, got %s", component)
+	}
+}
+
+// TestModuleErrorSeverity tests the Severity() method
+func TestModuleErrorSeverity(t *testing.T) {
+	err := NewModuleError("my-module", PhaseInit, ErrCodeModuleLoadFailed, "test")
+
+	severity := err.Severity()
+	if severity != SeverityError {
+		t.Errorf("Severity() should return SeverityError, got %s", severity)
+	}
+}
+
+// TestModuleErrorWithContextNilMap tests WithContext with nil moduleContext
+func TestModuleErrorWithContextNilMap(t *testing.T) {
+	err := NewModuleError("test", PhaseInit, ErrCodeModuleLoadFailed, "test")
+	err.moduleContext = nil
+
+	result := err.WithContext("key", "value")
+
+	if result == nil {
+		t.Errorf("WithContext should return non-nil")
+	}
+
+	ctx := result.Context()
+	if ctx["key"] != "value" {
+		t.Errorf("WithContext should initialize nil map")
+	}
+}
+
+// TestModuleErrorWithModuleContextNilMap tests WithModuleContext with nil map
+func TestModuleErrorWithModuleContextNilMap(t *testing.T) {
+	err := NewModuleError("test", PhaseInit, ErrCodeModuleLoadFailed, "test")
+	err.moduleContext = nil
+
+	result := err.WithModuleContext("key", "value")
+
+	if result == nil {
+		t.Errorf("WithModuleContext should return non-nil")
+	}
+
+	ctx := result.ModuleContext()
+	if ctx["key"] != "value" {
+		t.Errorf("WithModuleContext should initialize nil map")
+	}
+}
+
+// TestModuleErrorModuleContextNilMap tests ModuleContext() with nil map
+func TestModuleErrorModuleContextNilMap(t *testing.T) {
+	err := NewModuleError("test", PhaseInit, ErrCodeModuleLoadFailed, "test")
+	err.moduleContext = nil
+
+	ctx := err.ModuleContext()
+	if ctx == nil {
+		t.Errorf("ModuleContext() should return empty map, not nil")
+	}
+	if len(ctx) != 0 {
+		t.Errorf("ModuleContext() should return empty map")
+	}
+}
+
+// TestModuleErrorIsWithNonModuleError tests Is() with non-ModuleError
+func TestModuleErrorIsWithNonModuleError(t *testing.T) {
+	err := NewModuleError("test", PhaseInit, ErrCodeModuleLoadFailed, "test")
+
+	stdErr := fmt.Errorf("standard error")
+	if err.Is(stdErr) {
+		t.Errorf("Is() should not match standard error")
+	}
+}

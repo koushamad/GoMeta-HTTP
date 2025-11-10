@@ -911,10 +911,10 @@ func TestCoreErrorCompilationCheck(t *testing.T) {
 // TestWithContextInErrorOutput tests that context appears in Error() output
 func TestWithContextInErrorOutput(t *testing.T) {
 	tests := []struct {
-		name           string
-		err            *Error
-		expectedParts  []string
-		notExpected    []string
+		name          string
+		err           *Error
+		expectedParts []string
+		notExpected   []string
 	}{
 		{
 			name: "single context value",
@@ -1075,8 +1075,8 @@ func TestWithContextPreservesErrorChain(t *testing.T) {
 func TestWithContextOverwrite(t *testing.T) {
 	err := NewModuleNotFound("parser").
 		WithContext("attempt", 1).
-		WithContext("attempt", 2).  // Overwrite
-		WithContext("attempt", 3)   // Overwrite again
+		WithContext("attempt", 2). // Overwrite
+		WithContext("attempt", 3)  // Overwrite again
 
 	ctx := err.Context()
 	if ctx["attempt"] != 3 {
@@ -1292,5 +1292,87 @@ func TestWithDependenciesMethod(t *testing.T) {
 
 	if len(depsSlice) != 3 {
 		t.Errorf("expected 3 dependencies, got %d", len(depsSlice))
+	}
+}
+
+// TestErrorIsMethodWithNonError tests Is() method with non-Error types
+func TestErrorIsMethodWithNonError(t *testing.T) {
+	e1 := NewInvalidConfig("test")
+
+	// Test Is() with standard error (should not match)
+	stdErr := fmt.Errorf("standard error")
+	if e1.Is(stdErr) {
+		t.Errorf("Error.Is() should not match standard error")
+	}
+}
+
+// TestErrorComponentWithEmptyString tests Component() with empty component
+func TestErrorComponentWithEmptyString(t *testing.T) {
+	err := newError(ErrCodeInternal, "test", CategoryInternal, SuggestionFailFast, false)
+	err.component = "" // Set to empty string
+
+	component := err.Component()
+	if component != "core" {
+		t.Errorf("Component() should return 'core' for empty component, got %s", component)
+	}
+}
+
+// TestErrorSeverityWithEmptyString tests Severity() with empty severity
+func TestErrorSeverityWithEmptyString(t *testing.T) {
+	err := newError(ErrCodeInternal, "test", CategoryInternal, SuggestionFailFast, false)
+	err.severity = "" // Set to empty string
+
+	severity := err.Severity()
+	if severity != SeverityError {
+		t.Errorf("Severity() should return SeverityError for empty severity, got %s", severity)
+	}
+}
+
+// TestErrorContextWithNilMap tests Context() with nil context map
+func TestErrorContextWithNilMap(t *testing.T) {
+	err := newError(ErrCodeInternal, "test", CategoryInternal, SuggestionFailFast, false)
+	err.context = nil // Set to nil
+
+	ctx := err.Context()
+	if ctx == nil {
+		t.Errorf("Context() should return empty map, not nil")
+	}
+	if len(ctx) != 0 {
+		t.Errorf("Context() should return empty map for nil context")
+	}
+}
+
+// TestWithContextOnNilMap tests WithContext() when context map is nil
+func TestWithContextOnNilMap(t *testing.T) {
+	err := newError(ErrCodeInternal, "test", CategoryInternal, SuggestionFailFast, false)
+	err.context = nil // Set to nil
+
+	err = err.WithContext("key", "value")
+
+	ctx := err.Context()
+	if ctx["key"] != "value" {
+		t.Errorf("WithContext() should initialize nil context map")
+	}
+}
+
+// TestNewCircuitOpenError tests circuit breaker error creation
+func TestNewCircuitOpenError(t *testing.T) {
+	err := NewCircuitOpenError("database-breaker")
+
+	if err.Code() != ErrCodeCircuitOpen {
+		t.Errorf("expected ErrCodeCircuitOpen, got %s", err.Code())
+	}
+
+	if !err.Recoverable() {
+		t.Errorf("circuit open error should be recoverable")
+	}
+
+	if err.Recovery() != SuggestionRetry {
+		t.Errorf("circuit open error should suggest retry")
+	}
+
+	ctx := err.Context()
+	if ctx["breaker"] != "database-breaker" {
+		t.Errorf("expected breaker context")
 	}
 }
