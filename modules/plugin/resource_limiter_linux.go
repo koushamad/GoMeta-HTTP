@@ -13,6 +13,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // LinuxResourceEnforcer implements resource enforcement using cgroups v2
@@ -46,10 +48,18 @@ func (e *LinuxResourceEnforcer) ApplyCPULimits(pid int, quota, period int64, sha
 		cpuPeriodPath := filepath.Join(cgroupPath, "cpu.cfs_period_us")
 
 		if err := ioutil.WriteFile(cpuQuotaPath, []byte(strconv.FormatInt(quota, 10)), 0644); err != nil {
-			return fmt.Errorf("failed to set CPU quota: %w", err)
+			return errors.WrapFileSystem(err, "write", cpuQuotaPath).
+				WithContext("pid", pid).
+				WithContext("quota", quota).
+				WithModule("plugin").
+				WithOperation("LinuxResourceEnforcer.ApplyCPULimits")
 		}
 		if err := ioutil.WriteFile(cpuPeriodPath, []byte(strconv.FormatInt(period, 10)), 0644); err != nil {
-			return fmt.Errorf("failed to set CPU period: %w", err)
+			return errors.WrapFileSystem(err, "write", cpuPeriodPath).
+				WithContext("pid", pid).
+				WithContext("period", period).
+				WithModule("plugin").
+				WithOperation("LinuxResourceEnforcer.ApplyCPULimits")
 		}
 	}
 
@@ -70,7 +80,11 @@ func (e *LinuxResourceEnforcer) ApplyMemoryLimits(pid int, limit, swap int64) er
 		// Try cgroups v1 format
 		memLimitPath := filepath.Join(cgroupPath, "memory.limit_in_bytes")
 		if err := ioutil.WriteFile(memLimitPath, []byte(strconv.FormatInt(limit, 10)), 0644); err != nil {
-			return fmt.Errorf("failed to set memory limit: %w", err)
+			return errors.WrapFileSystem(err, "write", memLimitPath).
+				WithContext("pid", pid).
+				WithContext("limit", limit).
+				WithModule("plugin").
+				WithOperation("LinuxResourceEnforcer.ApplyMemoryLimits")
 		}
 	}
 
@@ -184,7 +198,10 @@ func (e *LinuxResourceEnforcer) GetResourceUsage(pid int) (*ResourceUsage, error
 	statPath := fmt.Sprintf("/proc/%d/stat", pid)
 	statData, err := ioutil.ReadFile(statPath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read process stats: %w", err)
+		return nil, errors.WrapFileSystem(err, "read", statPath).
+			WithContext("pid", pid).
+			WithModule("plugin").
+			WithOperation("LinuxResourceEnforcer.GetResourceUsage")
 	}
 
 	// Parse stat file (simplified - actual parsing is more complex)
@@ -288,7 +305,11 @@ func (e *LinuxResourceEnforcer) ensureCgroup(pid int) (string, error) {
 	// Create the cgroup directory
 	if err := os.MkdirAll(cgroupPath, 0755); err != nil {
 		// Might need root privileges
-		return "", fmt.Errorf("failed to create cgroup (may need root): %w", err)
+		return "", errors.WrapFileSystem(err, "mkdir", cgroupPath).
+			WithContext("pid", pid).
+			WithContext("note", "may need root privileges").
+			WithModule("plugin").
+			WithOperation("LinuxResourceEnforcer.ensureCgroup")
 	}
 
 	// Enable controllers (cgroups v2)
@@ -310,7 +331,11 @@ func (e *LinuxResourceEnforcer) addProcessToCgroup(pid int, cgroupPath string) e
 		// Try cgroups v1
 		tasksPath := filepath.Join(cgroupPath, "tasks")
 		if err := ioutil.WriteFile(tasksPath, []byte(strconv.Itoa(pid)), 0644); err != nil {
-			return fmt.Errorf("failed to add process to cgroup: %w", err)
+			return errors.WrapFileSystem(err, "write", tasksPath).
+				WithContext("pid", pid).
+				WithContext("cgroup_path", cgroupPath).
+				WithModule("plugin").
+				WithOperation("LinuxResourceEnforcer.addProcessToCgroup")
 		}
 	}
 	return nil
