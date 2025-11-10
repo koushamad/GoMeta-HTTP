@@ -405,16 +405,16 @@ func union(a, b []string) []string {
 var (
 	// ErrNoCapabilities indicates the plugin has no capabilities enabled
 	ErrNoCapabilities = errors.NewInvalidInput("plugin capabilities", "plugin must have at least one capability").
-		WithModule("plugin").
-		WithOperation("CapabilityValidation")
+				WithModule("plugin").
+				WithOperation("CapabilityValidation")
 
 	// ErrInvalidSupportedType indicates a supported type is invalid
 	ErrInvalidSupportedType = errors.NewInvalidInput("supported type", "supported type cannot be empty").
-		WithModule("plugin").
-		WithOperation("CapabilityValidation")
+				WithModule("plugin").
+				WithOperation("CapabilityValidation")
 
 	// ErrInvalidSupportedFormat indicates a supported format is invalid
 	ErrInvalidSupportedFormat = errors.NewInvalidInput("supported format", "supported format cannot be empty").
-		WithModule("plugin").
-		WithOperation("CapabilityValidation")
+					WithModule("plugin").
+					WithOperation("CapabilityValidation")
 )
