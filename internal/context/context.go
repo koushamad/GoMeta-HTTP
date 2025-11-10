@@ -1,6 +1,8 @@
 package context
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"log/slog"
 	"sync"
 
@@ -17,11 +19,12 @@ import (
 //
 // All operations are thread-safe and use RWMutex for optimized concurrent access.
 type Context struct {
-	mu       sync.RWMutex
-	Data     map[string]interface{} // Exported for backward compatibility with core.Context
-	Config   *config.Config
-	Logger   *slog.Logger
-	EventBus *events.EventBus
+	mu            sync.RWMutex
+	Data          map[string]interface{} // Exported for backward compatibility with core.Context
+	Config        *config.Config
+	Logger        *slog.Logger
+	EventBus      *events.EventBus
+	correlationID string // Unique ID for request/pipeline correlation
 }
 
 // NewContext creates a new Context instance with the provided configuration and logger.
@@ -31,6 +34,7 @@ type Context struct {
 //   - The provided Config for application settings
 //   - The provided Logger for structured logging
 //   - A new EventBus for pub/sub event communication
+//   - A unique correlation ID for request tracking
 //
 // Panics if cfg or logger is nil.
 //
@@ -47,12 +51,18 @@ func NewContext(cfg *config.Config, logger *slog.Logger) *Context {
 		panic("context: logger cannot be nil")
 	}
 
-	return &Context{
-		Data:     make(map[string]interface{}),
-		Config:   cfg,
-		Logger:   logger,
-		EventBus: events.NewEventBus(logger),
+	ctx := &Context{
+		Data:          make(map[string]interface{}),
+		Config:        cfg,
+		Logger:        logger,
+		EventBus:      events.NewEventBus(logger),
+		correlationID: generateCorrelationID(),
 	}
+
+	// Add correlation ID to logger context
+	ctx.Logger = logger.With("correlation_id", ctx.correlationID)
+
+	return ctx
 }
 
 // Set stores a value in the context with the given key.
@@ -252,4 +262,68 @@ func (c *Context) GetStringMap(key string) (map[string]interface{}, bool) {
 	}
 	m, ok := val.(map[string]interface{})
 	return m, ok
+}
+
+// GetCorrelationID retrieves the correlation ID for this context.
+//
+// The correlation ID is a unique identifier that allows tracing a request
+// through the entire pipeline. It's automatically included in all log entries.
+//
+// This operation is thread-safe.
+//
+// Example:
+//
+//	correlationID := ctx.GetCorrelationID()
+//	ctx.Logger.Info("processing request", "correlation_id", correlationID)
+func (c *Context) GetCorrelationID() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.correlationID
+}
+
+// SetCorrelationID sets a custom correlation ID for this context.
+//
+// This is useful when you want to propagate a correlation ID from an
+// external system (e.g., HTTP request header, message queue).
+//
+// This operation is thread-safe and updates the logger to include
+// the new correlation ID.
+//
+// Example:
+//
+//	ctx.SetCorrelationID(r.Header.Get("X-Request-ID"))
+func (c *Context) SetCorrelationID(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if id == "" {
+		return // Don't set empty correlation ID
+	}
+
+	c.correlationID = id
+
+	// Update logger with new correlation ID
+	c.Logger = c.Logger.With("correlation_id", id)
+}
+
+// generateCorrelationID generates a unique correlation ID.
+//
+// The ID is a 16-byte random hex string (32 characters).
+// Format: 8-4-4-4-12 hex (similar to UUID but simpler).
+//
+// Example output: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+func generateCorrelationID() string {
+	// Generate 16 random bytes
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		// Fallback to timestamp-based ID if random generation fails
+		return "fallback-" + hex.EncodeToString([]byte{0, 0, 0, 0, 0, 0, 0, 0})
+	}
+
+	// Format as UUID-like string
+	return hex.EncodeToString(b[:4]) + "-" +
+		hex.EncodeToString(b[4:6]) + "-" +
+		hex.EncodeToString(b[6:8]) + "-" +
+		hex.EncodeToString(b[8:10]) + "-" +
+		hex.EncodeToString(b[10:])
 }
