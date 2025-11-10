@@ -1,12 +1,13 @@
 package template
 
 import (
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // Registry manages a collection of templates with categorization
@@ -29,10 +30,15 @@ func NewRegistry() *Registry {
 // Register registers a template with a name and content
 func (r *Registry) Register(name, content string) error {
 	if name == "" {
-		return fmt.Errorf("template name cannot be empty")
+		return errors.NewInvalidInput("template name", "cannot be empty").
+			WithModule("template").
+			WithOperation("Register")
 	}
 	if content == "" {
-		return fmt.Errorf("template content cannot be empty")
+		return errors.NewInvalidInput("template content", "cannot be empty").
+			WithContext("template_name", name).
+			WithModule("template").
+			WithOperation("Register")
 	}
 
 	r.mu.Lock()
@@ -43,7 +49,10 @@ func (r *Registry) Register(name, content string) error {
 
 	// Load into engine
 	if err := r.engine.LoadTemplate(name, content); err != nil {
-		return fmt.Errorf("failed to register template '%s': %w", name, err)
+		return errors.WrapInternal(err, "failed to register template").
+			WithContext("template_name", name).
+			WithModule("template").
+			WithOperation("Register")
 	}
 
 	return nil
@@ -52,7 +61,9 @@ func (r *Registry) Register(name, content string) error {
 // RegisterWithCategory registers a template with a category
 func (r *Registry) RegisterWithCategory(name, content, category string) error {
 	if category == "" {
-		return fmt.Errorf("category cannot be empty")
+		return errors.NewInvalidInput("category", "cannot be empty").
+			WithModule("template").
+			WithOperation("RegisterWithCategory")
 	}
 
 	if err := r.Register(name, content); err != nil {
@@ -78,7 +89,9 @@ func (r *Registry) Get(name string) (string, error) {
 
 	content, ok := r.templates[name]
 	if !ok {
-		return "", fmt.Errorf("template '%s' not found", name)
+		return "", errors.NewNotFound("template", name).
+			WithModule("template").
+			WithOperation("Get")
 	}
 
 	return content, nil
@@ -138,7 +151,9 @@ func (r *Registry) Execute(name string, data interface{}) (string, error) {
 	defer r.mu.RUnlock()
 
 	if _, ok := r.templates[name]; !ok {
-		return "", fmt.Errorf("template '%s' not found", name)
+		return "", errors.NewNotFound("template", name).
+			WithModule("template").
+			WithOperation("Execute")
 	}
 
 	return r.engine.Execute(name, data)
@@ -147,15 +162,21 @@ func (r *Registry) Execute(name string, data interface{}) (string, error) {
 // LoadFromFile loads a template from a file
 func (r *Registry) LoadFromFile(name, filePath string) error {
 	if name == "" {
-		return fmt.Errorf("template name cannot be empty")
+		return errors.NewInvalidInput("template name", "cannot be empty").
+			WithModule("template").
+			WithOperation("LoadFromFile")
 	}
 	if filePath == "" {
-		return fmt.Errorf("file path cannot be empty")
+		return errors.NewInvalidInput("file path", "cannot be empty").
+			WithModule("template").
+			WithOperation("LoadFromFile")
 	}
 
 	content, err := os.ReadFile(filePath)
 	if err != nil {
-		return fmt.Errorf("failed to read template file '%s': %w", filePath, err)
+		return errors.WrapFileSystem(err, "read", filePath).
+			WithModule("template").
+			WithOperation("LoadFromFile")
 	}
 
 	return r.Register(name, string(content))
@@ -164,16 +185,23 @@ func (r *Registry) LoadFromFile(name, filePath string) error {
 // LoadFromDirectory loads all templates from a directory
 func (r *Registry) LoadFromDirectory(dir string) error {
 	if dir == "" {
-		return fmt.Errorf("directory path cannot be empty")
+		return errors.NewInvalidInput("directory path", "cannot be empty").
+			WithModule("template").
+			WithOperation("LoadFromDirectory")
 	}
 
 	// Check if directory exists
 	info, err := os.Stat(dir)
 	if err != nil {
-		return fmt.Errorf("failed to access directory '%s': %w", dir, err)
+		return errors.WrapFileSystem(err, "stat", dir).
+			WithModule("template").
+			WithOperation("LoadFromDirectory")
 	}
 	if !info.IsDir() {
-		return fmt.Errorf("'%s' is not a directory", dir)
+		return errors.NewInvalidInput("path", "not a directory").
+			WithContext("path", dir).
+			WithModule("template").
+			WithOperation("LoadFromDirectory")
 	}
 
 	// Walk directory and load template files
@@ -196,7 +224,11 @@ func (r *Registry) LoadFromDirectory(dir string) error {
 		// Use relative path as template name
 		relPath, err := filepath.Rel(dir, path)
 		if err != nil {
-			return fmt.Errorf("failed to get relative path for '%s': %w", path, err)
+			return errors.WrapInternal(err, "failed to get relative path").
+				WithContext("dir", dir).
+				WithContext("path", path).
+				WithModule("template").
+				WithOperation("LoadFromDirectory")
 		}
 
 		// Remove extension and convert path separators to dots
@@ -205,14 +237,21 @@ func (r *Registry) LoadFromDirectory(dir string) error {
 
 		// Load template
 		if err := r.LoadFromFile(name, path); err != nil {
-			return fmt.Errorf("failed to load template from '%s': %w", path, err)
+			return errors.WrapInternal(err, "failed to load template from file").
+				WithContext("path", path).
+				WithContext("template_name", name).
+				WithModule("template").
+				WithOperation("LoadFromDirectory")
 		}
 
 		return nil
 	})
 
 	if err != nil {
-		return fmt.Errorf("failed to load templates from directory '%s': %w", dir, err)
+		return errors.WrapInternal(err, "failed to load templates from directory").
+			WithContext("directory", dir).
+			WithModule("template").
+			WithOperation("LoadFromDirectory")
 	}
 
 	return nil
@@ -255,7 +294,9 @@ func (r *Registry) Remove(name string) error {
 	defer r.mu.Unlock()
 
 	if _, ok := r.templates[name]; !ok {
-		return fmt.Errorf("template '%s' not found", name)
+		return errors.NewNotFound("template", name).
+			WithModule("template").
+			WithOperation("Remove")
 	}
 
 	delete(r.templates, name)

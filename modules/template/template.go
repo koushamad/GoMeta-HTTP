@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/errors"
 )
 
 // TemplateModule is the template engine module
@@ -32,7 +33,9 @@ func (m *TemplateModule) Init(ctx *core.Context) error {
 	// Register built-in templates
 	if err := RegisterBuiltinTemplates(m.registry); err != nil {
 		ctx.Logger.Error("Failed to register built-in templates", "error", err)
-		return fmt.Errorf("failed to register built-in templates: %w", err)
+		return errors.WrapInternal(err, "failed to register built-in templates").
+			WithModule("template").
+			WithOperation("Init")
 	}
 
 	ctx.Logger.Info("Registered built-in templates",
