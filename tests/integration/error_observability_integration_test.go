@@ -335,8 +335,10 @@ func TestErrorObservability_StatisticsAccuracy(t *testing.T) {
 	if stats.LastSeen.Before(beforeTime) || stats.LastSeen.After(afterTime) {
 		t.Error("LastSeen timestamp is incorrect")
 	}
-	if stats.LastMessage != "ERR_INVALID_CONFIG: invalid configuration: test error" {
-		t.Errorf("unexpected last message: %s", stats.LastMessage)
+	// Error message now includes module context from executor wrapping
+	expectedMsg := "module 'test-module' process: ERR_INVALID_CONFIG: test error"
+	if stats.LastMessage != expectedMsg {
+		t.Errorf("expected last message: %s, got: %s", expectedMsg, stats.LastMessage)
 	}
 }
 

@@ -74,9 +74,9 @@ func DefaultRecoveryConfig() RecoveryConfig {
 //	    log.Fatal(err)
 //	}
 type Executor struct {
-	recoveryConfig    RecoveryConfig
-	metricsCollector  *observability.MetricsCollector
-	enableMetrics     bool
+	recoveryConfig   RecoveryConfig
+	metricsCollector *observability.MetricsCollector
+	enableMetrics    bool
 }
 
 // NewExecutor creates a new Executor instance with default recovery policy (fail-fast).
@@ -270,10 +270,8 @@ func (e *Executor) ExecuteModule(module core.Module, ctx *core.Context) (ModuleM
 
 	// Determine final error and success status
 	if processErr != nil {
-		metrics.Error = errors.NewInvalidInput(
-			fmt.Sprintf("module '%s' process", module.Name()),
-			processErr.Error(),
-		)
+		// Wrap the error to preserve the error chain for proper classification
+		metrics.Error = fmt.Errorf("module '%s' process: %w", module.Name(), processErr)
 		e.publishExecutionEvent(module.Name(), "process_failed", metrics, ctx)
 
 		// Log shutdown error if it occurred, but don't override process error

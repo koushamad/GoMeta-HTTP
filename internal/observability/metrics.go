@@ -41,7 +41,8 @@ const (
 // in various formats (Prometheus, JSON, etc.).
 //
 // Thread Safety:
-//   All methods are thread-safe and can be called from multiple goroutines.
+//
+//	All methods are thread-safe and can be called from multiple goroutines.
 //
 // Example:
 //
@@ -115,15 +116,15 @@ type ModuleExecutionMetrics struct {
 
 // PipelineMetrics tracks pipeline-level execution data.
 type PipelineMetrics struct {
-	PipelineName      string
-	TotalExecutions   int64
-	SuccessfulRuns    int64
-	FailedRuns        int64
-	TotalDuration     time.Duration
-	AverageDuration   time.Duration
-	ModulesExecuted   int64
-	StagesCompleted   int64
-	LastExecuted      time.Time
+	PipelineName    string
+	TotalExecutions int64
+	SuccessfulRuns  int64
+	FailedRuns      int64
+	TotalDuration   time.Duration
+	AverageDuration time.Duration
+	ModulesExecuted int64
+	StagesCompleted int64
+	LastExecuted    time.Time
 }
 
 // EventMetrics tracks event bus activity.

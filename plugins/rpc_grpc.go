@@ -108,7 +108,7 @@ func (c *GRPCPluginClient) Initialize(ctx context.Context, config PluginConfig) 
 		Config: &proto.PluginConfig{
 			Name:     config.Name,
 			Version:  config.Version,
-			Settings:  config.Settings,
+			Settings: config.Settings,
 			Enabled:  config.Enabled,
 			Priority: int32(config.Priority),
 		},
@@ -803,6 +803,7 @@ func (p *ConnectionPool) ActiveConnections() int {
 	}
 	return active
 }
+
 // SetMetricsCollector sets a custom metrics collector for the plugin client.
 //
 // This allows using a shared metrics collector across multiple plugin clients

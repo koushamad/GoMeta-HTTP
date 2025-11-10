@@ -216,8 +216,8 @@ func (pt *PerformanceTracker) TrackRuntimeExecution(
 		// Add runtime-specific attributes
 		if span != nil {
 			span.SetAttributes(map[string]interface{}{
-				"runtime.mode":     executionMode,
-				"runtime.modules":  moduleCount,
+				"runtime.mode":    executionMode,
+				"runtime.modules": moduleCount,
 			})
 		}
 
@@ -309,11 +309,11 @@ func (ot *OperationTimer) Elapsed() time.Duration {
 
 // PerformanceSnapshot captures performance metrics at a point in time.
 type PerformanceSnapshot struct {
-	Timestamp         time.Time
-	ActiveSpans       int
-	CompletedSpans    int
-	TotalMetrics      int
-	UptimeSeconds     float64
+	Timestamp      time.Time
+	ActiveSpans    int
+	CompletedSpans int
+	TotalMetrics   int
+	UptimeSeconds  float64
 }
 
 // TakeSnapshot captures a performance snapshot.

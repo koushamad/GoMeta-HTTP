@@ -417,7 +417,7 @@ func TestConfigurationUsageExample(t *testing.T) {
 	config := ProductionConfig()
 
 	// Customize for specific needs
-	config.Tracing.SamplingRate = 0.05      // 5% sampling
+	config.Tracing.SamplingRate = 0.05 // 5% sampling
 	config.Export.HTTPServer.Address = ":8080"
 
 	// Validate

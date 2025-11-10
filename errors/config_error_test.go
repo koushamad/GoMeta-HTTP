@@ -359,10 +359,10 @@ func TestConfigErrorSources(t *testing.T) {
 // TestConfigErrorHelperFunctions tests helper constructor functions
 func TestConfigErrorHelperFunctions(t *testing.T) {
 	tests := []struct {
-		name        string
-		createFunc  func() *ConfigError
+		name         string
+		createFunc   func() *ConfigError
 		expectedType ConfigErrorType
-		recoverable bool
+		recoverable  bool
 	}{
 		{
 			name:         "NewMissingConfigError",

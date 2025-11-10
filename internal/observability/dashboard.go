@@ -38,21 +38,21 @@ func NewDashboard(tracker *PerformanceTracker) *Dashboard {
 
 // DashboardReport contains dashboard data.
 type DashboardReport struct {
-	Timestamp      time.Time                `json:"timestamp"`
-	Uptime         string                   `json:"uptime"`
-	Summary        DashboardSummary         `json:"summary"`
-	Metrics        DashboardMetrics         `json:"metrics"`
-	Traces         DashboardTraces          `json:"traces"`
-	TopModules     []ModuleStats            `json:"top_modules"`
-	TopOperations  []OperationStats         `json:"top_operations"`
+	Timestamp     time.Time        `json:"timestamp"`
+	Uptime        string           `json:"uptime"`
+	Summary       DashboardSummary `json:"summary"`
+	Metrics       DashboardMetrics `json:"metrics"`
+	Traces        DashboardTraces  `json:"traces"`
+	TopModules    []ModuleStats    `json:"top_modules"`
+	TopOperations []OperationStats `json:"top_operations"`
 }
 
 // DashboardSummary contains high-level summary.
 type DashboardSummary struct {
-	TotalMetrics      int     `json:"total_metrics"`
-	ActiveSpans       int     `json:"active_spans"`
-	CompletedSpans    int     `json:"completed_spans"`
-	UptimeSeconds     float64 `json:"uptime_seconds"`
+	TotalMetrics   int     `json:"total_metrics"`
+	ActiveSpans    int     `json:"active_spans"`
+	CompletedSpans int     `json:"completed_spans"`
+	UptimeSeconds  float64 `json:"uptime_seconds"`
 }
 
 // DashboardMetrics contains metrics breakdown.
@@ -65,10 +65,10 @@ type DashboardMetrics struct {
 
 // DashboardTraces contains tracing summary.
 type DashboardTraces struct {
-	TotalTraces    int     `json:"total_traces"`
-	ActiveTraces   int     `json:"active_traces"`
-	AverageSpans   float64 `json:"average_spans_per_trace"`
-	ErrorRate      float64 `json:"error_rate"`
+	TotalTraces  int     `json:"total_traces"`
+	ActiveTraces int     `json:"active_traces"`
+	AverageSpans float64 `json:"average_spans_per_trace"`
+	ErrorRate    float64 `json:"error_rate"`
 }
 
 // ModuleStats contains per-module statistics.

@@ -104,11 +104,11 @@ type SpanEvent struct {
 // It provides thread-safe storage for active and completed spans,
 // and supports querying spans by trace ID.
 type TraceCollector struct {
-	mu            sync.RWMutex
-	activeSpans   map[string]*Span // spanID -> span
-	completedSpans map[string]*Span // spanID -> span
-	traceIndex    map[string][]string // traceID -> []spanID
-	maxSpans      int // Maximum number of completed spans to keep
+	mu             sync.RWMutex
+	activeSpans    map[string]*Span    // spanID -> span
+	completedSpans map[string]*Span    // spanID -> span
+	traceIndex     map[string][]string // traceID -> []spanID
+	maxSpans       int                 // Maximum number of completed spans to keep
 }
 
 // NewTraceCollector creates a new trace collector.

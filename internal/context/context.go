@@ -25,7 +25,7 @@ import (
 //
 // All operations are thread-safe and use RWMutex for optimized concurrent access.
 type Context struct {
-	stdcontext.Context                 // Embedded stdlib context for trace correlation
+	stdcontext.Context // Embedded stdlib context for trace correlation
 	mu                 sync.RWMutex
 	Data               map[string]interface{} // Exported for backward compatibility with core.Context
 	Config             *config.Config
