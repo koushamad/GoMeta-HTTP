@@ -306,6 +306,11 @@ func (s *ErrorSampler) shouldLogAdaptive(counter *errorCounter, now time.Time) b
 
 	// Sample based on current rate
 	// Use modulo for deterministic sampling
+	if counter.currentRate <= 0 {
+		// Avoid division by zero or negative rates; do not log
+		return false
+	}
+
 	threshold := int64(1.0 / counter.currentRate)
 	if counter.count%threshold == 0 {
 		counter.lastLog = now

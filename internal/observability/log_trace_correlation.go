@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sort"
 	"sync"
 	"time"
 )
@@ -392,15 +393,10 @@ func (q *LogCorrelationQuery) GetLogsForTrace(traceID string) []*LogEntry {
 
 // sortLogsByTimestamp sorts log entries by timestamp (oldest first).
 func sortLogsByTimestamp(logs []*LogEntry) {
-	// Simple bubble sort - sufficient for small log collections
-	n := len(logs)
-	for i := 0; i < n-1; i++ {
-		for j := 0; j < n-i-1; j++ {
-			if logs[j].Timestamp.After(logs[j+1].Timestamp) {
-				logs[j], logs[j+1] = logs[j+1], logs[j]
-			}
-		}
-	}
+	// Sort logs by timestamp using efficient built-in sort
+	sort.Slice(logs, func(i, j int) bool {
+		return logs[i].Timestamp.Before(logs[j].Timestamp)
+	})
 }
 
 // LogStats represents statistics about logs in a span or trace.

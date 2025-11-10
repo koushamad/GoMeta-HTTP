@@ -326,7 +326,12 @@ func generateCorrelationID() string {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
 		// Fallback to timestamp-based ID if random generation fails
-		return "fallback-" + hex.EncodeToString([]byte{0, 0, 0, 0, 0, 0, 0, 0})
+		timestamp := time.Now().UnixNano()
+		b := make([]byte, 8)
+		for i := 0; i < 8; i++ {
+			b[i] = byte(timestamp >> (56 - i*8))
+		}
+		return "fallback-" + hex.EncodeToString(b)
 	}
 
 	// Format as UUID-like string
