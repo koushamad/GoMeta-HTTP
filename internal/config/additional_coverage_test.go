@@ -168,9 +168,9 @@ func TestConfigReloadLoadFailure(t *testing.T) {
 // TestValidateBusinessRulesPathConflicts tests business rules validation.
 func TestValidateBusinessRulesPathConflicts(t *testing.T) {
 	tests := []struct {
-		name       string
-		setupDirs  func(*testing.T) (string, PathsConfig)
-		expectErr  bool
+		name      string
+		setupDirs func(*testing.T) (string, PathsConfig)
+		expectErr bool
 	}{
 		{
 			name: "models and generated same path",
