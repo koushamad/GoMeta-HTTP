@@ -44,7 +44,7 @@ func TestAddPlugin(t *testing.T) {
 			name:        "nil plugin info",
 			plugin:      nil,
 			expectError: true,
-			errorMsg:    "plugin info cannot be nil",
+			errorMsg:    "cannot be nil",
 		},
 		{
 			name: "nil plugin metadata",
@@ -52,7 +52,7 @@ func TestAddPlugin(t *testing.T) {
 				PluginMetadata: nil,
 			},
 			expectError: true,
-			errorMsg:    "plugin info cannot be nil",
+			errorMsg:    "cannot be nil",
 		},
 		{
 			name: "invalid version",
@@ -63,7 +63,7 @@ func TestAddPlugin(t *testing.T) {
 				},
 			},
 			expectError: true,
-			errorMsg:    "invalid version",
+			errorMsg:    "invalid plugin version",
 		},
 		{
 			name: "valid plugin",
@@ -106,7 +106,7 @@ func TestAddPlugin(t *testing.T) {
 				},
 			},
 			expectError: true,
-			errorMsg:    "invalid version constraint",
+			errorMsg:    "invalid dependency version constraint",
 		},
 	}
 

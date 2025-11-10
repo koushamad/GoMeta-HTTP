@@ -7,6 +7,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // ResourceLimiter enforces resource limits on plugins
@@ -149,27 +151,51 @@ func (l *ResourceLimiter) ApplyLimits(pid int) error {
 
 	// Apply CPU limits
 	if err := l.enforcer.ApplyCPULimits(pid, l.cpuQuota, l.cpuPeriod, l.cpuShares); err != nil {
-		return fmt.Errorf("failed to apply CPU limits: %w", err)
+		return errors.WrapInternal(err, "failed to apply CPU limits").
+			WithContext("pid", pid).
+			WithContext("cpu_quota", l.cpuQuota).
+			WithContext("cpu_period", l.cpuPeriod).
+			WithModule("plugin").
+			WithOperation("ResourceLimiter.ApplyLimits")
 	}
 
 	// Apply memory limits
 	if err := l.enforcer.ApplyMemoryLimits(pid, l.memoryLimit, l.memorySwap); err != nil {
-		return fmt.Errorf("failed to apply memory limits: %w", err)
+		return errors.WrapInternal(err, "failed to apply memory limits").
+			WithContext("pid", pid).
+			WithContext("memory_limit", l.memoryLimit).
+			WithModule("plugin").
+			WithOperation("ResourceLimiter.ApplyLimits")
 	}
 
 	// Apply I/O limits
 	if err := l.enforcer.ApplyIOLimits(pid, l.diskReadBPS, l.diskWriteBPS, l.diskReadIOPS, l.diskWriteIOPS); err != nil {
-		return fmt.Errorf("failed to apply I/O limits: %w", err)
+		return errors.WrapInternal(err, "failed to apply I/O limits").
+			WithContext("pid", pid).
+			WithContext("disk_read_bps", l.diskReadBPS).
+			WithContext("disk_write_bps", l.diskWriteBPS).
+			WithModule("plugin").
+			WithOperation("ResourceLimiter.ApplyLimits")
 	}
 
 	// Apply process limits
 	if err := l.enforcer.ApplyProcessLimits(pid, l.maxProcesses, l.maxOpenFiles, l.maxThreads); err != nil {
-		return fmt.Errorf("failed to apply process limits: %w", err)
+		return errors.WrapInternal(err, "failed to apply process limits").
+			WithContext("pid", pid).
+			WithContext("max_processes", l.maxProcesses).
+			WithContext("max_open_files", l.maxOpenFiles).
+			WithModule("plugin").
+			WithOperation("ResourceLimiter.ApplyLimits")
 	}
 
 	// Apply network limits
 	if err := l.enforcer.ApplyNetworkLimits(pid, l.netInBPS, l.netOutBPS); err != nil {
-		return fmt.Errorf("failed to apply network limits: %w", err)
+		return errors.WrapInternal(err, "failed to apply network limits").
+			WithContext("pid", pid).
+			WithContext("net_in_bps", l.netInBPS).
+			WithContext("net_out_bps", l.netOutBPS).
+			WithModule("plugin").
+			WithOperation("ResourceLimiter.ApplyLimits")
 	}
 
 	return nil
@@ -189,7 +215,10 @@ func (l *ResourceLimiter) Cleanup(pid int) error {
 func (l *ResourceLimiter) CheckLimits(pid int) ([]string, error) {
 	usage, err := l.enforcer.GetResourceUsage(pid)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get resource usage: %w", err)
+		return nil, errors.WrapInternal(err, "failed to get resource usage").
+			WithContext("pid", pid).
+			WithModule("plugin").
+			WithOperation("ResourceLimiter.CheckLimits")
 	}
 
 	violations := []string{}
@@ -254,7 +283,11 @@ func (e *BasicResourceEnforcer) ApplyMemoryLimits(pid int, limit, swap int64) er
 	// Note: This affects the current process, not the target pid
 	// For per-process limits, we need platform-specific mechanisms
 	if err := syscall.Setrlimit(syscall.RLIMIT_AS, rlim); err != nil {
-		return fmt.Errorf("setrlimit RLIMIT_AS failed: %w", err)
+		return errors.WrapInternal(err, "setrlimit RLIMIT_AS failed").
+			WithContext("pid", pid).
+			WithContext("limit", limit).
+			WithModule("plugin").
+			WithOperation("BasicResourceEnforcer.ApplyMemoryLimits")
 	}
 
 	e.mu.Lock()
@@ -279,7 +312,11 @@ func (e *BasicResourceEnforcer) ApplyProcessLimits(pid int, maxProcs, maxFiles, 
 			Max: uint64(maxFiles),
 		}
 		if err := syscall.Setrlimit(syscall.RLIMIT_NOFILE, rlim); err != nil {
-			return fmt.Errorf("setrlimit RLIMIT_NOFILE failed: %w", err)
+			return errors.WrapInternal(err, "setrlimit RLIMIT_NOFILE failed").
+				WithContext("pid", pid).
+				WithContext("max_files", maxFiles).
+				WithModule("plugin").
+				WithOperation("BasicResourceEnforcer.ApplyProcessLimits")
 		}
 	}
 
