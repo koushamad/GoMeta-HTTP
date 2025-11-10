@@ -36,11 +36,30 @@ func (r *Registry) Register(module Module) error {
 		return fmt.Errorf("module already registered: %s", name)
 	}
 
+	// Get and validate dependencies
+	deps := module.DependsOn()
+
+	// Check for self-reference
+	for _, dep := range deps {
+		if dep == name {
+			return &dag.SelfReferenceError{Node: name}
+		}
+	}
+
+	// Check for missing dependencies
+	for _, dep := range deps {
+		if _, exists := r.modules[dep]; !exists {
+			return &dag.MissingDependencyError{
+				Node:       name,
+				Dependency: dep,
+			}
+		}
+	}
+
 	// Add to modules map
 	r.modules[name] = module
 
 	// Add dependencies to graph
-	deps := module.DependsOn()
 	r.graph.AddNode(name, module, deps)
 
 	return nil

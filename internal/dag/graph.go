@@ -241,7 +241,7 @@ type MissingDependencyError struct {
 
 // Error returns a helpful error message with registration instructions.
 func (e *MissingDependencyError) Error() string {
-	return fmt.Sprintf("node '%s' depends on missing node '%s'\n"+
+	return fmt.Sprintf("module '%s' depends on missing module '%s'\n"+
 		"Ensure '%s' is registered before '%s'",
 		e.Node, e.Dependency, e.Dependency, e.Node)
 }
@@ -253,7 +253,7 @@ type SelfReferenceError struct {
 
 // Error returns an error message with fix instructions for self-reference.
 func (e *SelfReferenceError) Error() string {
-	return fmt.Sprintf("node '%s' cannot depend on itself\n"+
+	return fmt.Sprintf("module '%s' cannot depend on itself\n"+
 		"Remove '%s' from its dependency list",
 		e.Node, e.Node)
 }
