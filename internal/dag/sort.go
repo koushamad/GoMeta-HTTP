@@ -1,5 +1,7 @@
 package dag
 
+import "sort"
+
 // TopologicalSort returns nodes in dependency order using Kahn's algorithm.
 // Time complexity: O(V + E) where V = number of nodes, E = number of dependencies.
 // Returns error if circular dependency is detected.
@@ -40,12 +42,16 @@ func (g *Graph) TopologicalSort() ([]string, error) {
 	}
 
 	// Step 2: Initialize queue with nodes having zero in-degree (no dependencies)
+	// Sort nodes to ensure deterministic ordering
 	queue := []string{}
+	var zeroDepNodes []string
 	for name, degree := range inDegree {
 		if degree == 0 {
-			queue = append(queue, name)
+			zeroDepNodes = append(zeroDepNodes, name)
 		}
 	}
+	sort.Strings(zeroDepNodes)
+	queue = append(queue, zeroDepNodes...)
 
 	result := []string{}
 
