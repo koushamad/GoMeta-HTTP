@@ -10,6 +10,7 @@ import (
 	"github.com/kousha/gometa/core"
 	internalconfig "github.com/kousha/gometa/internal/config"
 	"github.com/kousha/gometa/internal/events"
+	"github.com/kousha/gometa/internal/observability"
 )
 
 // Mock module for testing
@@ -652,5 +653,344 @@ func TestSafeExecute_NormalExecution(t *testing.T) {
 
 	if err != testErr {
 		t.Errorf("Expected error %v, got: %v", testErr, err)
+	}
+}
+
+// TestExecuteModule_MetricsRecordedOnSuccess verifies metrics are recorded on successful execution
+func TestExecuteModule_MetricsRecordedOnSuccess(t *testing.T) {
+	ctx := createTestContext()
+	executor := NewExecutor()
+	module := newMockModule("test-module")
+
+	// Execute module
+	_, err := executor.ExecuteModule(module, ctx)
+	if err != nil {
+		t.Fatalf("Expected no error, got: %v", err)
+	}
+
+	// Verify metrics were recorded
+	collector := executor.GetMetricsCollector()
+	if collector == nil {
+		t.Fatal("Expected metrics collector, got nil")
+	}
+
+	// Verify counters
+	totalExecs := collector.GetCounter("module.executions.total")
+	if totalExecs != 1 {
+		t.Errorf("Expected total executions 1, got %d", totalExecs)
+	}
+
+	successCount := collector.GetCounter("module.executions.success")
+	if successCount != 1 {
+		t.Errorf("Expected success count 1, got %d", successCount)
+	}
+
+	failureCount := collector.GetCounter("module.executions.failure")
+	if failureCount != 0 {
+		t.Errorf("Expected failure count 0, got %d", failureCount)
+	}
+
+	// Verify histograms were recorded (should have count > 0)
+	metrics := collector.GetAllMetrics()
+	foundInitDuration := false
+	foundProcessDuration := false
+	foundShutdownDuration := false
+	foundTotalDuration := false
+
+	for _, m := range metrics {
+		if m.Name == "module.duration.init_count" {
+			foundInitDuration = true
+			if m.Value != 1 {
+				t.Errorf("Expected init duration count 1, got %f", m.Value)
+			}
+		}
+		if m.Name == "module.duration.process_count" {
+			foundProcessDuration = true
+			if m.Value != 1 {
+				t.Errorf("Expected process duration count 1, got %f", m.Value)
+			}
+		}
+		if m.Name == "module.duration.shutdown_count" {
+			foundShutdownDuration = true
+			if m.Value != 1 {
+				t.Errorf("Expected shutdown duration count 1, got %f", m.Value)
+			}
+		}
+		if m.Name == "module.duration.total_count" {
+			foundTotalDuration = true
+			if m.Value != 1 {
+				t.Errorf("Expected total duration count 1, got %f", m.Value)
+			}
+		}
+	}
+
+	if !foundInitDuration {
+		t.Error("Init duration histogram not found")
+	}
+	if !foundProcessDuration {
+		t.Error("Process duration histogram not found")
+	}
+	if !foundShutdownDuration {
+		t.Error("Shutdown duration histogram not found")
+	}
+	if !foundTotalDuration {
+		t.Error("Total duration histogram not found")
+	}
+}
+
+// TestExecuteModule_MetricsRecordedOnInitFailure verifies metrics are recorded on init failure
+func TestExecuteModule_MetricsRecordedOnInitFailure(t *testing.T) {
+	ctx := createTestContext()
+	executor := NewExecutor()
+	module := newMockModule("test-module")
+	module.initErr = errors.New("init failed")
+
+	// Execute module
+	_, err := executor.ExecuteModule(module, ctx)
+	if err == nil {
+		t.Fatal("Expected error, got nil")
+	}
+
+	// Verify metrics were recorded
+	collector := executor.GetMetricsCollector()
+	totalExecs := collector.GetCounter("module.executions.total")
+	if totalExecs != 1 {
+		t.Errorf("Expected total executions 1, got %d", totalExecs)
+	}
+
+	successCount := collector.GetCounter("module.executions.success")
+	if successCount != 0 {
+		t.Errorf("Expected success count 0, got %d", successCount)
+	}
+
+	failureCount := collector.GetCounter("module.executions.failure")
+	if failureCount != 1 {
+		t.Errorf("Expected failure count 1, got %d", failureCount)
+	}
+
+	// Verify init duration was recorded (process and shutdown should be 0 or very small)
+	metrics := collector.GetAllMetrics()
+	foundInitDuration := false
+	for _, m := range metrics {
+		if m.Name == "module.duration.init_count" {
+			foundInitDuration = true
+			if m.Value != 1 {
+				t.Errorf("Expected init duration count 1, got %f", m.Value)
+			}
+		}
+	}
+
+	if !foundInitDuration {
+		t.Error("Init duration histogram not found")
+	}
+}
+
+// TestExecuteModule_MetricsRecordedOnProcessFailure verifies metrics are recorded on process failure
+func TestExecuteModule_MetricsRecordedOnProcessFailure(t *testing.T) {
+	ctx := createTestContext()
+	executor := NewExecutor()
+	module := newMockModule("test-module")
+	module.processErr = errors.New("process failed")
+
+	// Execute module
+	_, err := executor.ExecuteModule(module, ctx)
+	if err == nil {
+		t.Fatal("Expected error, got nil")
+	}
+
+	// Verify metrics were recorded
+	collector := executor.GetMetricsCollector()
+	totalExecs := collector.GetCounter("module.executions.total")
+	if totalExecs != 1 {
+		t.Errorf("Expected total executions 1, got %d", totalExecs)
+	}
+
+	failureCount := collector.GetCounter("module.executions.failure")
+	if failureCount != 1 {
+		t.Errorf("Expected failure count 1, got %d", failureCount)
+	}
+}
+
+// TestExecuteModule_MetricsMultipleExecutions verifies metrics accumulate across multiple executions
+func TestExecuteModule_MetricsMultipleExecutions(t *testing.T) {
+	ctx := createTestContext()
+	executor := NewExecutor()
+
+	// Execute 3 successful modules
+	for i := 0; i < 3; i++ {
+		module := newMockModule(fmt.Sprintf("module-%d", i))
+		_, err := executor.ExecuteModule(module, ctx)
+		if err != nil {
+			t.Fatalf("Execution %d failed: %v", i, err)
+		}
+	}
+
+	// Execute 2 failing modules
+	for i := 0; i < 2; i++ {
+		module := newMockModule(fmt.Sprintf("failing-module-%d", i))
+		module.processErr = errors.New("process failed")
+		_, _ = executor.ExecuteModule(module, ctx)
+	}
+
+	// Verify metrics
+	collector := executor.GetMetricsCollector()
+	totalExecs := collector.GetCounter("module.executions.total")
+	if totalExecs != 5 {
+		t.Errorf("Expected total executions 5, got %d", totalExecs)
+	}
+
+	successCount := collector.GetCounter("module.executions.success")
+	if successCount != 3 {
+		t.Errorf("Expected success count 3, got %d", successCount)
+	}
+
+	failureCount := collector.GetCounter("module.executions.failure")
+	if failureCount != 2 {
+		t.Errorf("Expected failure count 2, got %d", failureCount)
+	}
+
+	// Verify histogram counts (should be 5 total)
+	metrics := collector.GetAllMetrics()
+	for _, m := range metrics {
+		if m.Name == "module.duration.total_count" {
+			if m.Value != 5 {
+				t.Errorf("Expected total duration count 5, got %f", m.Value)
+			}
+		}
+	}
+}
+
+// TestExecuteModule_MetricsDisabled verifies no metrics are recorded when disabled
+func TestExecuteModule_MetricsDisabled(t *testing.T) {
+	ctx := createTestContext()
+	executor := NewExecutor()
+	executor.SetMetricsCollector(nil) // Disable metrics
+
+	module := newMockModule("test-module")
+	_, err := executor.ExecuteModule(module, ctx)
+	if err != nil {
+		t.Fatalf("Expected no error, got: %v", err)
+	}
+
+	// Verify metrics collector is nil
+	collector := executor.GetMetricsCollector()
+	if collector != nil {
+		t.Error("Expected metrics collector to be nil when disabled")
+	}
+}
+
+// TestExecuteModule_MetricsLabels verifies labels are set correctly
+func TestExecuteModule_MetricsLabels(t *testing.T) {
+	ctx := createTestContext()
+	executor := NewExecutor()
+	moduleName := "test-module"
+	module := newMockModule(moduleName)
+
+	_, err := executor.ExecuteModule(module, ctx)
+	if err != nil {
+		t.Fatalf("Expected no error, got: %v", err)
+	}
+
+	// Verify labels were set
+	collector := executor.GetMetricsCollector()
+	metrics := collector.GetAllMetrics()
+
+	foundLabeledMetric := false
+	for _, m := range metrics {
+		if m.Labels != nil && m.Labels["module"] == moduleName {
+			foundLabeledMetric = true
+			break
+		}
+	}
+
+	if !foundLabeledMetric {
+		t.Error("Expected to find metric with module label, found none")
+	}
+}
+
+// TestSetMetricsCollector verifies custom metrics collector can be set
+func TestSetMetricsCollector(t *testing.T) {
+	executor := NewExecutor()
+
+	// Create custom collector
+	customCollector := newMockMetricsCollector()
+	executor.SetMetricsCollector(customCollector.collector)
+
+	// Verify it was set
+	if executor.GetMetricsCollector() != customCollector.collector {
+		t.Error("Expected custom collector to be set")
+	}
+
+	// Verify metrics are enabled
+	if !executor.enableMetrics {
+		t.Error("Expected metrics to be enabled")
+	}
+
+	// Disable metrics by setting nil
+	executor.SetMetricsCollector(nil)
+	if executor.GetMetricsCollector() != nil {
+		t.Error("Expected collector to be nil")
+	}
+
+	if executor.enableMetrics {
+		t.Error("Expected metrics to be disabled")
+	}
+}
+
+// TestExecuteModule_MetricsDurationAccuracy verifies duration metrics are reasonably accurate
+func TestExecuteModule_MetricsDurationAccuracy(t *testing.T) {
+	ctx := createTestContext()
+	executor := NewExecutor()
+	module := newMockModule("test-module")
+
+	// Execute module
+	startTime := time.Now()
+	metrics, err := executor.ExecuteModule(module, ctx)
+	actualDuration := time.Since(startTime)
+
+	if err != nil {
+		t.Fatalf("Expected no error, got: %v", err)
+	}
+
+	// Verify recorded duration is close to actual duration
+	// Allow for some variance (e.g., 10ms overhead for metrics recording)
+	if metrics.TotalDuration > actualDuration+10*time.Millisecond {
+		t.Errorf("Recorded duration %v exceeds actual duration %v by more than 10ms",
+			metrics.TotalDuration, actualDuration)
+	}
+
+	// Verify histogram recorded a reasonable value (in milliseconds)
+	collector := executor.GetMetricsCollector()
+	histMetrics := collector.GetAllMetrics()
+	foundTotalDuration := false
+
+	for _, m := range histMetrics {
+		if m.Name == "module.duration.total_sum" {
+			foundTotalDuration = true
+			// Value should be in milliseconds and non-negative (can be 0 for very fast executions)
+			if m.Value < 0 {
+				t.Errorf("Expected non-negative duration, got %f ms", m.Value)
+			}
+			// Only check upper bound if actual duration is measurable
+			if actualDuration.Milliseconds() > 0 && m.Value > float64(actualDuration.Milliseconds())+10 {
+				t.Errorf("Recorded duration %f ms exceeds actual duration %d ms by more than 10ms",
+					m.Value, actualDuration.Milliseconds())
+			}
+		}
+	}
+
+	if !foundTotalDuration {
+		t.Error("Total duration sum not found in metrics")
+	}
+}
+
+// Mock metrics collector for testing
+type mockMetricsCollector struct {
+	collector *observability.MetricsCollector
+}
+
+func newMockMetricsCollector() *mockMetricsCollector {
+	return &mockMetricsCollector{
+		collector: observability.NewMetricsCollector(),
 	}
 }
