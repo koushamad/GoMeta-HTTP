@@ -11,6 +11,7 @@ import (
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-plugin"
+	"github.com/kousha/gometa/errors"
 )
 
 // PluginManager manages the lifecycle of all plugins
@@ -66,7 +67,9 @@ func (pm *PluginManager) DiscoverPlugins() ([]string, error) {
 
 	result, err := DiscoverPlugins(pm.config)
 	if err != nil {
-		return nil, fmt.Errorf("plugin discovery failed: %w", err)
+		return nil, errors.WrapInternal(err, "plugin discovery failed").
+			WithModule("plugin").
+			WithOperation("DiscoverPlugins")
 	}
 
 	pm.logger.Info("plugin discovery completed", "summary", result.Summary())
@@ -119,7 +122,9 @@ func (pm *PluginManager) LoadPlugin(name string) error {
 	pm.mu.Unlock()
 
 	if !exists {
-		return fmt.Errorf("plugin not found: %s", name)
+		return errors.NewNotFound("plugin", name).
+			WithModule("plugin").
+			WithOperation("LoadPlugin")
 	}
 
 	// Check if already loaded or running
@@ -133,7 +138,11 @@ func (pm *PluginManager) LoadPlugin(name string) error {
 
 	// Transition to loading state
 	if err := managedPlugin.TransitionTo(PluginStateLoading); err != nil {
-		return fmt.Errorf("cannot load plugin in state %s: %w", managedPlugin.state, err)
+		return errors.WrapInternal(err, "cannot load plugin in current state").
+			WithContext("plugin", name).
+			WithContext("state", managedPlugin.state.String()).
+			WithModule("plugin").
+			WithOperation("LoadPlugin")
 	}
 
 	pm.logger.Info("loading plugin", "name", name, "path", managedPlugin.metadata.EntryPoint)
@@ -162,7 +171,10 @@ func (pm *PluginManager) LoadPlugin(name string) error {
 	client, err := pm.createPluginClient(managedPlugin.metadata)
 	if err != nil {
 		managedPlugin.setError(err)
-		return fmt.Errorf("failed to create plugin client: %w", err)
+		return errors.WrapInternal(err, "failed to create plugin client").
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("LoadPlugin")
 	}
 
 	// Store client and transition to loaded state
@@ -205,13 +217,19 @@ func (pm *PluginManager) createPluginClient(metadata *PluginMetadata) (*plugin.C
 	rpcClient, err := client.Client()
 	if err != nil {
 		client.Kill()
-		return nil, fmt.Errorf("failed to get RPC client: %w", err)
+		return nil, errors.WrapInternal(err, "failed to get RPC client").
+			WithContext("plugin", metadata.Name).
+			WithModule("plugin").
+			WithOperation("createPluginClient")
 	}
 
 	// Verify connection is alive
 	if err := rpcClient.Ping(); err != nil {
 		client.Kill()
-		return nil, fmt.Errorf("plugin ping failed: %w", err)
+		return nil, errors.WrapInternal(err, "plugin ping failed").
+			WithContext("plugin", metadata.Name).
+			WithModule("plugin").
+			WithOperation("createPluginClient")
 	}
 
 	return client, nil
@@ -224,18 +242,28 @@ func (pm *PluginManager) InitializePlugin(name string) error {
 	pm.mu.Unlock()
 
 	if !exists {
-		return fmt.Errorf("plugin not found: %s", name)
+		return errors.NewNotFound("plugin", name).
+			WithModule("plugin").
+			WithOperation("InitializePlugin")
 	}
 
 	if managedPlugin.state != PluginStateLoaded {
-		return fmt.Errorf("plugin must be loaded before initialization, current state: %s", managedPlugin.state)
+		return errors.NewInvalidInput("plugin state", "plugin must be loaded before initialization").
+			WithContext("plugin", name).
+			WithContext("current_state", managedPlugin.state.String()).
+			WithContext("expected_state", PluginStateLoaded.String()).
+			WithModule("plugin").
+			WithOperation("InitializePlugin")
 	}
 
 	pm.logger.Info("initializing plugin", "name", name)
 
 	// Transition to running state
 	if err := managedPlugin.TransitionTo(PluginStateRunning); err != nil {
-		return fmt.Errorf("failed to transition to running: %w", err)
+		return errors.WrapInternal(err, "failed to transition to running state").
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("InitializePlugin")
 	}
 
 	pm.logger.Info("plugin initialized successfully", "name", name)
@@ -249,7 +277,9 @@ func (pm *PluginManager) GetPlugin(name string) (*ManagedPlugin, error) {
 
 	managedPlugin, exists := pm.plugins[name]
 	if !exists {
-		return nil, fmt.Errorf("plugin not found: %s", name)
+		return nil, errors.NewNotFound("plugin", name).
+			WithModule("plugin").
+			WithOperation("GetPlugin")
 	}
 
 	return managedPlugin, nil
@@ -288,7 +318,9 @@ func (pm *PluginManager) StopPlugin(name string) error {
 	pm.mu.Unlock()
 
 	if !exists {
-		return fmt.Errorf("plugin not found: %s", name)
+		return errors.NewNotFound("plugin", name).
+			WithModule("plugin").
+			WithOperation("StopPlugin")
 	}
 
 	if managedPlugin.state == PluginStateStopped {
@@ -346,16 +378,20 @@ func (pm *PluginManager) StopAll() error {
 	}
 	pm.mu.RUnlock()
 
-	var errors []error
+	var stopErrors []error
 	for _, name := range names {
 		if err := pm.StopPlugin(name); err != nil {
-			errors = append(errors, err)
+			stopErrors = append(stopErrors, err)
 			pm.logger.Error("failed to stop plugin", "name", name, "error", err)
 		}
 	}
 
-	if len(errors) > 0 {
-		return fmt.Errorf("failed to stop %d plugin(s)", len(errors))
+	if len(stopErrors) > 0 {
+		return errors.NewInternal("failed to stop multiple plugins").
+			WithContext("failed_count", len(stopErrors)).
+			WithContext("total_plugins", len(names)).
+			WithModule("plugin").
+			WithOperation("StopAll")
 	}
 
 	pm.logger.Info("all plugins stopped")
@@ -369,33 +405,55 @@ func (pm *PluginManager) HealthCheck(name string) error {
 	pm.mu.RUnlock()
 
 	if !exists {
-		return fmt.Errorf("plugin not found: %s", name)
+		return errors.NewNotFound("plugin", name).
+			WithModule("plugin").
+			WithOperation("HealthCheck")
 	}
 
 	if managedPlugin.state != PluginStateRunning {
-		return fmt.Errorf("plugin is not running: %s (state: %s)", name, managedPlugin.state)
+		return errors.NewInvalidInput("plugin state", "plugin is not running").
+			WithContext("plugin", name).
+			WithContext("state", managedPlugin.state.String()).
+			WithContext("expected_state", PluginStateRunning.String()).
+			WithModule("plugin").
+			WithOperation("HealthCheck")
 	}
 
 	if managedPlugin.client == nil {
-		return fmt.Errorf("plugin client is nil: %s", name)
+		return errors.NewInternal("plugin client is nil").
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("HealthCheck")
 	}
 
 	// Check if plugin process is still alive
 	if managedPlugin.client.Exited() {
-		managedPlugin.setError(fmt.Errorf("plugin process exited unexpectedly"))
-		return fmt.Errorf("plugin process has exited: %s", name)
+		processExitErr := errors.NewInternal("plugin process exited unexpectedly").
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("HealthCheck")
+		managedPlugin.setError(processExitErr)
+		return processExitErr
 	}
 
 	// Try to ping the RPC client
 	rpcClient, err := managedPlugin.client.Client()
 	if err != nil {
-		managedPlugin.setError(err)
-		return fmt.Errorf("failed to get RPC client for health check: %w", err)
+		wrappedErr := errors.WrapInternal(err, "failed to get RPC client for health check").
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("HealthCheck")
+		managedPlugin.setError(wrappedErr)
+		return wrappedErr
 	}
 
 	if err := rpcClient.Ping(); err != nil {
-		managedPlugin.setError(err)
-		return fmt.Errorf("plugin ping failed: %w", err)
+		wrappedErr := errors.WrapInternal(err, "plugin ping failed").
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("HealthCheck")
+		managedPlugin.setError(wrappedErr)
+		return wrappedErr
 	}
 
 	return nil
@@ -425,11 +483,17 @@ func (pm *PluginManager) GetStats() map[string]interface{} {
 // LoadAndInitialize is a convenience method that loads and initializes a plugin
 func (pm *PluginManager) LoadAndInitialize(name string) error {
 	if err := pm.LoadPlugin(name); err != nil {
-		return fmt.Errorf("failed to load plugin: %w", err)
+		return errors.WrapInternal(err, "failed to load plugin").
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("LoadAndInitialize")
 	}
 
 	if err := pm.InitializePlugin(name); err != nil {
-		return fmt.Errorf("failed to initialize plugin: %w", err)
+		return errors.WrapInternal(err, "failed to initialize plugin").
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("LoadAndInitialize")
 	}
 
 	return nil
@@ -440,7 +504,9 @@ func (pm *PluginManager) LoadAndInitializeAll() ([]string, error) {
 	// Discover plugins
 	pluginNames, err := pm.DiscoverPlugins()
 	if err != nil {
-		return nil, fmt.Errorf("plugin discovery failed: %w", err)
+		return nil, errors.WrapInternal(err, "plugin discovery failed").
+			WithModule("plugin").
+			WithOperation("LoadAndInitializeAll")
 	}
 
 	if len(pluginNames) == 0 {

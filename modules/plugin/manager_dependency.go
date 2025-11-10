@@ -2,10 +2,11 @@ package plugin
 
 import (
 	"encoding/json"
-	"fmt"
 	"io/ioutil"
 	"os"
 	"path/filepath"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // LoadPluginsWithDependencies discovers and loads plugins respecting dependency order
@@ -15,7 +16,9 @@ func (pm *PluginManager) LoadPluginsWithDependencies() (*DependencyResolutionRes
 	// Step 1: Discover all available plugins
 	discoveredNames, err := pm.DiscoverPlugins()
 	if err != nil {
-		return nil, fmt.Errorf("plugin discovery failed: %w", err)
+		return nil, errors.WrapInternal(err, "plugin discovery failed").
+			WithModule("plugin").
+			WithOperation("LoadPluginsWithDependencies")
 	}
 
 	if len(discoveredNames) == 0 {
@@ -50,7 +53,10 @@ func (pm *PluginManager) LoadPluginsWithDependencies() (*DependencyResolutionRes
 			pm.logger.Error("failed to add plugin to resolver",
 				"name", name, "error", err)
 			pm.mu.RUnlock()
-			return nil, fmt.Errorf("failed to add plugin %s to resolver: %w", name, err)
+			return nil, errors.WrapInternal(err, "failed to add plugin to dependency resolver").
+				WithContext("plugin", name).
+				WithModule("plugin").
+				WithOperation("LoadPluginsWithDependencies")
 		}
 	}
 	pm.mu.RUnlock()
@@ -109,13 +115,20 @@ func (pm *PluginManager) loadPluginDependencyInfo(metadata *PluginMetadata) (*Pl
 				Dependencies:   []PluginDependency{},
 			}, nil
 		}
-		return nil, fmt.Errorf("failed to read manifest: %w", err)
+		return nil, errors.WrapFileSystem(err, "read", manifestPath).
+			WithContext("plugin", metadata.Name).
+			WithModule("plugin").
+			WithOperation("loadPluginDependencyInfo")
 	}
 
 	// Parse the manifest
 	var depInfo PluginDependencyInfo
 	if err := json.Unmarshal(data, &depInfo); err != nil {
-		return nil, fmt.Errorf("failed to parse manifest: %w", err)
+		return nil, errors.WrapInternal(err, "failed to parse plugin manifest").
+			WithContext("plugin", metadata.Name).
+			WithContext("manifest", manifestPath).
+			WithModule("plugin").
+			WithOperation("loadPluginDependencyInfo")
 	}
 
 	// Merge with existing metadata
@@ -124,8 +137,12 @@ func (pm *PluginManager) loadPluginDependencyInfo(metadata *PluginMetadata) (*Pl
 	} else {
 		// Ensure critical fields match
 		if depInfo.Name != metadata.Name {
-			return nil, fmt.Errorf("manifest name mismatch: %s != %s",
-				depInfo.Name, metadata.Name)
+			return nil, errors.NewInvalidInput("manifest name", "manifest name does not match metadata name").
+				WithContext("manifest_name", depInfo.Name).
+				WithContext("metadata_name", metadata.Name).
+				WithContext("manifest_path", manifestPath).
+				WithModule("plugin").
+				WithOperation("loadPluginDependencyInfo")
 		}
 		if depInfo.Version != metadata.Version {
 			pm.logger.Warn("manifest version mismatch",
@@ -152,7 +169,9 @@ func (pm *PluginManager) ResolveDependencies() (*DependencyResolutionResult, err
 	// Discover plugins
 	discoveredNames, err := pm.DiscoverPlugins()
 	if err != nil {
-		return nil, fmt.Errorf("plugin discovery failed: %w", err)
+		return nil, errors.WrapInternal(err, "plugin discovery failed").
+			WithModule("plugin").
+			WithOperation("ResolveDependencies")
 	}
 
 	// Create resolver
@@ -178,7 +197,10 @@ func (pm *PluginManager) ResolveDependencies() (*DependencyResolutionResult, err
 
 		if err := resolver.AddPlugin(depInfo); err != nil {
 			pm.mu.RUnlock()
-			return nil, fmt.Errorf("failed to add plugin %s: %w", name, err)
+			return nil, errors.WrapInternal(err, "failed to add plugin to dependency resolver").
+				WithContext("plugin", name).
+				WithModule("plugin").
+				WithOperation("ResolveDependencies")
 		}
 	}
 	pm.mu.RUnlock()
@@ -196,8 +218,12 @@ func (pm *PluginManager) ValidatePluginCompatibility(newPlugin *PluginDependency
 	for _, conflict := range newPlugin.ConflictsWith {
 		if existing, exists := pm.plugins[conflict]; exists {
 			if existing.state == PluginStateRunning || existing.state == PluginStateLoaded {
-				return fmt.Errorf("plugin %s conflicts with already loaded plugin %s",
-					newPlugin.Name, conflict)
+				return errors.NewInvalidInput("plugin compatibility", "plugin conflicts with already loaded plugin").
+					WithContext("new_plugin", newPlugin.Name).
+					WithContext("conflicting_plugin", conflict).
+					WithContext("conflicting_state", existing.state.String()).
+					WithModule("plugin").
+					WithOperation("ValidatePluginCompatibility")
 			}
 		}
 	}
@@ -210,20 +236,33 @@ func (pm *PluginManager) ValidatePluginCompatibility(newPlugin *PluginDependency
 
 		existing, exists := pm.plugins[dep.Name]
 		if !exists {
-			return fmt.Errorf("required dependency %s not found", dep.Name)
+			return errors.NewNotFound("required plugin dependency", dep.Name).
+				WithContext("plugin", newPlugin.Name).
+				WithContext("dependency", dep.Name).
+				WithModule("plugin").
+				WithOperation("ValidatePluginCompatibility")
 		}
 
 		// Parse version constraint
 		constraint, err := ParseVersionConstraint(dep.Version)
 		if err != nil {
-			return fmt.Errorf("invalid version constraint %s: %w", dep.Version, err)
+			return errors.WrapInternal(err, "invalid version constraint").
+				WithContext("plugin", newPlugin.Name).
+				WithContext("dependency", dep.Name).
+				WithContext("version_constraint", dep.Version).
+				WithModule("plugin").
+				WithOperation("ValidatePluginCompatibility")
 		}
 
 		// Check if existing plugin version satisfies constraint
 		existingVersion, err := ParseVersionConstraint(existing.metadata.Version)
 		if err != nil {
-			return fmt.Errorf("invalid version %s for plugin %s: %w",
-				existing.metadata.Version, dep.Name, err)
+			return errors.WrapInternal(err, "invalid plugin version").
+				WithContext("plugin", newPlugin.Name).
+				WithContext("dependency", dep.Name).
+				WithContext("version", existing.metadata.Version).
+				WithModule("plugin").
+				WithOperation("ValidatePluginCompatibility")
 		}
 
 		// This is a simplified check - in reality we'd check if the version satisfies the constraint
@@ -242,7 +281,9 @@ func (pm *PluginManager) GetPluginDependencyInfo(name string) (*PluginDependency
 	pm.mu.RUnlock()
 
 	if !exists {
-		return nil, fmt.Errorf("plugin not found: %s", name)
+		return nil, errors.NewNotFound("plugin", name).
+			WithModule("plugin").
+			WithOperation("GetPluginDependencyInfo")
 	}
 
 	return pm.loadPluginDependencyInfo(managedPlugin.metadata)
@@ -253,11 +294,18 @@ func (pm *PluginManager) GetPluginDependencyInfo(name string) (*PluginDependency
 func CreatePluginManifest(info *PluginDependencyInfo, outputPath string) error {
 	data, err := json.MarshalIndent(info, "", "  ")
 	if err != nil {
-		return fmt.Errorf("failed to marshal manifest: %w", err)
+		return errors.WrapInternal(err, "failed to marshal plugin manifest").
+			WithContext("plugin", info.Name).
+			WithContext("output_path", outputPath).
+			WithModule("plugin").
+			WithOperation("CreatePluginManifest")
 	}
 
 	if err := ioutil.WriteFile(outputPath, data, 0644); err != nil {
-		return fmt.Errorf("failed to write manifest: %w", err)
+		return errors.WrapFileSystem(err, "write", outputPath).
+			WithContext("plugin", info.Name).
+			WithModule("plugin").
+			WithOperation("CreatePluginManifest")
 	}
 
 	return nil
@@ -268,12 +316,17 @@ func CreatePluginManifest(info *PluginDependencyInfo, outputPath string) error {
 func LoadPluginManifest(path string) (*PluginDependencyInfo, error) {
 	data, err := ioutil.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read manifest: %w", err)
+		return nil, errors.WrapFileSystem(err, "read", path).
+			WithModule("plugin").
+			WithOperation("LoadPluginManifest")
 	}
 
 	var info PluginDependencyInfo
 	if err := json.Unmarshal(data, &info); err != nil {
-		return nil, fmt.Errorf("failed to parse manifest: %w", err)
+		return nil, errors.WrapInternal(err, "failed to parse plugin manifest").
+			WithContext("manifest_path", path).
+			WithModule("plugin").
+			WithOperation("LoadPluginManifest")
 	}
 
 	return &info, nil
