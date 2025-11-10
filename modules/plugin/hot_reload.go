@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // ReloadResult contains the results of a plugin reload operation
@@ -76,12 +78,19 @@ func (pm *PluginManager) ReloadPluginWithConfig(name string, config *HotReloadCo
 
 	if !exists {
 		result.Error = "plugin not found"
-		return result, fmt.Errorf("plugin %s not found", name)
+		return result, errors.NewNotFound("plugin", name).
+			WithModule("plugin").
+			WithOperation("ReloadPluginWithConfig")
 	}
 
 	if managedPlugin.state != PluginStateRunning {
 		result.Error = fmt.Sprintf("plugin not in running state (current: %s)", managedPlugin.state)
-		return result, fmt.Errorf("plugin %s is not running", name)
+		return result, errors.NewInvalidInput("plugin state", "plugin must be running to reload").
+			WithContext("plugin", name).
+			WithContext("state", managedPlugin.state.String()).
+			WithContext("expected_state", PluginStateRunning.String()).
+			WithModule("plugin").
+			WithOperation("ReloadPluginWithConfig")
 	}
 
 	// 2. Save current state if enabled
@@ -105,7 +114,10 @@ func (pm *PluginManager) ReloadPluginWithConfig(name string, config *HotReloadCo
 	stopErr := pm.StopPlugin(name)
 	if stopErr != nil {
 		result.Error = fmt.Sprintf("failed to stop old instance: %v", stopErr)
-		return result, fmt.Errorf("failed to stop plugin %s: %w", name, stopErr)
+		return result, errors.WrapInternal(stopErr, "failed to stop plugin").
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("ReloadPluginWithConfig")
 	}
 
 	pm.logger.Debug("stopped old plugin instance", "plugin", name)
@@ -114,7 +126,10 @@ func (pm *PluginManager) ReloadPluginWithConfig(name string, config *HotReloadCo
 	_, discoverErr := pm.DiscoverPlugins()
 	if discoverErr != nil {
 		result.Error = fmt.Sprintf("failed to discover new version: %v", discoverErr)
-		return result, fmt.Errorf("failed to discover new plugin version: %w", discoverErr)
+		return result, errors.WrapInternal(discoverErr, "failed to discover new plugin version").
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("ReloadPluginWithConfig")
 	}
 
 	// 6. Load and initialize the new version
@@ -132,7 +147,10 @@ func (pm *PluginManager) ReloadPluginWithConfig(name string, config *HotReloadCo
 			}
 		}
 
-		return result, fmt.Errorf("failed to load new plugin version: %w", loadErr)
+		return result, errors.WrapInternal(loadErr, "failed to load new plugin version").
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("ReloadPluginWithConfig")
 	}
 
 	pm.logger.Debug("loaded new plugin instance", "plugin", name)
@@ -144,7 +162,10 @@ func (pm *PluginManager) ReloadPluginWithConfig(name string, config *HotReloadCo
 
 	if !exists {
 		result.Error = "new plugin instance not found after load"
-		return result, fmt.Errorf("new plugin instance not found")
+		return result, errors.NewInternal("new plugin instance not found after load").
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("ReloadPluginWithConfig")
 	}
 
 	result.NewVersion = newPlugin.metadata.Version
@@ -199,7 +220,7 @@ func (pm *PluginManager) ReloadAllPluginsWithConfig(config *HotReloadConfig) ([]
 
 	// Reload each plugin sequentially to avoid conflicts
 	results := make([]*ReloadResult, 0, len(runningNames))
-	var errors []error
+	var reloadErrors []error
 
 	for _, name := range runningNames {
 		// Pre-set the old version before calling reload
@@ -211,14 +232,18 @@ func (pm *PluginManager) ReloadAllPluginsWithConfig(config *HotReloadConfig) ([]
 		results = append(results, result)
 
 		if err != nil {
-			errors = append(errors, err)
+			reloadErrors = append(reloadErrors, err)
 			pm.logger.Error("failed to reload plugin", "name", name, "error", err)
 			// Continue with other plugins
 		}
 	}
 
-	if len(errors) > 0 {
-		return results, fmt.Errorf("failed to reload %d/%d plugins", len(errors), len(runningNames))
+	if len(reloadErrors) > 0 {
+		return results, errors.NewInternal("failed to reload multiple plugins").
+			WithContext("failed_count", len(reloadErrors)).
+			WithContext("total_plugins", len(runningNames)).
+			WithModule("plugin").
+			WithOperation("ReloadAllPluginsWithConfig")
 	}
 
 	pm.logger.Info("successfully reloaded all plugins", "count", len(runningNames))
@@ -235,7 +260,7 @@ func (pm *PluginManager) ReloadPluginsParallelWithConfig(names []string, config 
 	pm.logger.Info("reloading plugins in parallel", "count", len(names))
 
 	results := make([]*ReloadResult, len(names))
-	errors := make([]error, len(names))
+	reloadErrors := make([]error, len(names))
 
 	var wg sync.WaitGroup
 	for i, name := range names {
@@ -244,7 +269,7 @@ func (pm *PluginManager) ReloadPluginsParallelWithConfig(names []string, config 
 			defer wg.Done()
 			result, err := pm.ReloadPluginWithConfig(pluginName, config)
 			results[idx] = result
-			errors[idx] = err
+			reloadErrors[idx] = err
 		}(i, name)
 	}
 
@@ -252,14 +277,18 @@ func (pm *PluginManager) ReloadPluginsParallelWithConfig(names []string, config 
 
 	// Count failures
 	failureCount := 0
-	for _, err := range errors {
+	for _, err := range reloadErrors {
 		if err != nil {
 			failureCount++
 		}
 	}
 
 	if failureCount > 0 {
-		return results, fmt.Errorf("failed to reload %d/%d plugins", failureCount, len(names))
+		return results, errors.NewInternal("failed to reload multiple plugins in parallel").
+			WithContext("failed_count", failureCount).
+			WithContext("total_plugins", len(names)).
+			WithModule("plugin").
+			WithOperation("ReloadPluginsParallelWithConfig")
 	}
 
 	pm.logger.Info("successfully reloaded all plugins in parallel", "count", len(names))
@@ -273,7 +302,9 @@ func (pm *PluginManager) backupPluginBinary(name, backupDir string) error {
 	pm.mu.RUnlock()
 
 	if !exists {
-		return fmt.Errorf("plugin %s not found", name)
+		return errors.NewNotFound("plugin", name).
+			WithModule("plugin").
+			WithOperation("backupPluginBinary")
 	}
 
 	sourcePath := managedPlugin.metadata.EntryPoint
@@ -286,7 +317,9 @@ func (pm *PluginManager) backupPluginBinary(name, backupDir string) error {
 
 	// Create backup directory
 	if err := os.MkdirAll(backupDir, 0755); err != nil {
-		return fmt.Errorf("failed to create backup directory: %w", err)
+		return errors.WrapFileSystem(err, "mkdir", backupDir).
+			WithModule("plugin").
+			WithOperation("backupPluginBinary")
 	}
 
 	// Create backup filename with timestamp
@@ -297,12 +330,18 @@ func (pm *PluginManager) backupPluginBinary(name, backupDir string) error {
 	// Read source
 	data, err := os.ReadFile(sourcePath)
 	if err != nil {
-		return fmt.Errorf("failed to read plugin binary: %w", err)
+		return errors.WrapFileSystem(err, "read", sourcePath).
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("backupPluginBinary")
 	}
 
 	// Write backup
 	if err := os.WriteFile(backupPath, data, 0755); err != nil {
-		return fmt.Errorf("failed to write backup: %w", err)
+		return errors.WrapFileSystem(err, "write", backupPath).
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("backupPluginBinary")
 	}
 
 	pm.logger.Debug("backed up plugin binary", "plugin", name, "backup", backupPath)
@@ -314,7 +353,10 @@ func (pm *PluginManager) rollbackPlugin(name, backupDir string) error {
 	// Find most recent backup for this plugin
 	entries, err := os.ReadDir(backupDir)
 	if err != nil {
-		return fmt.Errorf("failed to read backup directory: %w", err)
+		return errors.WrapFileSystem(err, "readdir", backupDir).
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("rollbackPlugin")
 	}
 
 	var latestBackup string
@@ -342,7 +384,11 @@ func (pm *PluginManager) rollbackPlugin(name, backupDir string) error {
 	}
 
 	if latestBackup == "" {
-		return fmt.Errorf("no backup found for plugin %s", name)
+		return errors.NewNotFound("backup file", name).
+			WithContext("plugin", name).
+			WithContext("backup_dir", backupDir).
+			WithModule("plugin").
+			WithOperation("rollbackPlugin")
 	}
 
 	pm.logger.Info("rolling back to backup", "plugin", name, "backup", latestBackup)
@@ -350,7 +396,10 @@ func (pm *PluginManager) rollbackPlugin(name, backupDir string) error {
 	// Read backup
 	data, err := os.ReadFile(latestBackup)
 	if err != nil {
-		return fmt.Errorf("failed to read backup: %w", err)
+		return errors.WrapFileSystem(err, "read", latestBackup).
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("rollbackPlugin")
 	}
 
 	// Determine target path (use first configured plugin directory)
@@ -361,12 +410,18 @@ func (pm *PluginManager) rollbackPlugin(name, backupDir string) error {
 
 	// Write backup to plugin directory
 	if err := os.WriteFile(targetPath, data, 0755); err != nil {
-		return fmt.Errorf("failed to restore backup: %w", err)
+		return errors.WrapFileSystem(err, "write", targetPath).
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("rollbackPlugin")
 	}
 
 	// Reload the old version
 	if err := pm.LoadPlugin(name); err != nil {
-		return fmt.Errorf("failed to load rolled-back plugin: %w", err)
+		return errors.WrapInternal(err, "failed to load rolled-back plugin").
+			WithContext("plugin", name).
+			WithModule("plugin").
+			WithOperation("rollbackPlugin")
 	}
 
 	pm.logger.Info("rollback successful", "plugin", name)
