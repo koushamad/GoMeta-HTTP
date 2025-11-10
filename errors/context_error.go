@@ -159,9 +159,21 @@ func (e *ContextError) Code() ErrorCode {
 	return e.code
 }
 
+// Component returns the component name (implements CoreError).
+// For ContextError, this is always "context" as it represents context operations.
+func (e *ContextError) Component() string {
+	return "context"
+}
+
 // Message returns the human-readable error message without formatting (implements CoreError).
 func (e *ContextError) Message() string {
 	return e.message
+}
+
+// Severity returns the error severity (implements CoreError).
+func (e *ContextError) Severity() Severity {
+	// Context errors are typically errors, but could vary based on type
+	return SeverityError
 }
 
 // Unwrap returns the wrapped error for error chain support (implements CoreError).

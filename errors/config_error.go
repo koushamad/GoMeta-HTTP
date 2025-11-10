@@ -166,9 +166,21 @@ func (e *ConfigError) Code() ErrorCode {
 	return e.code
 }
 
+// Component returns the component name (implements CoreError).
+// For ConfigError, this is always "config" as it represents configuration operations.
+func (e *ConfigError) Component() string {
+	return "config"
+}
+
 // Message returns the human-readable error message without formatting (implements CoreError).
 func (e *ConfigError) Message() string {
 	return e.message
+}
+
+// Severity returns the error severity (implements CoreError).
+func (e *ConfigError) Severity() Severity {
+	// Configuration errors are typically critical
+	return SeverityError
 }
 
 // Unwrap returns the wrapped error for error chain support (implements CoreError).

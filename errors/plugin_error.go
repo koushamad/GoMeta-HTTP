@@ -148,9 +148,21 @@ func (e *PluginError) Code() ErrorCode {
 	return e.code
 }
 
+// Component returns the component name (implements CoreError).
+// For PluginError, this is the plugin name.
+func (e *PluginError) Component() string {
+	return e.pluginName
+}
+
 // Message returns the human-readable error message without formatting (implements CoreError).
 func (e *PluginError) Message() string {
 	return e.message
+}
+
+// Severity returns the error severity (implements CoreError).
+func (e *PluginError) Severity() Severity {
+	// Plugin errors are typically errors, but some may be warnings
+	return SeverityError
 }
 
 // Unwrap returns the wrapped error for error chain support (implements CoreError).

@@ -7,7 +7,9 @@ import (
 // Error represents a structured GoMeta error with context and error chaining support
 type Error struct {
 	code        ErrorCode
+	component   string
 	message     string
+	severity    Severity
 	cause       error
 	context     map[string]interface{}
 	category    ErrorCategory
@@ -43,29 +45,35 @@ func (e *Error) Is(target error) bool {
 	return false
 }
 
-// Code returns the error code
+// Code returns the error code (implements CoreError)
 func (e *Error) Code() ErrorCode {
 	return e.code
 }
 
-// Message returns the human-readable error message without error code prefix
-// This implements the CoreError interface and provides clean error messages
-// for display to users or structured logging where code is shown separately.
+// Component returns the component where the error occurred (implements CoreError)
+func (e *Error) Component() string {
+	if e.component == "" {
+		return "core"
+	}
+	return e.component
+}
+
+// Message returns the human-readable error message without error code prefix (implements CoreError)
+// This provides clean error messages for display to users or structured logging.
 func (e *Error) Message() string {
 	return e.message
 }
 
-// Category returns the error category
-func (e *Error) Category() ErrorCategory {
-	return e.category
+// Severity returns the error severity level (implements CoreError)
+func (e *Error) Severity() Severity {
+	if e.severity == "" {
+		return SeverityError
+	}
+	return e.severity
 }
 
-// Cause returns the wrapped error (if any)
-func (e *Error) Cause() error {
-	return e.cause
-}
-
-// Context returns the error context map
+// Context returns the error context map (implements CoreError)
+// Returns a copy to prevent external modification.
 func (e *Error) Context() map[string]interface{} {
 	if e.context == nil {
 		return make(map[string]interface{})
@@ -78,6 +86,16 @@ func (e *Error) Context() map[string]interface{} {
 	return ctx
 }
 
+// Category returns the error category
+func (e *Error) Category() ErrorCategory {
+	return e.category
+}
+
+// Cause returns the wrapped error (alias for Unwrap, for backwards compatibility)
+func (e *Error) Cause() error {
+	return e.cause
+}
+
 // WithContext adds or updates contextual information
 func (e *Error) WithContext(key string, value interface{}) ErrorWithContext {
 	if e.context == nil {
@@ -85,6 +103,43 @@ func (e *Error) WithContext(key string, value interface{}) ErrorWithContext {
 	}
 	e.context[key] = value
 	return e
+}
+
+// Typed context helper methods for common use cases
+
+// WithModule adds module name to error context
+func (e *Error) WithModule(module string) *Error {
+	return e.WithContext("module", module).(*Error)
+}
+
+// WithFile adds file path to error context
+func (e *Error) WithFile(file string) *Error {
+	return e.WithContext("file", file).(*Error)
+}
+
+// WithLine adds line number to error context
+func (e *Error) WithLine(line int) *Error {
+	return e.WithContext("line", line).(*Error)
+}
+
+// WithOperation adds operation name to error context
+func (e *Error) WithOperation(operation string) *Error {
+	return e.WithContext("operation", operation).(*Error)
+}
+
+// WithUser adds user identifier to error context
+func (e *Error) WithUser(user string) *Error {
+	return e.WithContext("user", user).(*Error)
+}
+
+// WithPath adds file/resource path to error context
+func (e *Error) WithPath(path string) *Error {
+	return e.WithContext("path", path).(*Error)
+}
+
+// WithRequest adds request ID to error context
+func (e *Error) WithRequest(requestID string) *Error {
+	return e.WithContext("request_id", requestID).(*Error)
 }
 
 // Recovery returns the recovery suggestion
@@ -101,7 +156,9 @@ func (e *Error) Recoverable() bool {
 func newError(code ErrorCode, message string, category ErrorCategory, recovery RecoverySuggestion, recoverable bool) *Error {
 	return &Error{
 		code:        code,
+		component:   "core", // Default component
 		message:     message,
+		severity:    SeverityError, // Default severity
 		category:    category,
 		recovery:    recovery,
 		recoverable: recoverable,

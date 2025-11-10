@@ -128,27 +128,24 @@ func (e *ModuleError) Code() ErrorCode {
 	return e.code
 }
 
+// Component returns the component name (implements CoreError).
+// For ModuleError, this is the module name.
+func (e *ModuleError) Component() string {
+	return e.moduleName
+}
+
 // Message returns the human-readable error message without formatting (implements CoreError).
 func (e *ModuleError) Message() string {
 	return e.message
 }
 
-// Unwrap returns the wrapped error for error chain support (implements CoreError).
-func (e *ModuleError) Unwrap() error {
-	return e.cause
+// Severity returns the error severity (implements CoreError).
+func (e *ModuleError) Severity() Severity {
+	// Module errors are typically critical
+	return SeverityError
 }
 
-// Category returns the error category (implements ErrorWithContext).
-func (e *ModuleError) Category() ErrorCategory {
-	return e.category
-}
-
-// Cause returns the wrapped error (alias for Unwrap, implements ErrorWithContext).
-func (e *ModuleError) Cause() error {
-	return e.cause
-}
-
-// Context returns the module-specific context map (implements ErrorWithContext).
+// Context returns the error context map (implements CoreError).
 // Returns a copy to prevent external modification.
 func (e *ModuleError) Context() map[string]interface{} {
 	ctx := make(map[string]interface{})
@@ -167,6 +164,21 @@ func (e *ModuleError) Context() map[string]interface{} {
 	}
 
 	return ctx
+}
+
+// Unwrap returns the wrapped error for error chain support (implements CoreError).
+func (e *ModuleError) Unwrap() error {
+	return e.cause
+}
+
+// Category returns the error category (implements ErrorWithContext).
+func (e *ModuleError) Category() ErrorCategory {
+	return e.category
+}
+
+// Cause returns the wrapped error (alias for Unwrap, implements ErrorWithContext).
+func (e *ModuleError) Cause() error {
+	return e.cause
 }
 
 // WithContext adds contextual information to the error (implements ErrorWithContext).
