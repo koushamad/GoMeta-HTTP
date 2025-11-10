@@ -19,7 +19,7 @@ func TestScenario1InvalidConfigError(t *testing.T) {
 		parseErr := fmt.Errorf("yaml syntax error on line 42")
 
 		// Wrap with context
-		err := WrapInvalidConfig(parseErr, "failed to parse configuration file")
+		var err error = WrapInvalidConfig(parseErr, "failed to parse configuration file")
 		err = EnrichContext(err, "file", path)
 		err = EnrichContext(err, "stage", "initialization")
 
@@ -74,7 +74,7 @@ func TestScenario2ModuleNotFoundError(t *testing.T) {
 	requester := "app"
 	resolveModule := func(moduleName string, requester string) error {
 		// Simulate module resolution failure
-		err := NewModuleNotFound(moduleName)
+		var err error = NewModuleNotFound(moduleName)
 		err = EnrichContext(err, "requester", requester)
 		err = EnrichContext(err, "search_paths", []string{"/modules", "/plugins"})
 
@@ -346,7 +346,7 @@ func TestScenario7ErrorRecoveryWithHandler(t *testing.T) {
 func TestIntegrationWithLogging(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
 
-	err := NewModuleLoadFailed("plugin-system", "configuration not found")
+	var err error = NewModuleLoadFailed("plugin-system", "configuration not found")
 	err = EnrichContext(err, "plugin_dir", "/usr/lib/gometa/plugins")
 	err = EnrichContext(err, "retry_count", 0)
 

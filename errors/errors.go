@@ -20,7 +20,6 @@ type Error struct {
 // Ensure Error implements required interfaces at compile time
 var _ error = (*Error)(nil)
 var _ CoreError = (*Error)(nil)
-var _ ErrorWithContext = (*Error)(nil)
 
 // Error implements the error interface
 func (e *Error) Error() string {
@@ -97,7 +96,7 @@ func (e *Error) Cause() error {
 }
 
 // WithContext adds or updates contextual information
-func (e *Error) WithContext(key string, value interface{}) ErrorWithContext {
+func (e *Error) WithContext(key string, value interface{}) *Error {
 	if e.context == nil {
 		e.context = make(map[string]interface{})
 	}
@@ -105,41 +104,52 @@ func (e *Error) WithContext(key string, value interface{}) ErrorWithContext {
 	return e
 }
 
+// WithCause sets the cause (wrapped error) for this error
+func (e *Error) WithCause(cause error) *Error {
+	e.cause = cause
+	return e
+}
+
+// WithDependencies adds dependency information to error context
+func (e *Error) WithDependencies(deps []string) *Error {
+	return e.WithContext("dependencies", deps)
+}
+
 // Typed context helper methods for common use cases
 
 // WithModule adds module name to error context
 func (e *Error) WithModule(module string) *Error {
-	return e.WithContext("module", module).(*Error)
+	return e.WithContext("module", module)
 }
 
 // WithFile adds file path to error context
 func (e *Error) WithFile(file string) *Error {
-	return e.WithContext("file", file).(*Error)
+	return e.WithContext("file", file)
 }
 
 // WithLine adds line number to error context
 func (e *Error) WithLine(line int) *Error {
-	return e.WithContext("line", line).(*Error)
+	return e.WithContext("line", line)
 }
 
 // WithOperation adds operation name to error context
 func (e *Error) WithOperation(operation string) *Error {
-	return e.WithContext("operation", operation).(*Error)
+	return e.WithContext("operation", operation)
 }
 
 // WithUser adds user identifier to error context
 func (e *Error) WithUser(user string) *Error {
-	return e.WithContext("user", user).(*Error)
+	return e.WithContext("user", user)
 }
 
 // WithPath adds file/resource path to error context
 func (e *Error) WithPath(path string) *Error {
-	return e.WithContext("path", path).(*Error)
+	return e.WithContext("path", path)
 }
 
 // WithRequest adds request ID to error context
 func (e *Error) WithRequest(requestID string) *Error {
-	return e.WithContext("request_id", requestID).(*Error)
+	return e.WithContext("request_id", requestID)
 }
 
 // Recovery returns the recovery suggestion
@@ -167,7 +177,7 @@ func newError(code ErrorCode, message string, category ErrorCategory, recovery R
 }
 
 // NewInvalidConfig creates a new invalid configuration error
-func NewInvalidConfig(message string) error {
+func NewInvalidConfig(message string) *Error {
 	return newError(
 		ErrCodeInvalidConfig,
 		message,
@@ -178,7 +188,7 @@ func NewInvalidConfig(message string) error {
 }
 
 // WrapInvalidConfig wraps an error as an invalid configuration error
-func WrapInvalidConfig(cause error, message string) error {
+func WrapInvalidConfig(cause error, message string) *Error {
 	e := newError(
 		ErrCodeInvalidConfig,
 		message,
@@ -191,7 +201,7 @@ func WrapInvalidConfig(cause error, message string) error {
 }
 
 // NewInvalidConfigWithContext creates an invalid config error with context
-func NewInvalidConfigWithContext(cause error, message string, ctx map[string]interface{}) error {
+func NewInvalidConfigWithContext(cause error, message string, ctx map[string]interface{}) *Error {
 	e := newError(
 		ErrCodeInvalidConfig,
 		message,
@@ -208,7 +218,7 @@ func NewInvalidConfigWithContext(cause error, message string, ctx map[string]int
 }
 
 // NewModuleNotFound creates a new module not found error
-func NewModuleNotFound(moduleName string) error {
+func NewModuleNotFound(moduleName string) *Error {
 	e := newError(
 		ErrCodeModuleNotFound,
 		fmt.Sprintf("module '%s' not found", moduleName),
@@ -221,7 +231,7 @@ func NewModuleNotFound(moduleName string) error {
 }
 
 // WrapModuleNotFound wraps an error as a module not found error
-func WrapModuleNotFound(cause error, moduleName string) error {
+func WrapModuleNotFound(cause error, moduleName string) *Error {
 	e := newError(
 		ErrCodeModuleNotFound,
 		fmt.Sprintf("module '%s' not found", moduleName),
@@ -235,7 +245,7 @@ func WrapModuleNotFound(cause error, moduleName string) error {
 }
 
 // NewModuleLoadFailed creates a new module load failed error
-func NewModuleLoadFailed(moduleName string, reason string) error {
+func NewModuleLoadFailed(moduleName string, reason string) *Error {
 	e := newError(
 		ErrCodeModuleLoadFailed,
 		fmt.Sprintf("failed to load module '%s': %s", moduleName, reason),
@@ -249,7 +259,7 @@ func NewModuleLoadFailed(moduleName string, reason string) error {
 }
 
 // WrapModuleLoadFailed wraps an error as a module load failed error
-func WrapModuleLoadFailed(cause error, moduleName string) error {
+func WrapModuleLoadFailed(cause error, moduleName string) *Error {
 	e := newError(
 		ErrCodeModuleLoadFailed,
 		fmt.Sprintf("failed to load module '%s'", moduleName),
@@ -263,7 +273,7 @@ func WrapModuleLoadFailed(cause error, moduleName string) error {
 }
 
 // NewNotFound creates a new not found error for a resource
-func NewNotFound(resourceType, identifier string) error {
+func NewNotFound(resourceType, identifier string) *Error {
 	e := newError(
 		ErrCodeNotFound,
 		fmt.Sprintf("%s '%s' not found", resourceType, identifier),
@@ -277,7 +287,7 @@ func NewNotFound(resourceType, identifier string) error {
 }
 
 // WrapNotFound wraps an error as a not found error
-func WrapNotFound(cause error, resourceType, identifier string) error {
+func WrapNotFound(cause error, resourceType, identifier string) *Error {
 	e := newError(
 		ErrCodeNotFound,
 		fmt.Sprintf("%s '%s' not found", resourceType, identifier),
@@ -292,7 +302,7 @@ func WrapNotFound(cause error, resourceType, identifier string) error {
 }
 
 // NewInvalidInput creates a new invalid input error
-func NewInvalidInput(fieldName, reason string) error {
+func NewInvalidInput(fieldName, reason string) *Error {
 	e := newError(
 		ErrCodeInvalidInput,
 		fmt.Sprintf("invalid input: %s (%s)", fieldName, reason),
@@ -306,7 +316,7 @@ func NewInvalidInput(fieldName, reason string) error {
 }
 
 // WrapInvalidInput wraps an error as an invalid input error
-func WrapInvalidInput(cause error, fieldName, reason string) error {
+func WrapInvalidInput(cause error, fieldName, reason string) *Error {
 	e := newError(
 		ErrCodeInvalidInput,
 		fmt.Sprintf("invalid input: %s (%s)", fieldName, reason),
@@ -321,7 +331,7 @@ func WrapInvalidInput(cause error, fieldName, reason string) error {
 }
 
 // NewInternal creates a new internal error
-func NewInternal(message string) error {
+func NewInternal(message string) *Error {
 	return newError(
 		ErrCodeInternal,
 		message,
@@ -332,7 +342,7 @@ func NewInternal(message string) error {
 }
 
 // WrapInternal wraps an error as an internal error
-func WrapInternal(cause error, message string) error {
+func WrapInternal(cause error, message string) *Error {
 	e := newError(
 		ErrCodeInternal,
 		message,
@@ -345,7 +355,7 @@ func WrapInternal(cause error, message string) error {
 }
 
 // NewDatabase creates a new database error
-func NewDatabase(operation, message string) error {
+func NewDatabase(operation, message string) *Error {
 	e := newError(
 		ErrCodeDatabase,
 		fmt.Sprintf("database error during %s: %s", operation, message),
@@ -358,7 +368,7 @@ func NewDatabase(operation, message string) error {
 }
 
 // WrapDatabase wraps an error as a database error
-func WrapDatabase(cause error, operation string) error {
+func WrapDatabase(cause error, operation string) *Error {
 	e := newError(
 		ErrCodeDatabase,
 		fmt.Sprintf("database error during %s", operation),
@@ -372,7 +382,7 @@ func WrapDatabase(cause error, operation string) error {
 }
 
 // NewFileSystem creates a new file system error
-func NewFileSystem(operation, filePath, message string) error {
+func NewFileSystem(operation, filePath, message string) *Error {
 	e := newError(
 		ErrCodeFileSystem,
 		fmt.Sprintf("file system error during %s: %s", operation, message),
@@ -386,7 +396,7 @@ func NewFileSystem(operation, filePath, message string) error {
 }
 
 // WrapFileSystem wraps an error as a file system error
-func WrapFileSystem(cause error, operation, filePath string) error {
+func WrapFileSystem(cause error, operation, filePath string) *Error {
 	e := newError(
 		ErrCodeFileSystem,
 		fmt.Sprintf("file system error during %s on %s", operation, filePath),
@@ -401,7 +411,7 @@ func WrapFileSystem(cause error, operation, filePath string) error {
 }
 
 // NewUnauthorized creates a new unauthorized error
-func NewUnauthorized(resource string) error {
+func NewUnauthorized(resource string) *Error {
 	e := newError(
 		ErrCodeUnauthorized,
 		fmt.Sprintf("unauthorized access to %s", resource),
@@ -414,7 +424,7 @@ func NewUnauthorized(resource string) error {
 }
 
 // NewDependencyFailed creates a new dependency failed error
-func NewDependencyFailed(dependencyName, reason string) error {
+func NewDependencyFailed(dependencyName, reason string) *Error {
 	e := newError(
 		ErrCodeDependencyFailed,
 		fmt.Sprintf("dependency '%s' failed: %s", dependencyName, reason),
@@ -428,7 +438,7 @@ func NewDependencyFailed(dependencyName, reason string) error {
 }
 
 // WrapDependencyFailed wraps an error as a dependency failed error
-func WrapDependencyFailed(cause error, dependencyName string) error {
+func WrapDependencyFailed(cause error, dependencyName string) *Error {
 	e := newError(
 		ErrCodeDependencyFailed,
 		fmt.Sprintf("dependency '%s' failed", dependencyName),
@@ -442,7 +452,7 @@ func WrapDependencyFailed(cause error, dependencyName string) error {
 }
 
 // NewCircularDependency creates a new circular dependency error
-func NewCircularDependency(chain []string) error {
+func NewCircularDependency(chain []string) *Error {
 	e := newError(
 		ErrCodeCircularDep,
 		fmt.Sprintf("circular dependency detected: %v", chain),
@@ -455,7 +465,7 @@ func NewCircularDependency(chain []string) error {
 }
 
 // NewValidationFailed creates a new validation error
-func NewValidationFailed(subject, reason string) error {
+func NewValidationFailed(subject, reason string) *Error {
 	e := newError(
 		ErrCodeValidationFailed,
 		fmt.Sprintf("validation failed for %s: %s", subject, reason),
@@ -469,7 +479,7 @@ func NewValidationFailed(subject, reason string) error {
 }
 
 // WrapValidationFailed wraps an error as a validation error
-func WrapValidationFailed(cause error, subject, reason string) error {
+func WrapValidationFailed(cause error, subject, reason string) *Error {
 	e := newError(
 		ErrCodeValidationFailed,
 		fmt.Sprintf("validation failed for %s: %s", subject, reason),
@@ -485,7 +495,7 @@ func WrapValidationFailed(cause error, subject, reason string) error {
 
 // NewCircuitOpenError creates a new circuit breaker open error
 // This error is recoverable - the caller should retry after the reset timeout
-func NewCircuitOpenError(breakerName string) error {
+func NewCircuitOpenError(breakerName string) *Error {
 	e := newError(
 		ErrCodeCircuitOpen,
 		fmt.Sprintf("circuit breaker '%s' is open", breakerName),
