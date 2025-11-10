@@ -3,6 +3,8 @@ package plugin
 import (
 	"fmt"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // Protocol version constants define the plugin protocol versions supported.
@@ -48,12 +50,18 @@ func NewDefaultProtocolNegotiator() *DefaultProtocolNegotiator {
 func (n *DefaultProtocolNegotiator) NegotiateVersion(hostVersion int, pluginVersion int) (int, error) {
 	// Validate host version
 	if hostVersion < MinSupportedProtocolVersion {
-		return 0, fmt.Errorf("host protocol version %d is too old (minimum: %d)",
-			hostVersion, MinSupportedProtocolVersion)
+		return 0, errors.NewInvalidInput("host protocol version", "version is too old").
+			WithContext("host_version", hostVersion).
+			WithContext("minimum_version", MinSupportedProtocolVersion).
+			WithModule("plugin").
+			WithOperation("DefaultProtocolNegotiator.NegotiateVersion")
 	}
 	if hostVersion > MaxSupportedProtocolVersion {
-		return 0, fmt.Errorf("host protocol version %d is too new (maximum: %d)",
-			hostVersion, MaxSupportedProtocolVersion)
+		return 0, errors.NewInvalidInput("host protocol version", "version is too new").
+			WithContext("host_version", hostVersion).
+			WithContext("maximum_version", MaxSupportedProtocolVersion).
+			WithModule("plugin").
+			WithOperation("DefaultProtocolNegotiator.NegotiateVersion")
 	}
 
 	// Validate plugin version
@@ -150,7 +158,10 @@ type ProtocolFeatures struct {
 // GetProtocolFeatures returns the features for a specific protocol version
 func GetProtocolFeatures(version int) (*ProtocolFeatures, error) {
 	if !IsVersionSupported(version) {
-		return nil, fmt.Errorf("unsupported protocol version: %d", version)
+		return nil, errors.NewInvalidInput("protocol version", "unsupported protocol version").
+			WithContext("version", version).
+			WithModule("plugin").
+			WithOperation("GetProtocolFeatures")
 	}
 
 	switch version {
@@ -164,7 +175,10 @@ func GetProtocolFeatures(version int) (*ProtocolFeatures, error) {
 			MaxPayloadSize:        10 * 1024 * 1024, // 10 MB
 		}, nil
 	default:
-		return nil, fmt.Errorf("unknown protocol version: %d", version)
+		return nil, errors.NewInvalidInput("protocol version", "unknown protocol version").
+			WithContext("version", version).
+			WithModule("plugin").
+			WithOperation("GetProtocolFeatures")
 	}
 }
 
@@ -236,7 +250,11 @@ type ProtocolMigration struct {
 // GetProtocolMigration returns migration information between versions
 func GetProtocolMigration(fromVersion, toVersion int) (*ProtocolMigration, error) {
 	if !IsVersionSupported(fromVersion) || !IsVersionSupported(toVersion) {
-		return nil, fmt.Errorf("unsupported protocol version")
+		return nil, errors.NewInvalidInput("protocol version", "unsupported protocol version").
+			WithContext("from_version", fromVersion).
+			WithContext("to_version", toVersion).
+			WithModule("plugin").
+			WithOperation("GetProtocolMigration")
 	}
 
 	// Currently only v1 exists, so no migrations yet
@@ -251,7 +269,11 @@ func GetProtocolMigration(fromVersion, toVersion int) (*ProtocolMigration, error
 		}, nil
 	}
 
-	return nil, fmt.Errorf("migration from v%d to v%d not defined", fromVersion, toVersion)
+	return nil, errors.NewNotFound("protocol migration", fmt.Sprintf("v%d to v%d", fromVersion, toVersion)).
+		WithContext("from_version", fromVersion).
+		WithContext("to_version", toVersion).
+		WithModule("plugin").
+		WithOperation("GetProtocolMigration")
 }
 
 // ProtocolHandshake represents the initial handshake between host and plugin
@@ -280,7 +302,11 @@ func PerformHandshake(hostVersion int, hostName string, pluginVersion int, plugi
 	negotiator := NewDefaultProtocolNegotiator()
 	negotiatedVersion, err := negotiator.NegotiateVersion(hostVersion, pluginVersion)
 	if err != nil {
-		return nil, fmt.Errorf("protocol negotiation failed: %w", err)
+		return nil, errors.WrapInternal(err, "protocol negotiation failed").
+			WithContext("host_version", hostVersion).
+			WithContext("plugin_version", pluginVersion).
+			WithModule("plugin").
+			WithOperation("PerformHandshake")
 	}
 
 	return &ProtocolHandshake{
@@ -306,11 +332,19 @@ var nowUnixTimestamp = func() int64 {
 // Protocol-related errors
 var (
 	// ErrPluginVersionTooOld indicates the plugin protocol version is too old
-	ErrPluginVersionTooOld = fmt.Errorf("plugin protocol version is too old (minimum: %d)", MinSupportedProtocolVersion)
+	ErrPluginVersionTooOld = errors.NewInvalidInput("plugin protocol version", "version is too old").
+		WithContext("minimum_version", MinSupportedProtocolVersion).
+		WithModule("plugin").
+		WithOperation("ProtocolNegotiation")
 
 	// ErrPluginVersionTooNew indicates the plugin protocol version is too new
-	ErrPluginVersionTooNew = fmt.Errorf("plugin protocol version is too new (maximum: %d)", MaxSupportedProtocolVersion)
+	ErrPluginVersionTooNew = errors.NewInvalidInput("plugin protocol version", "version is too new").
+		WithContext("maximum_version", MaxSupportedProtocolVersion).
+		WithModule("plugin").
+		WithOperation("ProtocolNegotiation")
 
 	// ErrIncompatibleProtocol indicates the host and plugin protocols are incompatible
-	ErrIncompatibleProtocol = fmt.Errorf("incompatible protocol versions")
+	ErrIncompatibleProtocol = errors.NewInvalidInput("protocol versions", "incompatible protocol versions").
+		WithModule("plugin").
+		WithOperation("ProtocolNegotiation")
 )

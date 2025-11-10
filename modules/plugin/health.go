@@ -2,8 +2,9 @@ package plugin
 
 import (
 	"context"
-	"fmt"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // HealthStatus represents the health status of a plugin at a point in time.
@@ -70,11 +71,14 @@ func NewHealthChecker(interval, timeout time.Duration) *HealthChecker {
 // Returns a HealthStatus indicating the plugin's health and any errors.
 func (hc *HealthChecker) CheckPlugin(plugin Plugin) (*HealthStatus, error) {
 	if plugin == nil {
+		err := errors.NewInvalidInput("plugin", "plugin is nil").
+			WithModule("plugin").
+			WithOperation("HealthChecker.CheckPlugin")
 		return &HealthStatus{
 			Healthy:   false,
 			Timestamp: time.Now(),
-			Error:     fmt.Errorf("plugin is nil"),
-		}, fmt.Errorf("plugin is nil")
+			Error:     err,
+		}, err
 	}
 
 	status := &HealthStatus{
@@ -97,14 +101,19 @@ func (hc *HealthChecker) CheckPlugin(plugin Plugin) (*HealthStatus, error) {
 		version := plugin.ProtocolVersion()
 		status.ProtocolVersion = version
 		if !IsVersionSupported(version) {
-			resultChan <- fmt.Errorf("unsupported protocol version: %d", version)
+			resultChan <- errors.NewInvalidInput("protocol version", "unsupported protocol version").
+				WithContext("version", version).
+				WithModule("plugin").
+				WithOperation("HealthChecker.CheckPlugin")
 			return
 		}
 
 		// Check 2: Verify metadata is accessible
 		metadata := plugin.Metadata()
 		if metadata == nil {
-			resultChan <- fmt.Errorf("plugin metadata is nil")
+			resultChan <- errors.NewInternal("plugin metadata is nil").
+				WithModule("plugin").
+				WithOperation("HealthChecker.CheckPlugin")
 			return
 		}
 		status.Metadata = metadata
@@ -112,7 +121,9 @@ func (hc *HealthChecker) CheckPlugin(plugin Plugin) (*HealthStatus, error) {
 		// Check 3: Verify capabilities are accessible
 		caps := plugin.Capabilities()
 		if caps == nil {
-			resultChan <- fmt.Errorf("plugin capabilities are nil")
+			resultChan <- errors.NewInternal("plugin capabilities are nil").
+				WithModule("plugin").
+				WithOperation("HealthChecker.CheckPlugin")
 			return
 		}
 
@@ -123,7 +134,11 @@ func (hc *HealthChecker) CheckPlugin(plugin Plugin) (*HealthStatus, error) {
 
 		// Check if response time is reasonable (< 1 second)
 		if status.Latency > 1*time.Second {
-			resultChan <- fmt.Errorf("health check took too long: %v", status.Latency)
+			resultChan <- errors.NewInternal("health check took too long").
+				WithContext("latency", status.Latency).
+				WithContext("max_latency", 1*time.Second).
+				WithModule("plugin").
+				WithOperation("HealthChecker.CheckPlugin")
 			return
 		}
 
@@ -142,7 +157,10 @@ func (hc *HealthChecker) CheckPlugin(plugin Plugin) (*HealthStatus, error) {
 
 	case <-ctx.Done():
 		status.Healthy = false
-		status.Error = fmt.Errorf("health check timeout after %v", hc.timeout)
+		status.Error = errors.NewInternal("health check timeout").
+			WithContext("timeout", hc.timeout).
+			WithModule("plugin").
+			WithOperation("HealthChecker.CheckPlugin")
 		return status, status.Error
 	}
 }
@@ -171,7 +189,10 @@ func (hc *HealthChecker) CheckPluginWithRetry(plugin Plugin, maxRetries int) (*H
 		}
 	}
 
-	return lastStatus, fmt.Errorf("health check failed after %d retries: %w", maxRetries, lastErr)
+	return lastStatus, errors.WrapInternal(lastErr, "health check failed after retries").
+		WithContext("max_retries", maxRetries).
+		WithModule("plugin").
+		WithOperation("HealthChecker.CheckPluginWithRetry")
 }
 
 // BatchHealthCheck performs health checks on multiple plugins concurrently.
