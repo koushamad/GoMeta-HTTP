@@ -76,9 +76,11 @@ package runtime
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/kousha/gometa/core"
 	internalconfig "github.com/kousha/gometa/internal/config"
+	"github.com/kousha/gometa/internal/observability"
 	"github.com/kousha/gometa/internal/pipeline"
 )
 
@@ -130,6 +132,12 @@ type Runtime struct {
 
 	// errors collects all module execution errors when collectErrors is true
 	errors []error
+
+	// metricsCollector collects runtime execution metrics
+	metricsCollector *observability.MetricsCollector
+
+	// enableMetrics determines whether metrics collection is enabled
+	enableMetrics bool
 }
 
 // NewRuntime creates a new Runtime instance with the provided configuration.
@@ -163,6 +171,8 @@ func NewRuntime(config *internalconfig.Config) *Runtime {
 		moduleRecoveryConfigs: make(map[string]RecoveryConfig),
 		collectErrors:         false, // Default: fail-fast
 		errors:                make([]error, 0),
+		metricsCollector:      observability.NewMetricsCollector(),
+		enableMetrics:         true, // Enable metrics by default
 	}
 }
 
@@ -277,6 +287,50 @@ func (r *Runtime) DisableErrorCollection() *Runtime {
 	return r
 }
 
+// SetMetricsCollector sets a custom metrics collector for the runtime.
+//
+// This allows using a shared metrics collector across multiple runtime instances
+// or providing a pre-configured collector. Pass nil to disable metrics collection.
+//
+// When a custom collector is set, it is also propagated to:
+//   - Pipeline (if staged execution is enabled)
+//   - Executors (during direct module execution)
+//
+// Parameters:
+//   - collector: Custom metrics collector (nil to disable metrics)
+//
+// Returns:
+//   - *Runtime: Runtime instance for method chaining
+//
+// Example:
+//
+//	collector := observability.NewMetricsCollector()
+//	rt.SetMetricsCollector(collector)
+func (r *Runtime) SetMetricsCollector(collector *observability.MetricsCollector) *Runtime {
+	r.metricsCollector = collector
+	r.enableMetrics = (collector != nil)
+
+	// Propagate to pipeline if it exists
+	if r.pipeline != nil && collector != nil {
+		r.pipeline.SetMetricsCollector(collector)
+	}
+
+	return r
+}
+
+// GetMetricsCollector returns the current metrics collector.
+//
+// Returns:
+//   - *observability.MetricsCollector: Current collector (nil if metrics disabled)
+//
+// Example:
+//
+//	collector := rt.GetMetricsCollector()
+//	allMetrics := collector.GetAllMetrics()
+func (r *Runtime) GetMetricsCollector() *observability.MetricsCollector {
+	return r.metricsCollector
+}
+
 // getRecoveryConfig returns the recovery config for a module (module-specific or default).
 func (r *Runtime) getRecoveryConfig(moduleName string) RecoveryConfig {
 	if config, ok := r.moduleRecoveryConfigs[moduleName]; ok {
@@ -321,11 +375,21 @@ func (r *Runtime) getRecoveryConfig(moduleName string) RecoveryConfig {
 //	    log.Fatalf("Runtime execution failed: %v", err)
 //	}
 func (r *Runtime) Run(ctx *core.Context) error {
+	// Record runtime start time
+	startTime := time.Now()
+
 	// Check if staged execution is enabled
 	if r.pipeline != nil {
 		// Execute via pipeline with stages
 		ctx.Logger.Info("executing runtime with staged pipeline")
-		return r.pipeline.Execute()
+		err := r.pipeline.Execute()
+
+		// Record runtime metrics for pipeline execution
+		duration := time.Since(startTime)
+		modulesRegistered := len(r.registry.All())
+		r.recordRuntimeMetrics(duration, err == nil, modulesRegistered, "pipeline")
+
+		return err
 	}
 
 	// Direct execution without stages
@@ -340,6 +404,8 @@ func (r *Runtime) Run(ctx *core.Context) error {
 	// Handle empty registry (no modules registered)
 	if len(modules) == 0 {
 		ctx.Logger.Info("no modules registered, execution complete")
+		duration := time.Since(startTime)
+		r.recordRuntimeMetrics(duration, true, 0, "direct")
 		return nil
 	}
 
@@ -357,6 +423,11 @@ func (r *Runtime) Run(ctx *core.Context) error {
 
 		// Create executor with recovery policy
 		executor := NewExecutorWithRecovery(recoveryConfig)
+
+		// Propagate metrics collector to executor
+		if r.metricsCollector != nil {
+			executor.SetMetricsCollector(r.metricsCollector)
+		}
 
 		// Execute module with recovery strategy: Init → Process → Shutdown
 		metrics, err := executor.ExecuteModuleWithRecovery(module, ctx)
@@ -382,6 +453,8 @@ func (r *Runtime) Run(ctx *core.Context) error {
 			}
 
 			// Fail-fast: stop execution on first error
+			duration := time.Since(startTime)
+			r.recordRuntimeMetrics(duration, false, len(modules), "direct")
 			return fmt.Errorf("module '%s' execution failed: %w", module.Name(), err)
 		}
 
@@ -395,15 +468,77 @@ func (r *Runtime) Run(ctx *core.Context) error {
 	}
 
 	// If collecting errors, return all collected errors
+	duration := time.Since(startTime)
 	if r.collectErrors && len(r.errors) > 0 {
 		ctx.Logger.Error("runtime execution completed with errors",
 			"modules_executed", len(modules),
 			"error_count", len(r.errors))
+		r.recordRuntimeMetrics(duration, false, len(modules), "direct")
 		return fmt.Errorf("runtime execution failed with %d errors: %v", len(r.errors), r.errors)
 	}
 
 	ctx.Logger.Info("runtime execution completed successfully", "modules_executed", len(modules))
+	r.recordRuntimeMetrics(duration, true, len(modules), "direct")
 	return nil
+}
+
+// recordRuntimeMetrics records runtime execution metrics to the metrics collector.
+//
+// This method records comprehensive metrics for runtime execution:
+//   - Counters: Total executions, successes, failures
+//   - Histograms: Runtime duration
+//   - Gauges: Module counts
+//   - Labels: Execution mode (pipeline/direct) for dimensional filtering
+//
+// Metrics are only recorded if metrics collection is enabled and a collector is configured.
+//
+// Metrics Format:
+//   - runtime.executions.total{mode="pipeline|direct"} - Total execution count
+//   - runtime.executions.success{mode="pipeline|direct"} - Successful execution count
+//   - runtime.executions.failure{mode="pipeline|direct"} - Failed execution count
+//   - runtime.duration{mode="pipeline|direct"} - Runtime execution duration (histogram)
+//   - runtime.modules.registered{mode="pipeline|direct"} - Number of modules registered (gauge)
+//
+// Parameters:
+//   - duration: Runtime execution duration
+//   - success: Whether execution completed successfully
+//   - modulesRegistered: Number of modules registered in runtime
+//   - executionMode: Execution mode ("pipeline" or "direct")
+//
+// Example:
+//
+//	r.recordRuntimeMetrics(duration, true, 5, "pipeline")
+func (r *Runtime) recordRuntimeMetrics(duration time.Duration, success bool, modulesRegistered int, executionMode string) {
+	// Skip if metrics disabled
+	if !r.enableMetrics || r.metricsCollector == nil {
+		return
+	}
+
+	// Set labels for this runtime execution
+	labels := map[string]string{
+		"mode": executionMode,
+	}
+
+	// Record total executions counter
+	r.metricsCollector.IncrementCounter("runtime.executions.total", 1)
+	r.metricsCollector.SetLabels("runtime.executions.total", labels)
+
+	// Record success or failure counter
+	if success {
+		r.metricsCollector.IncrementCounter("runtime.executions.success", 1)
+		r.metricsCollector.SetLabels("runtime.executions.success", labels)
+	} else {
+		r.metricsCollector.IncrementCounter("runtime.executions.failure", 1)
+		r.metricsCollector.SetLabels("runtime.executions.failure", labels)
+	}
+
+	// Record duration histogram (in milliseconds)
+	r.metricsCollector.RecordHistogram("runtime.duration", float64(duration.Milliseconds()))
+	r.metricsCollector.SetLabels("runtime.duration", labels)
+
+	// Record modules registered gauge
+	r.metricsCollector.SetGauge("runtime.modules.registered", float64(modulesRegistered))
+	r.metricsCollector.SetLabels("runtime.modules.registered", labels)
 }
 
 // UseStages enables staged pipeline execution and returns the Runtime for chaining.
@@ -451,6 +586,11 @@ func (r *Runtime) UseStages() *Runtime {
 
 	// Create pipeline with name and context
 	r.pipeline = pipeline.NewPipeline("gometa-pipeline", ctx)
+
+	// Propagate metrics collector to pipeline
+	if r.metricsCollector != nil {
+		r.pipeline.SetMetricsCollector(r.metricsCollector)
+	}
 
 	// Get all registered modules
 	allModules := r.registry.All()
