@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // GoValidator implements the Validator interface using Go tools
@@ -27,7 +29,9 @@ func NewGoValidator(vetFlags, testFlags []string, verbose bool) (*GoValidator, e
 	// Find go binary
 	goBinary, err := exec.LookPath("go")
 	if err != nil {
-		return nil, fmt.Errorf("go binary not found in PATH: %w", err)
+		return nil, errors.WrapInternal(err, "go binary not found in PATH").
+			WithModule("builder").
+			WithOperation("NewGoValidator")
 	}
 
 	return &GoValidator{
@@ -73,7 +77,10 @@ func (v *GoValidator) Validate(path string, level ValidationLevel) (*ValidationR
 		return v.RunTests(path)
 
 	default:
-		return nil, fmt.Errorf("unknown validation level: %d", level)
+		return nil, errors.NewInvalidInput("validation level", "unknown validation level").
+			WithContext("level", level).
+			WithModule("builder").
+			WithOperation("Validate")
 	}
 }
 

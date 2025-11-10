@@ -1,9 +1,10 @@
 package builder
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // BuilderConfig contains configuration for the builder module
@@ -83,38 +84,62 @@ func DefaultBuilderConfig() *BuilderConfig {
 func (c *BuilderConfig) Validate() error {
 	// Validate output path
 	if c.OutputPath == "" {
-		return fmt.Errorf("output path cannot be empty")
+		return errors.NewInvalidInput("output path", "cannot be empty").
+			WithModule("builder").
+			WithOperation("Validate")
 	}
 
 	// Validate artifact directory
 	if c.ArtifactDir == "" {
-		return fmt.Errorf("artifact directory cannot be empty")
+		return errors.NewInvalidInput("artifact directory", "cannot be empty").
+			WithModule("builder").
+			WithOperation("Validate")
 	}
 
 	// Validate validation level
 	if c.ValidationLevel < ValidationNone || c.ValidationLevel > ValidationTest {
-		return fmt.Errorf("invalid validation level: %d", c.ValidationLevel)
+		return errors.NewInvalidInput("validation level", "out of valid range").
+			WithContext("level", c.ValidationLevel).
+			WithContext("min", ValidationNone).
+			WithContext("max", ValidationTest).
+			WithModule("builder").
+			WithOperation("Validate")
 	}
 
 	// Validate build strategy
 	if c.BuildStrategy < StrategyUnified || c.BuildStrategy > StrategyPerTarget {
-		return fmt.Errorf("invalid build strategy: %d", c.BuildStrategy)
+		return errors.NewInvalidInput("build strategy", "out of valid range").
+			WithContext("strategy", c.BuildStrategy).
+			WithContext("min", StrategyUnified).
+			WithContext("max", StrategyPerTarget).
+			WithModule("builder").
+			WithOperation("Validate")
 	}
 
 	// Validate timeout
 	if c.Timeout <= 0 {
-		return fmt.Errorf("timeout must be greater than 0, got: %d", c.Timeout)
+		return errors.NewInvalidInput("timeout", "must be greater than 0").
+			WithContext("timeout", c.Timeout).
+			WithModule("builder").
+			WithOperation("Validate")
 	}
 
 	// Validate parallel count
 	if c.Parallel <= 0 {
-		return fmt.Errorf("parallel count must be greater than 0, got: %d", c.Parallel)
+		return errors.NewInvalidInput("parallel count", "must be greater than 0").
+			WithContext("parallel", c.Parallel).
+			WithModule("builder").
+			WithOperation("Validate")
 	}
 
 	// Validate build targets
 	for i, target := range c.BuildTargets {
 		if err := c.validateTarget(&target); err != nil {
-			return fmt.Errorf("invalid build target at index %d: %w", i, err)
+			return errors.WrapInternal(err, "invalid build target").
+				WithContext("target_index", i).
+				WithContext("target_name", target.Name).
+				WithModule("builder").
+				WithOperation("Validate")
 		}
 	}
 
@@ -124,15 +149,23 @@ func (c *BuilderConfig) Validate() error {
 // validateTarget validates a single build target
 func (c *BuilderConfig) validateTarget(target *BuildTarget) error {
 	if target.Name == "" {
-		return fmt.Errorf("target name cannot be empty")
+		return errors.NewInvalidInput("target name", "cannot be empty").
+			WithModule("builder").
+			WithOperation("validateTarget")
 	}
 
 	if target.Path == "" {
-		return fmt.Errorf("target path cannot be empty for target '%s'", target.Name)
+		return errors.NewInvalidInput("target path", "cannot be empty").
+			WithContext("target_name", target.Name).
+			WithModule("builder").
+			WithOperation("validateTarget")
 	}
 
 	if target.Package == "" {
-		return fmt.Errorf("target package cannot be empty for target '%s'", target.Name)
+		return errors.NewInvalidInput("target package", "cannot be empty").
+			WithContext("target_name", target.Name).
+			WithModule("builder").
+			WithOperation("validateTarget")
 	}
 
 	return nil
@@ -214,7 +247,9 @@ func (c *BuilderConfig) EnableTarget(name string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("target '%s' not found", name)
+	return errors.NewNotFound("build target", name).
+		WithModule("builder").
+		WithOperation("EnableTarget")
 }
 
 // DisableTarget disables a build target by name
@@ -225,20 +260,27 @@ func (c *BuilderConfig) DisableTarget(name string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("target '%s' not found", name)
+	return errors.NewNotFound("build target", name).
+		WithModule("builder").
+		WithOperation("DisableTarget")
 }
 
 // EnsureDirectories creates necessary directories if they don't exist
 func (c *BuilderConfig) EnsureDirectories() error {
 	// Create output directory
 	if err := os.MkdirAll(c.OutputPath, 0755); err != nil {
-		return fmt.Errorf("failed to create output directory '%s': %w", c.OutputPath, err)
+		return errors.WrapFileSystem(err, "create directory", c.OutputPath).
+			WithModule("builder").
+			WithOperation("EnsureDirectories")
 	}
 
 	// Create artifact directory
 	artifactPath := c.GetArtifactPath()
 	if err := os.MkdirAll(artifactPath, 0755); err != nil {
-		return fmt.Errorf("failed to create artifact directory '%s': %w", artifactPath, err)
+		return errors.WrapFileSystem(err, "create directory", artifactPath).
+			WithContext("directory_type", "artifact").
+			WithModule("builder").
+			WithOperation("EnsureDirectories")
 	}
 
 	// Create target directories
@@ -253,7 +295,11 @@ func (c *BuilderConfig) EnsureDirectories() error {
 		}
 
 		if err := os.MkdirAll(targetPath, 0755); err != nil {
-			return fmt.Errorf("failed to create target directory '%s': %w", targetPath, err)
+			return errors.WrapFileSystem(err, "create directory", targetPath).
+				WithContext("directory_type", "target").
+				WithContext("target_name", target.Name).
+				WithModule("builder").
+				WithOperation("EnsureDirectories")
 		}
 	}
 
@@ -272,13 +318,19 @@ func (c *BuilderConfig) CleanArtifacts() error {
 	// Remove all contents
 	entries, err := os.ReadDir(artifactPath)
 	if err != nil {
-		return fmt.Errorf("failed to read artifact directory: %w", err)
+		return errors.WrapFileSystem(err, "read directory", artifactPath).
+			WithContext("directory_type", "artifact").
+			WithModule("builder").
+			WithOperation("CleanArtifacts")
 	}
 
 	for _, entry := range entries {
 		path := filepath.Join(artifactPath, entry.Name())
 		if err := os.RemoveAll(path); err != nil {
-			return fmt.Errorf("failed to remove '%s': %w", path, err)
+			return errors.WrapFileSystem(err, "remove", path).
+				WithContext("directory_type", "artifact").
+				WithModule("builder").
+				WithOperation("CleanArtifacts")
 		}
 	}
 
@@ -295,7 +347,10 @@ func (c *BuilderConfig) CleanBuildOutputs() error {
 	// Remove all contents except artifact directory
 	entries, err := os.ReadDir(c.OutputPath)
 	if err != nil {
-		return fmt.Errorf("failed to read output directory: %w", err)
+		return errors.WrapFileSystem(err, "read directory", c.OutputPath).
+			WithContext("directory_type", "output").
+			WithModule("builder").
+			WithOperation("CleanBuildOutputs")
 	}
 
 	artifactDirName := filepath.Base(c.ArtifactDir)
@@ -308,7 +363,10 @@ func (c *BuilderConfig) CleanBuildOutputs() error {
 
 		path := filepath.Join(c.OutputPath, entry.Name())
 		if err := os.RemoveAll(path); err != nil {
-			return fmt.Errorf("failed to remove '%s': %w", path, err)
+			return errors.WrapFileSystem(err, "remove", path).
+				WithContext("directory_type", "output").
+				WithModule("builder").
+				WithOperation("CleanBuildOutputs")
 		}
 	}
 

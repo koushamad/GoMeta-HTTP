@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // GoCompiler implements the Compiler interface using the Go toolchain
@@ -25,7 +27,9 @@ func NewGoCompiler(flags []string, verbose bool) (*GoCompiler, error) {
 	// Find go binary
 	goBinary, err := exec.LookPath("go")
 	if err != nil {
-		return nil, fmt.Errorf("go binary not found in PATH: %w", err)
+		return nil, errors.WrapInternal(err, "go binary not found in PATH").
+			WithModule("builder").
+			WithOperation("NewGoCompiler")
 	}
 
 	return &GoCompiler{
@@ -83,7 +87,9 @@ func (c *GoCompiler) GetVersion() (string, error) {
 	cmd := exec.Command(c.goBinary, "version")
 	output, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("failed to get go version: %w", err)
+		return "", errors.WrapInternal(err, "failed to get go version").
+			WithModule("builder").
+			WithOperation("GetVersion")
 	}
 
 	return strings.TrimSpace(string(output)), nil
@@ -282,7 +288,10 @@ func (c *GoCompiler) RunModTidy() error {
 	}
 
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("go mod tidy failed: %w\nOutput: %s", err, stderr.String())
+		return errors.WrapInternal(err, "go mod tidy failed").
+			WithContext("output", stderr.String()).
+			WithModule("builder").
+			WithOperation("RunModTidy")
 	}
 
 	return nil
