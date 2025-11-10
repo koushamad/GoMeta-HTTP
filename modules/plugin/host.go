@@ -2,9 +2,10 @@ package plugin
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // HostInterface defines the sandboxed API that plugins can use to interact
@@ -146,7 +147,9 @@ func (h *Host) WithProgressHandler(handler ProgressHandler) *Host {
 // Log sends a log message to the host's logging system
 func (h *Host) Log(level string, message string, attributes map[string]interface{}) error {
 	if message == "" {
-		return ErrEmptyLogMessage
+		return errors.NewInvalidInput("log message", "cannot be empty").
+			WithModule("plugin").
+			WithOperation("Host.Log")
 	}
 
 	// Convert attributes to args for structured logging
@@ -165,7 +168,11 @@ func (h *Host) Log(level string, message string, attributes map[string]interface
 	case "error":
 		h.logger.Error(message, args...)
 	default:
-		return fmt.Errorf("invalid log level: %s", level)
+		return errors.NewInvalidInput("log level", "invalid log level").
+			WithContext("level", level).
+			WithContext("valid_levels", []string{"debug", "info", "warn", "error"}).
+			WithModule("plugin").
+			WithOperation("Host.Log")
 	}
 
 	return nil
@@ -174,7 +181,9 @@ func (h *Host) Log(level string, message string, attributes map[string]interface
 // GetConfig retrieves a configuration value by key
 func (h *Host) GetConfig(key string) (string, error) {
 	if key == "" {
-		return "", ErrEmptyConfigKey
+		return "", errors.NewInvalidInput("config key", "cannot be empty").
+			WithModule("plugin").
+			WithOperation("Host.GetConfig")
 	}
 
 	h.mu.RLock()
@@ -182,7 +191,9 @@ func (h *Host) GetConfig(key string) (string, error) {
 
 	value, ok := h.config[key]
 	if !ok {
-		return "", fmt.Errorf("config key not found: %s", key)
+		return "", errors.NewNotFound("config key", key).
+			WithModule("plugin").
+			WithOperation("Host.GetConfig")
 	}
 
 	return value, nil
@@ -191,19 +202,29 @@ func (h *Host) GetConfig(key string) (string, error) {
 // RegisterFile registers a file to be written by the host
 func (h *Host) RegisterFile(path string, content []byte) error {
 	if path == "" {
-		return ErrEmptyFilePath
+		return errors.NewInvalidInput("file path", "cannot be empty").
+			WithModule("plugin").
+			WithOperation("Host.RegisterFile")
 	}
 	if content == nil {
-		return ErrNilFileContent
+		return errors.NewInvalidInput("file content", "cannot be nil").
+			WithModule("plugin").
+			WithOperation("Host.RegisterFile")
 	}
 
 	// Validate path
 	valid, err := h.ValidatePath(path)
 	if err != nil {
-		return fmt.Errorf("path validation failed: %w", err)
+		return errors.WrapInternal(err, "path validation failed").
+			WithContext("path", path).
+			WithModule("plugin").
+			WithOperation("Host.RegisterFile")
 	}
 	if !valid {
-		return fmt.Errorf("path not allowed: %s", path)
+		return errors.NewInvalidInput("file path", "path not allowed").
+			WithContext("path", path).
+			WithModule("plugin").
+			WithOperation("Host.RegisterFile")
 	}
 
 	h.mu.Lock()
@@ -218,10 +239,14 @@ func (h *Host) RegisterFile(path string, content []byte) error {
 // EmitEvent publishes an event to the host's event bus
 func (h *Host) EmitEvent(event string, data interface{}) error {
 	if event == "" {
-		return ErrEmptyEventName
+		return errors.NewInvalidInput("event name", "cannot be empty").
+			WithModule("plugin").
+			WithOperation("Host.EmitEvent")
 	}
 	if h.events == nil {
-		return ErrEventEmitterNotSet
+		return errors.NewInternal("event emitter not set").
+			WithModule("plugin").
+			WithOperation("Host.EmitEvent")
 	}
 
 	h.events.Publish(event, data)
@@ -233,7 +258,9 @@ func (h *Host) EmitEvent(event string, data interface{}) error {
 // GetMetadata retrieves host metadata
 func (h *Host) GetMetadata() (*HostMetadata, error) {
 	if h.metadata == nil {
-		return nil, ErrNoHostMetadata
+		return nil, errors.NewInternal("host metadata not available").
+			WithModule("plugin").
+			WithOperation("Host.GetMetadata")
 	}
 	return h.metadata, nil
 }
@@ -241,7 +268,9 @@ func (h *Host) GetMetadata() (*HostMetadata, error) {
 // ValidatePath checks if a file path is valid and within allowed boundaries
 func (h *Host) ValidatePath(path string) (bool, error) {
 	if path == "" {
-		return false, ErrEmptyFilePath
+		return false, errors.NewInvalidInput("file path", "cannot be empty").
+			WithModule("plugin").
+			WithOperation("Host.ValidatePath")
 	}
 
 	// If no allowed paths are configured, allow all paths
@@ -262,7 +291,10 @@ func (h *Host) ValidatePath(path string) (bool, error) {
 // ReportProgress reports plugin execution progress
 func (h *Host) ReportProgress(percent int, message string) error {
 	if percent < 0 || percent > 100 {
-		return ErrInvalidProgress
+		return errors.NewInvalidInput("progress percent", "must be between 0 and 100").
+			WithContext("percent", percent).
+			WithModule("plugin").
+			WithOperation("Host.ReportProgress")
 	}
 
 	h.logger.Debug("plugin progress", "percent", percent, "message", message)
@@ -277,7 +309,9 @@ func (h *Host) ReportProgress(percent int, message string) error {
 // RequestData requests data from the host by key
 func (h *Host) RequestData(key string) (interface{}, error) {
 	if key == "" {
-		return nil, ErrEmptyDataKey
+		return nil, errors.NewInvalidInput("data key", "cannot be empty").
+			WithModule("plugin").
+			WithOperation("Host.RequestData")
 	}
 
 	h.mu.RLock()
@@ -285,7 +319,9 @@ func (h *Host) RequestData(key string) (interface{}, error) {
 
 	value, ok := h.dataStore[key]
 	if !ok {
-		return nil, fmt.Errorf("data key not found: %s", key)
+		return nil, errors.NewNotFound("data key", key).
+			WithModule("plugin").
+			WithOperation("Host.RequestData")
 	}
 
 	return value, nil
@@ -294,7 +330,9 @@ func (h *Host) RequestData(key string) (interface{}, error) {
 // SetData stores data in the host context
 func (h *Host) SetData(key string, value interface{}) error {
 	if key == "" {
-		return ErrEmptyDataKey
+		return errors.NewInvalidInput("data key", "cannot be empty").
+			WithModule("plugin").
+			WithOperation("Host.SetData")
 	}
 
 	h.mu.Lock()
@@ -451,33 +489,3 @@ func GetHost(ctx context.Context) (HostInterface, bool) {
 	host, ok := ctx.Value(hostContextKey).(HostInterface)
 	return host, ok
 }
-
-// Host-related errors
-var (
-	// ErrEmptyLogMessage indicates log message is empty
-	ErrEmptyLogMessage = fmt.Errorf("log message cannot be empty")
-
-	// ErrEmptyConfigKey indicates config key is empty
-	ErrEmptyConfigKey = fmt.Errorf("config key cannot be empty")
-
-	// ErrEmptyFilePath indicates file path is empty
-	ErrEmptyFilePath = fmt.Errorf("file path cannot be empty")
-
-	// ErrNilFileContent indicates file content is nil
-	ErrNilFileContent = fmt.Errorf("file content cannot be nil")
-
-	// ErrEmptyEventName indicates event name is empty
-	ErrEmptyEventName = fmt.Errorf("event name cannot be empty")
-
-	// ErrEventEmitterNotSet indicates event emitter is not configured
-	ErrEventEmitterNotSet = fmt.Errorf("event emitter not set")
-
-	// ErrNoHostMetadata indicates host metadata is not available
-	ErrNoHostMetadata = fmt.Errorf("host metadata not available")
-
-	// ErrInvalidProgress indicates progress percentage is invalid
-	ErrInvalidProgress = fmt.Errorf("progress must be between 0 and 100")
-
-	// ErrEmptyDataKey indicates data key is empty
-	ErrEmptyDataKey = fmt.Errorf("data key cannot be empty")
-)
