@@ -1,6 +1,7 @@
 package context_test
 
 import (
+	stdcontext "context"
 	"log/slog"
 	"os"
 	"testing"
@@ -302,5 +303,288 @@ func TestSetCorrelationIDUpdatesLogger(t *testing.T) {
 	id := ctx.GetCorrelationID()
 	if id != customID {
 		t.Errorf("Expected correlation ID '%s', got '%s'", customID, id)
+	}
+}
+
+// ================================================================================
+// Standard Library Context Integration Tests
+// ================================================================================
+
+// TestUpdateContextAndGetStdContext verifies context injection and extraction.
+func TestUpdateContextAndGetStdContext(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	ctx := context.NewContext(cfg, logger)
+
+	// Initially should have background context
+	stdCtx := ctx.GetStdContext()
+	if stdCtx == nil {
+		t.Fatal("GetStdContext returned nil")
+	}
+
+	// Create a new stdlib context with a value
+	type contextKey string
+	newStdCtx := stdcontext.WithValue(stdcontext.Background(), contextKey("test-key"), "test-value")
+
+	// Update the embedded context
+	ctx.UpdateContext(newStdCtx)
+
+	// Verify the context was updated
+	retrievedCtx := ctx.GetStdContext()
+	if retrievedCtx == nil {
+		t.Fatal("GetStdContext returned nil after update")
+	}
+
+	// Verify we can retrieve the value
+	val := retrievedCtx.Value(contextKey("test-key"))
+	if val != "test-value" {
+		t.Errorf("Expected 'test-value', got '%v'", val)
+	}
+}
+
+// TestContextImplementsStdContext verifies Context implements context.Context.
+func TestContextImplementsStdContext(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	ctx := context.NewContext(cfg, logger)
+
+	// Verify Context implements context.Context interface
+	var _ stdcontext.Context = ctx
+
+	// Verify stdlib context methods work
+	deadline, ok := ctx.Deadline()
+	if ok {
+		t.Error("Background context should not have a deadline")
+	}
+	if !deadline.IsZero() {
+		t.Error("Expected zero deadline for background context")
+	}
+
+	done := ctx.Done()
+	if done != nil {
+		t.Error("Background context should have nil Done channel")
+	}
+
+	err := ctx.Err()
+	if err != nil {
+		t.Errorf("Background context should have nil Err, got %v", err)
+	}
+}
+
+// TestWithCancel verifies cancellation functionality.
+func TestWithCancel(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	ctx := context.NewContext(cfg, logger)
+
+	// Add data before creating derived context
+	ctx.Set("original-key", "original-value")
+
+	// Create cancellable context
+	cancelCtx, cancel := ctx.WithCancel()
+	defer cancel()
+
+	// Verify it's a different context
+	if cancelCtx == ctx {
+		t.Error("WithCancel should return a new context")
+	}
+
+	// Verify Done channel exists
+	done := cancelCtx.Done()
+	if done == nil {
+		t.Fatal("Cancellable context should have a Done channel")
+	}
+
+	// Verify Data map was cloned
+	val, ok := cancelCtx.Get("original-key")
+	if !ok || val != "original-value" {
+		t.Error("Cancelled context should have cloned Data map")
+	}
+
+	// Cancel the context
+	cancel()
+
+	// Verify cancellation
+	select {
+	case <-done:
+		// Expected - context was cancelled
+	case <-time.After(100 * time.Millisecond):
+		t.Error("Context not cancelled within timeout")
+	}
+
+	// Verify error is set
+	if cancelCtx.Err() != stdcontext.Canceled {
+		t.Errorf("Expected Canceled error, got %v", cancelCtx.Err())
+	}
+}
+
+// TestWithTimeout verifies timeout functionality.
+func TestWithTimeout(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	ctx := context.NewContext(cfg, logger)
+
+	// Create context with short timeout
+	timeoutCtx, cancel := ctx.WithTimeout(50 * time.Millisecond)
+	defer cancel()
+
+	// Verify Done channel exists
+	done := timeoutCtx.Done()
+	if done == nil {
+		t.Fatal("Timeout context should have a Done channel")
+	}
+
+	// Verify deadline is set
+	deadline, ok := timeoutCtx.Deadline()
+	if !ok {
+		t.Fatal("Timeout context should have a deadline")
+	}
+	if deadline.Before(time.Now()) {
+		t.Error("Deadline should be in the future")
+	}
+
+	// Wait for timeout
+	select {
+	case <-done:
+		// Expected - context timed out
+	case <-time.After(200 * time.Millisecond):
+		t.Error("Context did not timeout within expected time")
+	}
+
+	// Verify error is DeadlineExceeded
+	if timeoutCtx.Err() != stdcontext.DeadlineExceeded {
+		t.Errorf("Expected DeadlineExceeded error, got %v", timeoutCtx.Err())
+	}
+}
+
+// TestWithDeadline verifies deadline functionality.
+func TestWithDeadline(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	ctx := context.NewContext(cfg, logger)
+
+	// Create context with deadline
+	deadline := time.Now().Add(50 * time.Millisecond)
+	deadlineCtx, cancel := ctx.WithDeadline(deadline)
+	defer cancel()
+
+	// Verify deadline is set correctly
+	retrievedDeadline, ok := deadlineCtx.Deadline()
+	if !ok {
+		t.Fatal("Deadline context should have a deadline")
+	}
+	if !retrievedDeadline.Equal(deadline) {
+		t.Errorf("Expected deadline %v, got %v", deadline, retrievedDeadline)
+	}
+
+	// Wait for deadline
+	done := deadlineCtx.Done()
+	select {
+	case <-done:
+		// Expected - context deadline reached
+	case <-time.After(200 * time.Millisecond):
+		t.Error("Context did not reach deadline within expected time")
+	}
+
+	// Verify error is DeadlineExceeded
+	if deadlineCtx.Err() != stdcontext.DeadlineExceeded {
+		t.Errorf("Expected DeadlineExceeded error, got %v", deadlineCtx.Err())
+	}
+}
+
+// TestContextClone verifies cloning preserves data but creates new context.
+func TestContextClone(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	ctx := context.NewContext(cfg, logger)
+
+	// Add data to original
+	ctx.Set("shared-key", "shared-value")
+
+	// Create derived context
+	derivedCtx, cancel := ctx.WithCancel()
+	defer cancel()
+
+	// Verify data was cloned
+	val, ok := derivedCtx.Get("shared-key")
+	if !ok || val != "shared-value" {
+		t.Error("Derived context should have cloned data")
+	}
+
+	// Verify they have independent Data maps
+	derivedCtx.Set("derived-key", "derived-value")
+	if ctx.Has("derived-key") {
+		t.Error("Original context should not have derived context's data")
+	}
+
+	// Verify shared fields
+	if derivedCtx.Config != ctx.Config {
+		t.Error("Config should be shared")
+	}
+	if derivedCtx.Logger != ctx.Logger {
+		t.Error("Logger should be shared")
+	}
+	if derivedCtx.EventBus != ctx.EventBus {
+		t.Error("EventBus should be shared")
+	}
+}
+
+// TestConcurrentContextOperations verifies thread safety of new methods.
+func TestConcurrentContextOperations(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	ctx := context.NewContext(cfg, logger)
+
+	done := make(chan bool)
+	iterations := 100
+
+	// Concurrent UpdateContext and GetStdContext
+	go func() {
+		for i := 0; i < iterations; i++ {
+			type contextKey string
+			newCtx := stdcontext.WithValue(stdcontext.Background(), contextKey("key"), i)
+			ctx.UpdateContext(newCtx)
+		}
+		done <- true
+	}()
+
+	go func() {
+		for i := 0; i < iterations; i++ {
+			_ = ctx.GetStdContext()
+		}
+		done <- true
+	}()
+
+	// Wait for both goroutines
+	<-done
+	<-done
+
+	// If we reach here without panic, thread safety is verified
+}
+
+// TestContextValuePropagation verifies value propagation through stdlib context.
+func TestContextValuePropagation(t *testing.T) {
+	cfg := core.DefaultConfig()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	ctx := context.NewContext(cfg, logger)
+
+	// Add value to stdlib context
+	type contextKey string
+	stdCtx := stdcontext.WithValue(stdcontext.Background(), contextKey("trace-id"), "abc123")
+	ctx.UpdateContext(stdCtx)
+
+	// Verify value is accessible through Context
+	val := ctx.Value(contextKey("trace-id"))
+	if val != "abc123" {
+		t.Errorf("Expected 'abc123', got '%v'", val)
+	}
+
+	// Create derived context and verify value propagates
+	derivedCtx, cancel := ctx.WithCancel()
+	defer cancel()
+
+	derivedVal := derivedCtx.Value(contextKey("trace-id"))
+	if derivedVal != "abc123" {
+		t.Errorf("Value should propagate to derived context, got '%v'", derivedVal)
 	}
 }
