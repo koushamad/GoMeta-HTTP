@@ -3,7 +3,9 @@ package runtime
 import (
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/kousha/gometa/core"
 	internalconfig "github.com/kousha/gometa/internal/config"
@@ -1347,4 +1349,427 @@ func TestUseStages_PreservesModuleDependencies(t *testing.T) {
 	if executionLog[1] != "module-b" {
 		t.Errorf("Expected module-b to execute second, got '%s'", executionLog[1])
 	}
+}
+
+// TestRuntime_RecoveryPolicy_FailFast tests default fail-fast recovery policy
+func TestRuntime_RecoveryPolicy_FailFast(t *testing.T) {
+	cfg := internalconfig.DefaultConfig()
+	rt := NewRuntime(cfg)
+
+	// Register modules: first succeeds, second fails
+	rt.RegisterModule(&failingTestModule{
+		name:    "module-success",
+		failAt:  "",
+		initErr: nil,
+	})
+	rt.RegisterModule(&failingTestModule{
+		name:    "module-fail",
+		failAt:  "process",
+		initErr: nil,
+	})
+
+	ctx := createTestContext()
+
+	// Run should fail on first error (fail-fast is default)
+	err := rt.Run(ctx)
+
+	if err == nil {
+		t.Fatal("Expected error with fail-fast policy, got nil")
+	}
+
+	if !contains(err.Error(), "module-fail") {
+		t.Errorf("Expected error to mention 'module-fail', got: %v", err)
+	}
+}
+
+// TestRuntime_RecoveryPolicy_Retry tests retry recovery policy
+func TestRuntime_RecoveryPolicy_Retry(t *testing.T) {
+	cfg := internalconfig.DefaultConfig()
+	rt := NewRuntime(cfg)
+
+	// Set default recovery policy to retry
+	rt.SetDefaultRecoveryPolicy(RecoveryConfig{
+		Policy:       PolicyRetry,
+		MaxRetries:   3,
+		RetryBackoff: 1 * time.Millisecond, // Very short for testing
+	})
+
+	// Create a module that fails first 2 times then succeeds
+	attemptCount := 0
+	rt.RegisterModule(&dynamicTestModule{
+		name: "flaky-module",
+		processFn: func(ctx *core.Context) error {
+			attemptCount++
+			if attemptCount < 3 {
+				return fmt.Errorf("temporary failure (attempt %d)", attemptCount)
+			}
+			return nil
+		},
+	})
+
+	ctx := createTestContext()
+
+	// Run should succeed after retries
+	err := rt.Run(ctx)
+
+	if err != nil {
+		t.Fatalf("Expected retry to succeed, got error: %v", err)
+	}
+
+	if attemptCount != 3 {
+		t.Errorf("Expected 3 attempts, got %d", attemptCount)
+	}
+}
+
+// TestRuntime_RecoveryPolicy_Continue tests continue recovery policy
+func TestRuntime_RecoveryPolicy_Continue(t *testing.T) {
+	cfg := internalconfig.DefaultConfig()
+	rt := NewRuntime(cfg)
+
+	// Set default recovery policy to continue
+	rt.SetDefaultRecoveryPolicy(RecoveryConfig{
+		Policy: PolicyContinue,
+	})
+
+	executionLog := make([]string, 0)
+	executionMutex := &sync.Mutex{}
+
+	// Register modules: some fail, some succeed
+	rt.RegisterModule(&dynamicTestModule{
+		name: "module-1-fail",
+		processFn: func(ctx *core.Context) error {
+			executionMutex.Lock()
+			executionLog = append(executionLog, "module-1-fail")
+			executionMutex.Unlock()
+			return fmt.Errorf("module 1 failed")
+		},
+	})
+
+	rt.RegisterModule(&dynamicTestModule{
+		name: "module-2-success",
+		processFn: func(ctx *core.Context) error {
+			executionMutex.Lock()
+			executionLog = append(executionLog, "module-2-success")
+			executionMutex.Unlock()
+			return nil
+		},
+	})
+
+	rt.RegisterModule(&dynamicTestModule{
+		name: "module-3-fail",
+		processFn: func(ctx *core.Context) error {
+			executionMutex.Lock()
+			executionLog = append(executionLog, "module-3-fail")
+			executionMutex.Unlock()
+			return fmt.Errorf("module 3 failed")
+		},
+	})
+
+	ctx := createTestContext()
+
+	// Run should succeed (continue policy ignores errors)
+	err := rt.Run(ctx)
+
+	if err != nil {
+		t.Fatalf("Expected continue policy to succeed, got error: %v", err)
+	}
+
+	// All modules should have executed
+	if len(executionLog) != 3 {
+		t.Errorf("Expected 3 modules to execute, got %d", len(executionLog))
+	}
+}
+
+// TestRuntime_ErrorCollection tests error collection mode
+func TestRuntime_ErrorCollection(t *testing.T) {
+	cfg := internalconfig.DefaultConfig()
+	rt := NewRuntime(cfg)
+
+	// Enable error collection
+	rt.EnableErrorCollection()
+
+	// Register modules: 2 fail, 1 succeeds
+	rt.RegisterModule(&failingTestModule{
+		name:    "module-1-fail",
+		failAt:  "process",
+		initErr: nil,
+	})
+
+	rt.RegisterModule(&failingTestModule{
+		name:    "module-2-success",
+		failAt:  "",
+		initErr: nil,
+	})
+
+	rt.RegisterModule(&failingTestModule{
+		name:    "module-3-fail",
+		failAt:  "process",
+		initErr: nil,
+	})
+
+	ctx := createTestContext()
+
+	// Run should fail with collected errors
+	err := rt.Run(ctx)
+
+	if err == nil {
+		t.Fatal("Expected error with error collection, got nil")
+	}
+
+	// Error message should mention both failed modules
+	if !contains(err.Error(), "module-1-fail") {
+		t.Errorf("Expected error to mention 'module-1-fail', got: %v", err)
+	}
+
+	if !contains(err.Error(), "module-3-fail") {
+		t.Errorf("Expected error to mention 'module-3-fail', got: %v", err)
+	}
+
+	// Should mention error count
+	if !contains(err.Error(), "2 errors") {
+		t.Errorf("Expected error to mention '2 errors', got: %v", err)
+	}
+}
+
+// TestRuntime_ModuleSpecificRecoveryPolicy tests module-specific recovery overrides
+func TestRuntime_ModuleSpecificRecoveryPolicy(t *testing.T) {
+	cfg := internalconfig.DefaultConfig()
+	rt := NewRuntime(cfg)
+
+	// Set default policy to fail-fast
+	rt.SetDefaultRecoveryPolicy(RecoveryConfig{
+		Policy: PolicyFailFast,
+	})
+
+	// Override for specific module to use retry
+	rt.SetModuleRecoveryPolicy("flaky-module", RecoveryConfig{
+		Policy:       PolicyRetry,
+		MaxRetries:   3,
+		RetryBackoff: 1 * time.Millisecond,
+	})
+
+	attemptCount := 0
+	rt.RegisterModule(&dynamicTestModule{
+		name: "flaky-module",
+		processFn: func(ctx *core.Context) error {
+			attemptCount++
+			if attemptCount < 2 {
+				return fmt.Errorf("temporary failure")
+			}
+			return nil
+		},
+	})
+
+	ctx := createTestContext()
+
+	// Run should succeed with retry for the specific module
+	err := rt.Run(ctx)
+
+	if err != nil {
+		t.Fatalf("Expected retry policy to succeed, got error: %v", err)
+	}
+
+	if attemptCount != 2 {
+		t.Errorf("Expected 2 attempts (1 failure + 1 success), got %d", attemptCount)
+	}
+}
+
+// TestRuntime_ErrorCollectionWithRecoveryPolicies tests combining error collection with recovery policies
+func TestRuntime_ErrorCollectionWithRecoveryPolicies(t *testing.T) {
+	cfg := internalconfig.DefaultConfig()
+	rt := NewRuntime(cfg)
+
+	// Enable error collection
+	rt.EnableErrorCollection()
+
+	// Set default policy to retry
+	rt.SetDefaultRecoveryPolicy(RecoveryConfig{
+		Policy:       PolicyRetry,
+		MaxRetries:   2,
+		RetryBackoff: 1 * time.Millisecond,
+	})
+
+	// Override one module to use continue policy
+	rt.SetModuleRecoveryPolicy("module-continue", RecoveryConfig{
+		Policy: PolicyContinue,
+	})
+
+	// Register modules with different policies
+	attemptCount1 := 0
+	rt.RegisterModule(&dynamicTestModule{
+		name: "module-retry-fail",
+		processFn: func(ctx *core.Context) error {
+			attemptCount1++
+			// Always fail (even after retries)
+			return fmt.Errorf("persistent failure (attempt %d)", attemptCount1)
+		},
+	})
+
+	rt.RegisterModule(&dynamicTestModule{
+		name: "module-continue",
+		processFn: func(ctx *core.Context) error {
+			// This will be logged but not fail (continue policy)
+			return fmt.Errorf("continue policy failure")
+		},
+	})
+
+	attemptCount2 := 0
+	rt.RegisterModule(&dynamicTestModule{
+		name: "module-retry-success",
+		processFn: func(ctx *core.Context) error {
+			attemptCount2++
+			if attemptCount2 < 2 {
+				return fmt.Errorf("temporary failure")
+			}
+			return nil
+		},
+	})
+
+	ctx := createTestContext()
+
+	// Run should collect error from retry-fail module
+	err := rt.Run(ctx)
+
+	if err == nil {
+		t.Fatal("Expected error from retry-fail module, got nil")
+	}
+
+	// Should have retried module-retry-fail
+	if attemptCount1 != 2 {
+		t.Errorf("Expected 2 attempts for retry-fail module, got %d", attemptCount1)
+	}
+
+	// Should have retried and succeeded for module-retry-success
+	if attemptCount2 != 2 {
+		t.Errorf("Expected 2 attempts for retry-success module, got %d", attemptCount2)
+	}
+
+	// Error should only mention the retry-fail module (continue policy doesn't add to errors)
+	if !contains(err.Error(), "module-retry-fail") {
+		t.Errorf("Expected error to mention 'module-retry-fail', got: %v", err)
+	}
+}
+
+// TestRuntime_DisableErrorCollection tests disabling error collection
+func TestRuntime_DisableErrorCollection(t *testing.T) {
+	cfg := internalconfig.DefaultConfig()
+	rt := NewRuntime(cfg)
+
+	// Enable then disable error collection
+	rt.EnableErrorCollection()
+	rt.DisableErrorCollection()
+
+	// Register failing module
+	rt.RegisterModule(&failingTestModule{
+		name:    "module-fail",
+		failAt:  "process",
+		initErr: nil,
+	})
+
+	ctx := createTestContext()
+
+	// Run should fail-fast (not collect errors)
+	err := rt.Run(ctx)
+
+	if err == nil {
+		t.Fatal("Expected error with disabled error collection, got nil")
+	}
+
+	// Should not mention "errors" (plural) since it's fail-fast
+	if contains(err.Error(), "errors:") {
+		t.Errorf("Expected fail-fast error, got error collection message: %v", err)
+	}
+}
+
+// Helper test modules
+
+// failingTestModule is a test module that can fail at specific lifecycle phases
+type failingTestModule struct {
+	name    string
+	failAt  string // "init", "process", "shutdown", or "" for no failure
+	initErr error
+}
+
+func (m *failingTestModule) Name() string {
+	return m.name
+}
+
+func (m *failingTestModule) DependsOn() []string {
+	return []string{}
+}
+
+func (m *failingTestModule) Priority() int {
+	return core.PriorityNormal
+}
+
+func (m *failingTestModule) Init(ctx *core.Context) error {
+	if m.failAt == "init" {
+		return fmt.Errorf("init failed for %s", m.name)
+	}
+	return m.initErr
+}
+
+func (m *failingTestModule) Process(ctx *core.Context) error {
+	if m.failAt == "process" {
+		return fmt.Errorf("process failed for %s", m.name)
+	}
+	return nil
+}
+
+func (m *failingTestModule) Shutdown(ctx *core.Context) error {
+	if m.failAt == "shutdown" {
+		return fmt.Errorf("shutdown failed for %s", m.name)
+	}
+	return nil
+}
+
+// dynamicTestModule is a test module with custom process function
+type dynamicTestModule struct {
+	name      string
+	processFn func(*core.Context) error
+	initFn    func(*core.Context) error
+}
+
+func (m *dynamicTestModule) Name() string {
+	return m.name
+}
+
+func (m *dynamicTestModule) DependsOn() []string {
+	return []string{}
+}
+
+func (m *dynamicTestModule) Priority() int {
+	return core.PriorityNormal
+}
+
+func (m *dynamicTestModule) Init(ctx *core.Context) error {
+	if m.initFn != nil {
+		return m.initFn(ctx)
+	}
+	return nil
+}
+
+func (m *dynamicTestModule) Process(ctx *core.Context) error {
+	if m.processFn != nil {
+		return m.processFn(ctx)
+	}
+	return nil
+}
+
+func (m *dynamicTestModule) Shutdown(ctx *core.Context) error {
+	return nil
+}
+
+// Helper function
+func contains(s, substr string) bool {
+	return len(s) > 0 && len(substr) > 0 && (s == substr || len(s) >= len(substr) && containsHelper(s, substr))
+}
+
+func containsHelper(s, substr string) bool {
+	for i := 0; i <= len(s)-len(substr); i++ {
+		if s[i:i+len(substr)] == substr {
+			return true
+		}
+	}
+	return false
 }
