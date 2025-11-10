@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/kousha/gometa/errors"
 )
 
 // SecurePluginWrapper wraps plugin execution with comprehensive security controls
@@ -136,7 +138,10 @@ func NewSecurePluginWrapper(pluginID, pluginPath string, config *SecureWrapperCo
 
 	limiter, err := NewResourceLimiter(config.ResourceConfig)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create resource limiter: %w", err)
+		return nil, errors.WrapInternal(err, "failed to create resource limiter").
+			WithContext("plugin_id", pluginID).
+			WithModule("plugin").
+			WithOperation("NewSecurePluginWrapper")
 	}
 
 	networkFilter := &NetworkFilter{
@@ -200,7 +205,10 @@ func (w *SecurePluginWrapper) Execute(ctx context.Context, args []string) error 
 	w.mu.Lock()
 	if w.running {
 		w.mu.Unlock()
-		return fmt.Errorf("plugin %s is already running", w.pluginID)
+		return errors.NewInvalidInput("plugin state", "plugin is already running").
+			WithContext("plugin_id", w.pluginID).
+			WithModule("plugin").
+			WithOperation("Execute")
 	}
 	w.running = true
 	w.startTime = time.Now()
@@ -227,18 +235,28 @@ func (w *SecurePluginWrapper) Execute(ctx context.Context, args []string) error 
 
 	// 3. Start isolated process
 	if err := w.isolator.StartIsolatedPlugin(execCtx, w.pluginID, w.pluginPath, args, w.sandbox); err != nil {
-		return fmt.Errorf("failed to start isolated plugin: %w", err)
+		return errors.WrapInternal(err, "failed to start isolated plugin").
+			WithContext("plugin_id", w.pluginID).
+			WithContext("plugin_path", w.pluginPath).
+			WithModule("plugin").
+			WithOperation("Execute")
 	}
 
 	// Get process info
 	processInfo, err := w.isolator.GetProcessInfo(w.pluginID)
 	if err != nil {
-		return fmt.Errorf("failed to get process info: %w", err)
+		return errors.WrapInternal(err, "failed to get process info").
+			WithContext("plugin_id", w.pluginID).
+			WithModule("plugin").
+			WithOperation("Execute")
 	}
 
 	pid, ok := processInfo["pid"].(int)
 	if !ok {
-		return fmt.Errorf("failed to get process PID")
+		return errors.NewInternal("failed to get process PID").
+			WithContext("plugin_id", w.pluginID).
+			WithModule("plugin").
+			WithOperation("Execute")
 	}
 
 	// 4. Apply resource limits
@@ -282,12 +300,19 @@ func (w *SecurePluginWrapper) Execute(ctx context.Context, args []string) error 
 	select {
 	case err := <-done:
 		if err != nil {
-			return fmt.Errorf("plugin execution failed: %w", err)
+			return errors.WrapInternal(err, "plugin execution failed").
+				WithContext("plugin_id", w.pluginID).
+				WithModule("plugin").
+				WithOperation("Execute")
 		}
 	case <-execCtx.Done():
 		// Timeout or cancellation
 		_ = w.isolator.StopIsolatedPlugin(w.pluginID, 5*time.Second)
-		return fmt.Errorf("plugin execution timeout")
+		return errors.NewInternal("plugin execution timeout").
+			WithContext("plugin_id", w.pluginID).
+			WithContext("timeout", w.config.Timeout.String()).
+			WithModule("plugin").
+			WithOperation("Execute")
 	}
 
 	// 9. Cleanup
@@ -307,13 +332,20 @@ func (w *SecurePluginWrapper) Stop(timeout time.Duration) error {
 	w.mu.RLock()
 	if !w.running {
 		w.mu.RUnlock()
-		return fmt.Errorf("plugin %s is not running", w.pluginID)
+		return errors.NewInvalidInput("plugin state", "plugin is not running").
+			WithContext("plugin_id", w.pluginID).
+			WithModule("plugin").
+			WithOperation("Stop")
 	}
 	w.mu.RUnlock()
 
 	// Stop the isolated process
 	if err := w.isolator.StopIsolatedPlugin(w.pluginID, timeout); err != nil {
-		return fmt.Errorf("failed to stop plugin: %w", err)
+		return errors.WrapInternal(err, "failed to stop plugin").
+			WithContext("plugin_id", w.pluginID).
+			WithContext("timeout", timeout.String()).
+			WithModule("plugin").
+			WithOperation("Stop")
 	}
 
 	// Stop monitoring
@@ -416,18 +448,30 @@ func (f *NetworkFilter) checkAccess(domain, protocol string) error {
 
 	// Check if network is enabled
 	if !f.config.Enabled {
-		return fmt.Errorf("network access is disabled")
+		return errors.NewInvalidInput("network access", "network access is disabled").
+			WithContext("domain", domain).
+			WithContext("protocol", protocol).
+			WithModule("plugin").
+			WithOperation("checkAccess")
 	}
 
 	// Check mode
 	if f.config.Mode == NetworkModeNone {
-		return fmt.Errorf("network mode is set to none")
+		return errors.NewInvalidInput("network mode", "network mode is set to none").
+			WithContext("domain", domain).
+			WithContext("protocol", protocol).
+			WithModule("plugin").
+			WithOperation("checkAccess")
 	}
 
 	// Check deny list
 	for _, denied := range f.config.DenyDomains {
 		if domain == denied || strings.HasSuffix(domain, "."+denied) {
-			return fmt.Errorf("domain %s is denied", domain)
+			return errors.NewInvalidInput("network access", "domain is denied").
+				WithContext("domain", domain).
+				WithContext("denied_domain", denied).
+				WithModule("plugin").
+				WithOperation("checkAccess")
 		}
 	}
 
@@ -448,7 +492,11 @@ func (f *NetworkFilter) checkAccess(domain, protocol string) error {
 			}
 		}
 		if !allowed {
-			return fmt.Errorf("domain %s is not in allow list", domain)
+			return errors.NewInvalidInput("network access", "domain is not in allow list").
+				WithContext("domain", domain).
+				WithContext("allowed_domains", f.config.AllowedDomains).
+				WithModule("plugin").
+				WithOperation("checkAccess")
 		}
 	}
 
@@ -461,7 +509,11 @@ func (f *NetworkFilter) checkAccess(domain, protocol string) error {
 		}
 	}
 	if !protocolAllowed {
-		return fmt.Errorf("protocol %s is not allowed", protocol)
+		return errors.NewInvalidInput("network access", "protocol is not allowed").
+			WithContext("protocol", protocol).
+			WithContext("allowed_protocols", f.config.AllowedProtocols).
+			WithModule("plugin").
+			WithOperation("checkAccess")
 	}
 
 	// Check rate limit
@@ -474,7 +526,12 @@ func (f *NetworkFilter) checkAccess(domain, protocol string) error {
 
 		f.requests[domain]++
 		if f.requests[domain] > f.config.RateLimitPerSec {
-			return fmt.Errorf("rate limit exceeded for domain %s", domain)
+			return errors.NewInvalidInput("network access", "rate limit exceeded for domain").
+				WithContext("domain", domain).
+				WithContext("requests", f.requests[domain]).
+				WithContext("rate_limit", f.config.RateLimitPerSec).
+				WithModule("plugin").
+				WithOperation("checkAccess")
 		}
 	}
 
