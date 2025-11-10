@@ -1,0 +1,114 @@
+# Docker Compose Example for GoMeta Metrics Stack
+#
+# This example sets up a complete monitoring stack:
+# - GoMeta application with metrics enabled
+# - Prometheus for metrics collection
+# - Grafana with pre-configured dashboard
+#
+# Usage:
+#   1. Copy to docker-compose.yml
+#   2. Adjust GoMeta configuration as needed
+#   3. Run: docker-compose up -d
+#   4. Access Grafana: http://localhost:3000 (admin/admin)
+#   5. Dashboard auto-imported under "GoMeta" folder
+
+version: '3.8'
+
+services:
+  # GoMeta application with metrics enabled
+  gometa:
+    image: gometa:latest
+    container_name: gometa
+    ports:
+      - "9090:9090"  # Metrics endpoint
+      - "8080:8080"  # Application port
+    environment:
+      - GOMETA_METRICS_ENABLED=true
+      - GOMETA_METRICS_PORT=9090
+      - GOMETA_METRICS_PATH=/metrics
+    volumes:
+      - ./gometa.yaml:/etc/gometa/config.yaml:ro
+      - ./models:/app/models:ro
+      - ./generated:/app/generated
+    restart: unless-stopped
+    networks:
+      - monitoring
+
+  # Prometheus for metrics collection
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9091:9090"  # Prometheus UI
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./dashboards/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - prometheus_data:/prometheus
+    restart: unless-stopped
+    networks:
+      - monitoring
+    depends_on:
+      - gometa
+
+  # Grafana for visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"  # Grafana UI
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/provisioning/dashboards/gometa-metrics.json
+    volumes:
+      - ./grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./dashboards:/etc/grafana/provisioning/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    restart: unless-stopped
+    networks:
+      - monitoring
+    depends_on:
+      - prometheus
+
+  # Alertmanager for alert routing (optional)
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: alertmanager
+    ports:
+      - "9093:9093"  # Alertmanager UI
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    restart: unless-stopped
+    networks:
+      - monitoring
+
+networks:
+  monitoring:
+    driver: bridge
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  alertmanager_data:
+
+---
+# Create supporting configuration files:
+#
+# 1. prometheus.yml
+# 2. grafana-datasources.yml
+# 3. grafana-dashboards.yml
+# 4. alertmanager.yml (optional)
+#
+# See README.md for detailed configuration examples

@@ -1,0 +1,85 @@
+# Prometheus Configuration for GoMeta Metrics
+#
+# This configuration sets up Prometheus to scrape GoMeta metrics
+# and evaluate alert rules.
+#
+# Usage:
+#   1. Copy to prometheus.yml
+#   2. Update target addresses as needed
+#   3. Start Prometheus: prometheus --config.file=prometheus.yml
+
+global:
+  scrape_interval: 15s      # Default scrape interval
+  evaluation_interval: 15s  # Evaluate rules every 15 seconds
+  scrape_timeout: 10s
+
+  # Attach these labels to all time series
+  external_labels:
+    cluster: 'gometa-production'
+    environment: 'production'
+
+# Load and evaluate alert rules
+rule_files:
+  - 'alert-rules.yml'
+
+# Configure Alertmanager (optional)
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - 'localhost:9093'  # Alertmanager address
+
+# Scrape configurations
+scrape_configs:
+  # GoMeta application metrics
+  - job_name: 'gometa'
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          application: 'gometa'
+          instance: 'main'
+
+    # Scrape more frequently for real-time monitoring
+    scrape_interval: 10s
+    scrape_timeout: 5s
+
+    # Optional: Add custom metric relabeling
+    metric_relabel_configs:
+      # Drop metrics you don't need
+      - source_labels: [__name__]
+        regex: 'go_gc_.*'  # Example: drop Go internal GC metrics
+        action: drop
+
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          application: 'prometheus'
+
+  # Optional: Monitor Grafana
+  - job_name: 'grafana'
+    static_configs:
+      - targets: ['localhost:3000']
+        labels:
+          application: 'grafana'
+
+# Storage configuration
+storage:
+  tsdb:
+    path: /prometheus/data
+    retention:
+      time: 15d      # Keep data for 15 days
+      size: 50GB     # Max storage size
+
+# Remote write configuration (optional, for long-term storage)
+# remote_write:
+#   - url: 'http://your-remote-storage:9201/write'
+#     queue_config:
+#       capacity: 10000
+#       max_shards: 200
+#       max_samples_per_send: 5000
+
+# Remote read configuration (optional)
+# remote_read:
+#   - url: 'http://your-remote-storage:9201/read'
