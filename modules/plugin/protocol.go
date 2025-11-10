@@ -333,18 +333,18 @@ var nowUnixTimestamp = func() int64 {
 var (
 	// ErrPluginVersionTooOld indicates the plugin protocol version is too old
 	ErrPluginVersionTooOld = errors.NewInvalidInput("plugin protocol version", "version is too old").
-		WithContext("minimum_version", MinSupportedProtocolVersion).
-		WithModule("plugin").
-		WithOperation("ProtocolNegotiation")
+				WithContext("minimum_version", MinSupportedProtocolVersion).
+				WithModule("plugin").
+				WithOperation("ProtocolNegotiation")
 
 	// ErrPluginVersionTooNew indicates the plugin protocol version is too new
 	ErrPluginVersionTooNew = errors.NewInvalidInput("plugin protocol version", "version is too new").
-		WithContext("maximum_version", MaxSupportedProtocolVersion).
-		WithModule("plugin").
-		WithOperation("ProtocolNegotiation")
+				WithContext("maximum_version", MaxSupportedProtocolVersion).
+				WithModule("plugin").
+				WithOperation("ProtocolNegotiation")
 
 	// ErrIncompatibleProtocol indicates the host and plugin protocols are incompatible
 	ErrIncompatibleProtocol = errors.NewInvalidInput("protocol versions", "incompatible protocol versions").
-		WithModule("plugin").
-		WithOperation("ProtocolNegotiation")
+				WithModule("plugin").
+				WithOperation("ProtocolNegotiation")
 )
