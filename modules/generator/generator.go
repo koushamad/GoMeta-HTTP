@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kousha/gometa/core"
+	"github.com/kousha/gometa/errors"
 	"github.com/kousha/gometa/modules/parser"
 	"github.com/kousha/gometa/modules/template"
 )
@@ -75,7 +76,9 @@ func (g *GeneratorModule) Init(ctx *core.Context) error {
 	// Validate configuration
 	if err := g.config.Validate(); err != nil {
 		ctx.Logger.Error("Invalid generator configuration", "error", err)
-		return fmt.Errorf("invalid generator configuration: %w", err)
+		return errors.WrapInvalidConfig(err, "invalid generator configuration").
+			WithModule("generator").
+			WithOperation("Init")
 	}
 
 	// Store config in context for other modules
@@ -105,14 +108,22 @@ func (g *GeneratorModule) Process(ctx *core.Context) error {
 	// Get enriched structs from parser
 	enrichedStructsRaw, ok := ctx.Get("parser.enriched_structs")
 	if !ok {
-		err := fmt.Errorf("parser.enriched_structs not found in context")
+		err := errors.NewNotFound("parser output", "context").
+			WithContext("key", "parser.enriched_structs").
+			WithModule("generator").
+			WithOperation("Process").
+			WithDependencies([]string{"parser"})
 		ctx.Logger.Error("Failed to get parsed structs", "error", err)
 		return err
 	}
 
 	enrichedStructs, ok := enrichedStructsRaw.([]*parser.EnrichedStruct)
 	if !ok {
-		err := fmt.Errorf("parser.enriched_structs has invalid type: %T", enrichedStructsRaw)
+		err := errors.NewInvalidInput("parser.enriched_structs", "invalid type").
+			WithContext("expected_type", "[]*parser.EnrichedStruct").
+			WithContext("actual_type", fmt.Sprintf("%T", enrichedStructsRaw)).
+			WithModule("generator").
+			WithOperation("Process")
 		ctx.Logger.Error("Invalid enriched structs type", "error", err)
 		return err
 	}
@@ -146,14 +157,22 @@ func (g *GeneratorModule) Process(ctx *core.Context) error {
 	// Get template engine from context
 	engineRaw, ok := ctx.Get("template.engine")
 	if !ok {
-		err := fmt.Errorf("template.engine not found in context")
+		err := errors.NewNotFound("template engine", "context").
+			WithContext("key", "template.engine").
+			WithModule("generator").
+			WithOperation("Process").
+			WithDependencies([]string{"template"})
 		ctx.Logger.Error("Failed to get template engine", "error", err)
 		return err
 	}
 
 	engine, ok := engineRaw.(*template.Engine)
 	if !ok {
-		err := fmt.Errorf("template.engine has invalid type: %T", engineRaw)
+		err := errors.NewInvalidInput("template.engine", "invalid type").
+			WithContext("expected_type", "*template.Engine").
+			WithContext("actual_type", fmt.Sprintf("%T", engineRaw)).
+			WithModule("generator").
+			WithOperation("Process")
 		ctx.Logger.Error("Invalid template engine type", "error", err)
 		return err
 	}
@@ -376,7 +395,12 @@ func (g *GeneratorModule) generateForTarget(
 
 	// Check if template exists
 	if !engine.TemplateExists(templateName) {
-		err := fmt.Errorf("template '%s' not found for target '%s'", templateName, target)
+		err := errors.NewNotFound("template", templateName).
+			WithContext("target", string(target)).
+			WithContext("template_name", templateName).
+			WithContext("struct", structName).
+			WithModule("generator").
+			WithOperation("generateForTarget")
 		return NewGenerationError(structName, target, templateName, err, time.Since(startTime))
 	}
 
@@ -467,11 +491,16 @@ func (g *GeneratorModule) formatCode(content string, target GenerationTarget) (s
 	formatter := NewFormatter(opts)
 	result, err := formatter.Format(content)
 	if err != nil {
-		return content, fmt.Errorf("formatting failed: %w", err)
+		return content, errors.WrapInternal(err, "formatting failed").
+			WithModule("generator").
+			WithOperation("formatGeneratedCode")
 	}
 
 	if !result.Formatted {
-		return content, fmt.Errorf("code was not formatted: %v", result.Error)
+		return content, errors.NewInternal("code was not formatted").
+			WithContext("formatter_error", result.Error).
+			WithModule("generator").
+			WithOperation("formatGeneratedCode")
 	}
 
 	return result.Content, nil
