@@ -98,6 +98,32 @@ err := errors.NewModuleError("parser", errors.PhaseInit, errors.ErrCodeModuleLoa
     WithRecoverable(false)
 ```
 
+### Context in Error Output
+
+**Context values are automatically included in the `Error()` output** for better diagnostics:
+
+```go
+err := errors.NewModuleNotFound("parser").
+    WithContext("attempt", 1).
+    WithContext("search_path", "/usr/local/modules").
+    WithContext("retry", true)
+
+fmt.Println(err.Error())
+// Output: ERR_MODULE_NOT_FOUND: module 'parser' not found [attempt=1, search_path=/usr/local/modules, retry=true]
+```
+
+This makes error logs immediately actionable with all relevant context visible:
+
+```go
+err := errors.NewInvalidConfig("database config").
+    WithContext("file", "/etc/config.yaml").
+    WithContext("line", 42).
+    WithCause(parseError)
+
+log.Error(err.Error())
+// Output: ERR_INVALID_CONFIG: database config [file=/etc/config.yaml, line=42] (cause: syntax error at line 42)
+```
+
 ## Examples
 
 ### Module Initialization with Context
