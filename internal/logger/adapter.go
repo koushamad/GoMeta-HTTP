@@ -54,6 +54,10 @@ func createHandler(format string, output io.Writer, level slog.Level) slog.Handl
 	case "json":
 		return slog.NewJSONHandler(output, opts)
 	case "text", "":
+		// Use colored handler if output is a terminal (stdout/stderr)
+		if isTerminal(output) {
+			return NewColoredHandler(output, opts)
+		}
 		return slog.NewTextHandler(output, opts)
 	default:
 		return slog.NewTextHandler(output, opts)

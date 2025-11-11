@@ -84,7 +84,10 @@ type Config struct {
 	Logging          LoggingConfig            `yaml:"logging"`
 }
 
-// LoadConfig loads configuration from YAML file with environment overrides
+// LoadConfig loads configuration with hierarchical override:
+// 1. Load base config from root gometa.yaml
+// 2. Optionally load and merge app-specific config from basePath/provider.yaml
+// 3. Environment variables override both
 func LoadConfig(basePath string) (*Config, error) {
 	// Get environment
 	env := os.Getenv("ENVIRONMENT")
@@ -95,16 +98,98 @@ func LoadConfig(basePath string) (*Config, error) {
 		env = "development"
 	}
 
-	// Load base configuration
-	baseFile := basePath + "/provider.yaml"
-	data, err := os.ReadFile(baseFile)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read config file %s: %w", baseFile, err)
+	// Load root configuration from gometa.yaml
+	var config Config
+	rootConfig := "gometa.yaml"
+	if data, err := os.ReadFile(rootConfig); err == nil {
+		// Parse root config (gometa.yaml structure is different, extract relevant parts)
+		var rootCfg map[string]interface{}
+		if err := yaml.Unmarshal(data, &rootCfg); err == nil {
+			// Extract project name for app defaults
+			if project, ok := rootCfg["project"].(map[string]interface{}); ok {
+				if name, ok := project["name"].(string); ok {
+					config.App.Name = name
+					config.App.Version = "1.0.0"
+					config.App.Environment = env
+				}
+			}
+
+			// Extract and set base configuration from gometa.yaml
+			if db, ok := rootCfg["database"].(map[string]interface{}); ok {
+				if dialect, ok := db["dialect"].(string); ok {
+					config.Database.Dialect = dialect
+				}
+			}
+			if server, ok := rootCfg["server"].(map[string]interface{}); ok {
+				if host, ok := server["host"].(string); ok {
+					config.Server.Host = host
+				}
+				if port, ok := server["port"].(int); ok {
+					config.Server.Port = port
+				}
+			}
+			if logging, ok := rootCfg["logging"].(map[string]interface{}); ok {
+				if format, ok := logging["format"].(string); ok {
+					config.Logging.Format = format
+				}
+				if level, ok := logging["level"].(string); ok {
+					config.Logging.Level = level
+				}
+				if output, ok := logging["output"].(string); ok {
+					config.Logging.Output = output
+				}
+			}
+
+			// Extract CORS defaults if they exist
+			// Set default CORS settings
+			config.CORS = CORSConfig{
+				AllowedOrigins:   []string{"*"},
+				AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"},
+				AllowedHeaders:   []string{"Origin", "Content-Type", "Accept", "Authorization"},
+				ExposedHeaders:   []string{},
+				AllowCredentials: false,
+				MaxAge:           3600,
+			}
+
+			// Set default middleware
+			config.GlobalMiddleware = []string{"logger", "recover", "cors"}
+			config.MiddlewareGroups = map[string][]string{
+				"api": {"request_id", "body_limit"},
+				"web": {"secure"},
+			}
+		}
 	}
 
-	var config Config
-	if err := yaml.Unmarshal(data, &config); err != nil {
-		return nil, fmt.Errorf("failed to parse config file %s: %w", baseFile, err)
+	// Try to load app-specific configuration (optional override)
+	appConfigFile := basePath + "/provider.yaml"
+	if data, err := os.ReadFile(appConfigFile); err == nil {
+		// App-specific config exists, merge it over base config
+		var appConfig Config
+		if err := yaml.Unmarshal(data, &appConfig); err != nil {
+			return nil, fmt.Errorf("failed to parse app config file %s: %w", appConfigFile, err)
+		}
+		// Merge app config over base config (app config takes precedence)
+		mergeConfig(&config, &appConfig)
+	}
+
+	// Set defaults if not provided
+	if config.Server.Timeout == "" {
+		config.Server.Timeout = "30s"
+	}
+	if config.Server.MaxBodySize == "" {
+		config.Server.MaxBodySize = "10M"
+	}
+	if config.Database.MaxOpenConns == 0 {
+		config.Database.MaxOpenConns = 25
+	}
+	if config.Database.MaxIdleConns == 0 {
+		config.Database.MaxIdleConns = 5
+	}
+	if config.Database.ConnMaxLifetime == "" {
+		config.Database.ConnMaxLifetime = "5m"
+	}
+	if config.Database.DSN == "" {
+		config.Database.DSN = "./database/sqlite.db"
 	}
 
 	// Expand environment variables in configuration
@@ -116,6 +201,74 @@ func LoadConfig(basePath string) (*Config, error) {
 	}
 
 	return &config, nil
+}
+
+// mergeConfig merges source config into destination (source takes precedence)
+func mergeConfig(dst, src *Config) {
+	// Merge App config
+	if src.App.Name != "" {
+		dst.App = src.App
+	}
+
+	// Merge Server config
+	if src.Server.Port != 0 {
+		dst.Server.Port = src.Server.Port
+	}
+	if src.Server.Host != "" {
+		dst.Server.Host = src.Server.Host
+	}
+	if src.Server.Timeout != "" {
+		dst.Server.Timeout = src.Server.Timeout
+	}
+	if src.Server.MaxBodySize != "" {
+		dst.Server.MaxBodySize = src.Server.MaxBodySize
+	}
+
+	// Merge Database config
+	if src.Database.Dialect != "" {
+		dst.Database.Dialect = src.Database.Dialect
+	}
+	if src.Database.DSN != "" {
+		dst.Database.DSN = src.Database.DSN
+	}
+	if src.Database.MaxOpenConns != 0 {
+		dst.Database.MaxOpenConns = src.Database.MaxOpenConns
+	}
+	if src.Database.MaxIdleConns != 0 {
+		dst.Database.MaxIdleConns = src.Database.MaxIdleConns
+	}
+	if src.Database.ConnMaxLifetime != "" {
+		dst.Database.ConnMaxLifetime = src.Database.ConnMaxLifetime
+	}
+
+	// Merge Logging config
+	if src.Logging.Level != "" {
+		dst.Logging.Level = src.Logging.Level
+	}
+	if src.Logging.Format != "" {
+		dst.Logging.Format = src.Logging.Format
+	}
+	if src.Logging.Output != "" {
+		dst.Logging.Output = src.Logging.Output
+	}
+
+	// Merge CORS config
+	if len(src.CORS.AllowedOrigins) > 0 {
+		dst.CORS = src.CORS
+	}
+
+	// Merge Middleware
+	if len(src.GlobalMiddleware) > 0 {
+		dst.GlobalMiddleware = src.GlobalMiddleware
+	}
+	if len(src.MiddlewareGroups) > 0 {
+		dst.MiddlewareGroups = src.MiddlewareGroups
+	}
+
+	// Merge Domains
+	if len(src.Domains) > 0 {
+		dst.Domains = src.Domains
+	}
 }
 
 // expandEnvVars expands environment variables in configuration values

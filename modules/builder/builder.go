@@ -2,6 +2,7 @@ package builder
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -219,40 +220,37 @@ func (b *Builder) Process(ctx *core.Context) error {
 	// Collect results
 	b.collector.AddAll(buildResults)
 
-	// Build executable if OutputBinary is configured
-	if b.config.OutputBinary != "" {
-		// Run go mod tidy to ensure all dependencies are properly resolved
-		ctx.Logger.Info("Running go mod tidy to resolve dependencies")
-		if err := b.compiler.RunModTidy(); err != nil {
-			ctx.Logger.Warn("go mod tidy failed, continuing with build", "error", err)
-		}
+	// Run go mod tidy once before building any executables
+	ctx.Logger.Info("Resolving dependencies with go mod tidy")
+	if err := b.compiler.RunModTidy(); err != nil {
+		ctx.Logger.Warn("go mod tidy failed, some dependencies may not be resolved", "error", err)
+		ctx.Logger.Info("Tip: You may need to run 'go mod tidy' manually to fix dependency issues")
+	} else {
+		ctx.Logger.Info("Dependencies resolved successfully")
 
-		ctx.Logger.Info("Building executable",
-			"output", b.config.OutputBinary,
-			"main_package", b.config.MainPackagePath)
-
-		execStartTime := time.Now()
-		validationResult, err := b.compiler.CompileWithOutput(b.config.MainPackagePath, b.config.OutputBinary)
-		if err != nil || !validationResult.Success {
-			ctx.Logger.Error("Failed to build executable",
-				"output", b.config.OutputBinary,
-				"error", err)
-
-			// Add executable build failure to results
-			if err != nil {
-				execResult := NewBuildError("executable", err, time.Since(execStartTime))
-				buildResults = append(buildResults, execResult)
-				b.collector.Add(execResult)
-			} else {
-				execResult := NewBuildResult("executable", b.config.OutputBinary, validationResult, time.Since(execStartTime))
-				buildResults = append(buildResults, execResult)
-				b.collector.Add(execResult)
-			}
+		// Download dependencies to ensure they're cached
+		ctx.Logger.Info("Downloading dependencies with go mod download")
+		if err := b.compiler.RunModDownload(); err != nil {
+			ctx.Logger.Warn("go mod download failed, but continuing with build", "error", err)
 		} else {
-			ctx.Logger.Info("Executable built successfully",
-				"output", b.config.OutputBinary,
-				"duration", time.Since(execStartTime))
+			ctx.Logger.Info("Dependencies downloaded successfully")
 		}
+	}
+
+	// Build all applications defined in config
+	if ctx.Config != nil && len(ctx.Config.Apps) > 0 {
+		ctx.Logger.Info("Building applications", "count", len(ctx.Config.Apps))
+		for _, app := range ctx.Config.Apps {
+			appResult := b.buildApplication(ctx, app.Name)
+			buildResults = append(buildResults, appResult)
+			b.collector.Add(appResult)
+		}
+	} else if b.config.OutputBinary != "" {
+		// Fallback: Build single binary if no apps defined but OutputBinary is configured
+		ctx.Logger.Info("No applications defined, building single binary")
+		appResult := b.buildSingleBinary(ctx, b.config.OutputBinary, b.config.MainPackagePath)
+		buildResults = append(buildResults, appResult)
+		b.collector.Add(appResult)
 	}
 
 	endTime := time.Now()
@@ -515,6 +513,86 @@ func (b *Builder) buildTarget(ctx *core.Context, target BuildTarget) *BuildResul
 
 	result := NewBuildResult(target.Name, targetPath, validationResult, time.Since(startTime))
 	return result
+}
+
+// buildApplication builds a single application binary
+func (b *Builder) buildApplication(ctx *core.Context, appName string) *BuildResult {
+	startTime := time.Now()
+
+	// Application entry point is in ./cmd/{appName}
+	// Use ./ prefix to indicate it's a filesystem path, not a package path
+	mainPackagePath := "./cmd/" + appName
+	outputBinary := filepath.Join("./build/artifacts", appName)
+
+	// Ensure build/artifacts directory exists
+	if err := os.MkdirAll("./build/artifacts", 0755); err != nil {
+		ctx.Logger.Error("Failed to create build/artifacts directory", "error", err)
+		return NewBuildError(appName, err, time.Since(startTime))
+	}
+
+	ctx.Logger.Info("Building application",
+		"app", appName,
+		"output", outputBinary,
+		"main_package", mainPackagePath)
+
+	validationResult, err := b.compiler.CompileWithOutput(mainPackagePath, outputBinary)
+	if err != nil {
+		ctx.Logger.Error("Failed to build application",
+			"app", appName,
+			"output", outputBinary,
+			"error", err)
+		return NewBuildError(appName, err, time.Since(startTime))
+	}
+
+	if !validationResult.Success {
+		ctx.Logger.Warn("Application built with validation issues",
+			"app", appName,
+			"output", outputBinary,
+			"duration", time.Since(startTime))
+	} else {
+		ctx.Logger.Info("Application built successfully",
+			"app", appName,
+			"output", outputBinary,
+			"duration", time.Since(startTime))
+	}
+
+	return NewBuildResult(appName, outputBinary, validationResult, time.Since(startTime))
+}
+
+// buildSingleBinary builds a single binary (fallback for legacy configs)
+func (b *Builder) buildSingleBinary(ctx *core.Context, outputBinary, mainPackagePath string) *BuildResult {
+	startTime := time.Now()
+
+	// Ensure output directory exists
+	outputDir := filepath.Dir(outputBinary)
+	if err := os.MkdirAll(outputDir, 0755); err != nil {
+		ctx.Logger.Error("Failed to create output directory", "error", err, "dir", outputDir)
+		return NewBuildError("executable", err, time.Since(startTime))
+	}
+
+	ctx.Logger.Info("Building executable",
+		"output", outputBinary,
+		"main_package", mainPackagePath)
+
+	validationResult, err := b.compiler.CompileWithOutput(mainPackagePath, outputBinary)
+	if err != nil {
+		ctx.Logger.Error("Failed to build executable",
+			"output", outputBinary,
+			"error", err)
+		return NewBuildError("executable", err, time.Since(startTime))
+	}
+
+	if !validationResult.Success {
+		ctx.Logger.Warn("Executable built with validation issues",
+			"output", outputBinary,
+			"duration", time.Since(startTime))
+	} else {
+		ctx.Logger.Info("Executable built successfully",
+			"output", outputBinary,
+			"duration", time.Since(startTime))
+	}
+
+	return NewBuildResult("executable", outputBinary, validationResult, time.Since(startTime))
 }
 
 // Shutdown performs cleanup

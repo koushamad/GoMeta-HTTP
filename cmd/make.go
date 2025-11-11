@@ -23,6 +23,7 @@ func getTemplatePath(filename string) string {
 
 var (
 	appDescription string
+	makeVerbose    bool
 )
 
 // makeCmd represents the make command
@@ -36,8 +37,8 @@ Available subcommands:
   model       - Create a new model file (interactive)
 
 Examples:
-  gometa make application api
-  gometa make model User`,
+  GoMeta make application api
+  GoMeta make model User`,
 }
 
 // makeApplicationCmd creates a new application
@@ -50,11 +51,11 @@ This command creates:
   - cmd/<app-name>/main.go         - Application entry point
   - cmd/<app-name>/provider/       - Application provider
   - app/pkg/provider/              - Shared provider library (first time only)
-  - Registers the app in gometa.yaml
+  - Registers the app in GoMeta.yaml
 
 Examples:
-  gometa make application api
-  gometa make application admin --description "Admin panel"`,
+  GoMeta make application api
+  GoMeta make application admin --description "Admin panel"`,
 	Args: cobra.ExactArgs(1),
 	RunE: runMakeApplication,
 }
@@ -66,8 +67,8 @@ var makeModelCmd = &cobra.Command{
 	Long: `Create a new model file with interactive field builder.
 
 Example:
-  gometa make model User
-  gometa make model Post`,
+  GoMeta make model User
+  GoMeta make model Post`,
 	Args: cobra.ExactArgs(1),
 	RunE: runMakeModel,
 }
@@ -77,6 +78,8 @@ func init() {
 	makeCmd.AddCommand(makeApplicationCmd)
 	makeCmd.AddCommand(makeModelCmd)
 	makeApplicationCmd.Flags().StringVarP(&appDescription, "description", "d", "", "Application description")
+	makeApplicationCmd.Flags().BoolVarP(&makeVerbose, "verbose", "v", false, "Show verbose output")
+	makeModelCmd.Flags().BoolVarP(&makeVerbose, "verbose", "v", false, "Show verbose output")
 }
 
 // Helper functions
@@ -113,7 +116,7 @@ func toPascalCase(s string) string {
 
 func getModelPath(config *core.Config, name string) string {
 	snakeName := toSnakeCase(name)
-	return filepath.Join(config.Paths.Generated, snakeName, snakeName+".go")
+	return filepath.Join(config.Paths.Models, snakeName+".go")
 }
 
 // Command implementations
@@ -141,6 +144,14 @@ func runMakeApplication(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to load config: %w (make sure you're in a GoMeta project directory)", err)
 	}
 
+	// Make commands always show messages (they're interactive)
+	// Verbose flag is available for consistency but doesn't change behavior
+	return createApplication(config, appName, true)
+}
+
+// createApplication creates a new application (shared by init and make commands)
+func createApplication(config *core.Config, appName string, showMessages bool) error {
+	// Check if app already exists
 	for _, app := range config.Apps {
 		if app.Name == appName {
 			return fmt.Errorf("application '%s' already exists", appName)
@@ -156,7 +167,9 @@ func runMakeApplication(cmd *cobra.Command, args []string) error {
 		if err := generatePkgProvider(config); err != nil {
 			return fmt.Errorf("failed to generate pkg/provider: %w", err)
 		}
-		fmt.Println("✓ Created shared provider library: app/pkg/provider/")
+		if showMessages {
+			fmt.Println("✓ Created shared provider library: app/pkg/provider/")
+		}
 	}
 
 	// Create app directories
@@ -191,14 +204,16 @@ func runMakeApplication(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to register app in config: %w", err)
 	}
 
-	fmt.Printf("\n✓ Application '%s' created successfully!\n\n", appName)
-	fmt.Println("Application structure:")
-	fmt.Printf("  %s/main.go\n", appPath)
-	fmt.Printf("  %s/provider/\n", appPath)
-	fmt.Println("\nNext steps:")
-	fmt.Printf("  1. Run 'gometa make model <ModelName>' to create models for this app\n")
-	fmt.Println("  2. Run 'gometa compile' to generate RESTful API code")
-	fmt.Printf("  3. Run './bin/%s serve' to start the application\n", appName)
+	if showMessages {
+		fmt.Printf("\n✓ Application '%s' created successfully!\n\n", appName)
+		fmt.Println("Application structure:")
+		fmt.Printf("  %s/main.go\n", appPath)
+		fmt.Printf("  %s/provider/\n", appPath)
+		fmt.Println("\nNext steps:")
+		fmt.Printf("  1. Run 'GoMeta make model <ModelName>' to create models for this app\n")
+		fmt.Println("  2. Run 'GoMeta compile' to generate RESTful API code")
+		fmt.Printf("  3. Run './bin/%s serve' to start the application\n", appName)
+	}
 
 	return nil
 }
@@ -266,6 +281,7 @@ func generateAppProvider(config *core.Config, appName, providerPath string) erro
 	}
 
 	result := strings.ReplaceAll(string(content), "{{.ModuleName}}", config.Project.Module)
+	result = strings.ReplaceAll(result, "{{.AppName}}", appName)
 	outputPath := filepath.Join(providerPath, "bootstrap.go")
 	if err := os.WriteFile(outputPath, []byte(result), 0644); err != nil {
 		return fmt.Errorf("failed to write bootstrap.go: %w", err)
@@ -382,7 +398,7 @@ func runMakeModel(cmd *cobra.Command, args []string) error {
 	// Select app
 	var selectedApp string
 	if len(config.Apps) == 0 {
-		return fmt.Errorf("no applications found. Please run 'gometa make application <app-name>' first")
+		return fmt.Errorf("no applications found. Please run 'GoMeta make application <app-name>' first")
 	} else if len(config.Apps) == 1 {
 		selectedApp = config.Apps[0].Name
 		fmt.Printf("✓ Using application: %s\n\n", selectedApp)
@@ -528,7 +544,7 @@ func runMakeModel(cmd *cobra.Command, args []string) error {
 	fmt.Printf("✓ Added %d custom fields\n", len(fields))
 	fmt.Println("\n📝 Next steps:")
 	fmt.Println("  1. Review the generated model file")
-	fmt.Println("  2. Run 'gometa compile' to generate RESTful API code")
+	fmt.Println("  2. Run 'GoMeta compile' to generate RESTful API code")
 	fmt.Printf("  3. Run './bin/%s serve' to start the application\n", selectedApp)
 	return nil
 }
@@ -536,8 +552,8 @@ func runMakeModel(cmd *cobra.Command, args []string) error {
 func generateModelContent(pascalName, snakeName, selectedApp string, fields []ModelField) string {
 	var content strings.Builder
 
-	// Use domain package name instead of "model"
-	content.WriteString(fmt.Sprintf("package %s\n\n", snakeName))
+	// All models in the models directory use the domain package
+	content.WriteString("package domain\n\n")
 
 	// Add imports if needed
 	needsTime := false

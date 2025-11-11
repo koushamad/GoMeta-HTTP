@@ -118,7 +118,6 @@ paths:
   models: "%s"
   generated: "%s"
   templates: "./templates"
-  plugins: "./plugins"
 
 modules:
   parser:
@@ -146,10 +145,6 @@ logging:
   level: "info"
   format: "text"
   output: "stdout"
-
-plugins:
-  enabled: false
-  autoload: false
 
 database:
   dialect: "%s"
@@ -232,7 +227,7 @@ func (l *Logger) Debugf(format string, args ...interface{}) {
 }
 `
 
-	loggerPath := filepath.Join(s.config.OutputDir, "app", "lib", "logger", "logger.go")
+	loggerPath := filepath.Join(s.config.OutputDir, "app", "pkg", "logger", "logger.go")
 	return os.WriteFile(loggerPath, []byte(content), 0644)
 }
 
@@ -284,7 +279,7 @@ func Close() {
 }
 `
 
-	dbPath := filepath.Join(s.config.OutputDir, "app", "lib", "database", "database.go")
+	dbPath := filepath.Join(s.config.OutputDir, "app", "pkg", "database", "database.go")
 	return os.WriteFile(dbPath, []byte(content), 0644)
 }
 
@@ -535,45 +530,28 @@ func Close() {
 	return os.WriteFile(dbPath, []byte(dbContent), 0644)
 }
 
-// getDirectoryStructure returns the directory structure (always use iraven/DDD structure)
+// getDirectoryStructure returns the directory structure - only essential directories
 func (s *Scaffolder) getDirectoryStructure() []string {
-	// Pure project structure without any app-specific folders
+	// Only create directories that are actually used
 	return []string{
-		// app folder structure
-		filepath.Join(s.config.OutputDir, "app", "config"),
-
-		// Domain folder - will be populated with generated domains based on models
+		// Domain folder - where model definitions go
 		filepath.Join(s.config.OutputDir, "app", "domain"),
 
-		// Pkg folders - shared packages and libraries
-		filepath.Join(s.config.OutputDir, "app", "pkg", "provider"),
+		// Pkg folders - only the ones we actually generate files for
 		filepath.Join(s.config.OutputDir, "app", "pkg", "database"),
-		filepath.Join(s.config.OutputDir, "app", "pkg", "kernel"),
 		filepath.Join(s.config.OutputDir, "app", "pkg", "logger"),
-		filepath.Join(s.config.OutputDir, "app", "pkg", "middleware"),
-		filepath.Join(s.config.OutputDir, "app", "pkg", "util"),
 
-		// Tests folder
-		filepath.Join(s.config.OutputDir, "app", "tests", "unit"),
-		filepath.Join(s.config.OutputDir, "app", "tests", "integration"),
-		filepath.Join(s.config.OutputDir, "app", "tests", "e2e"),
-
-		// cmd folder (apps will be created here with 'gometa create')
+		// cmd folder - applications will be created here
 		filepath.Join(s.config.OutputDir, "cmd"),
 
-		// database folder structure
-		filepath.Join(s.config.OutputDir, "database", "migrations"),
-		filepath.Join(s.config.OutputDir, "database", "seeds"),
-		filepath.Join(s.config.OutputDir, "database", "backups"),
+		// generated folder - where generated code goes
+		filepath.Join(s.config.OutputDir, "generated"),
 
-		// other folders
-		filepath.Join(s.config.OutputDir, "bin"),
-		filepath.Join(s.config.OutputDir, "logs"),
-		filepath.Join(s.config.OutputDir, "public"),
-		filepath.Join(s.config.OutputDir, "storage"),
-		filepath.Join(s.config.OutputDir, "scripts"),
+		// database migrations - actually used
+		filepath.Join(s.config.OutputDir, "database", "migrations"),
+
+		// templates - required by config validation
 		filepath.Join(s.config.OutputDir, "templates"),
-		filepath.Join(s.config.OutputDir, "plugins"),
 	}
 }
 
@@ -583,16 +561,16 @@ func (s *Scaffolder) getModelsPath() string {
 	return "./app/domain"
 }
 
-// getGeneratedPath returns the generated directory path (DDD structure)
+// getGeneratedPath returns the generated directory path
 func (s *Scaffolder) getGeneratedPath() string {
-	// For DDD, generated code goes to domain/<entity>/
-	return "./app/domain"
+	// Generated code goes to a separate directory to avoid conflicts
+	return "./generated"
 }
 
 // getMigrationsPath returns the migrations directory path
 func (s *Scaffolder) getMigrationsPath() string {
-	// Path relative to OutputDir (./app/domain) back to project root
-	return "../../database/migrations"
+	// Path relative to project root
+	return "./database/migrations"
 }
 
 // generateREADME creates a README file with instructions

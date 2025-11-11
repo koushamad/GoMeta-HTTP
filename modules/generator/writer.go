@@ -299,7 +299,13 @@ func (w *FileWriter) determineFilePath(result *GenerationResult) string {
 		return result.FilePath
 	}
 
-	// Otherwise, join with base path
+	// Migrations should be relative to project root, not generated directory
+	// This allows migrations to be stored in ./database/migrations instead of ./generated/database/migrations
+	if result.Target == TargetMigration {
+		return result.FilePath
+	}
+
+	// All other generated files go in the generated directory (BasePath)
 	return filepath.Join(w.config.BasePath, result.FilePath)
 }
 
