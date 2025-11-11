@@ -100,13 +100,9 @@ func selectOutput(output string) io.Writer {
 	case "stdout", "":
 		return io.Writer(stdOut)
 	default:
-		// Treat as a file path
-		file, err := openLogFile(output)
-		if err != nil {
-			// Fall back to stdout if file cannot be opened
-			return io.Writer(stdOut)
-		}
-		return file
+		// Unknown output values default to stdout
+		// This ensures consistent behavior when invalid values are provided
+		return io.Writer(stdOut)
 	}
 }
 

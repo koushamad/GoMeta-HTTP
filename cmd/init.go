@@ -70,9 +70,8 @@ func runInit(cmd *cobra.Command, args []string) error {
 		cfg.Logging.Output = &stdout
 		cfg.Logging.Format = "text"
 	} else {
-		// Disable logger output when not verbose (only show CLI output)
-		discard := "/dev/null"
-		cfg.Logging.Output = &discard
+		// When not verbose, leave Output unset (nil) - defaults to stdout with minimal logging
+		cfg.Logging.Output = nil
 	}
 
 	logger := core.NewLogger(cfg.Logging)

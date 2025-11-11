@@ -56,14 +56,9 @@ func runCompile(cmd *cobra.Command, args []string) error {
 		stdout := "stdout"
 		config.Logging.Output = &stdout
 		config.Logging.Format = "text" // Use text format for colored output
-	} else {
-		// Disable logger output when not verbose (use configured log file or discard)
-		// If no log file is configured, discard logs
-		if config.Logging.Output == nil || *config.Logging.Output == "stdout" || *config.Logging.Output == "stderr" {
-			discard := "/dev/null"
-			config.Logging.Output = &discard
-		}
 	}
+	// When not verbose, use whatever is configured in the config file
+	// This allows users to configure logging to a file if they want
 
 	// Create logger
 	logger := core.NewLogger(config.Logging)

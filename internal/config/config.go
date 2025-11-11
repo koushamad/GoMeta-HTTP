@@ -131,9 +131,9 @@ type LoggingConfig struct {
 	Format string `yaml:"format" mapstructure:"format" validate:"required,oneof=text json"`
 
 	// Output specifies the output destination (optional).
-	// Valid values: "stdout", "stderr", or a file path (e.g., "./logs/gometa.log")
+	// Valid values: "stdout", "stderr"
 	// Default: "stdout"
-	Output *string `yaml:"output,omitempty" mapstructure:"output"`
+	Output *string `yaml:"output,omitempty" mapstructure:"output" validate:"omitempty,oneof=stdout stderr"`
 }
 
 // ModulesConfig configures individual modules.
