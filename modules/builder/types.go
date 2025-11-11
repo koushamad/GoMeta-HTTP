@@ -281,6 +281,8 @@ type Compiler interface {
 	GetVersion() (string, error)
 	// RunModTidy runs go mod tidy to resolve dependencies
 	RunModTidy() error
+	// RunModDownload runs go mod download to download dependencies
+	RunModDownload() error
 }
 
 // Validator defines the interface for code validation

@@ -18,6 +18,8 @@ package logger
 import (
 	"io"
 	"log/slog"
+	"os"
+	"path/filepath"
 )
 
 // Logger defines the interface for structured logging in GoMeta.
@@ -56,7 +58,7 @@ type Config struct {
 	// Format specifies the output format (text, json)
 	Format string
 
-	// Output specifies the output destination (stdout, stderr)
+	// Output specifies the output destination (stdout, stderr, or file path)
 	Output string
 }
 
@@ -98,8 +100,33 @@ func selectOutput(output string) io.Writer {
 	case "stdout", "":
 		return io.Writer(stdOut)
 	default:
-		return io.Writer(stdOut)
+		// Treat as a file path
+		file, err := openLogFile(output)
+		if err != nil {
+			// Fall back to stdout if file cannot be opened
+			return io.Writer(stdOut)
+		}
+		return file
 	}
+}
+
+// openLogFile opens a log file for writing, creating parent directories if needed
+func openLogFile(path string) (*os.File, error) {
+	// Create parent directories if they don't exist
+	dir := filepath.Dir(path)
+	if dir != "." && dir != "" {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return nil, err
+		}
+	}
+
+	// Open file in append mode, create if it doesn't exist
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	if err != nil {
+		return nil, err
+	}
+
+	return file, nil
 }
 
 // Note: stdOut and stdErr are defined in adapter.go for dependency injection

@@ -10,7 +10,7 @@ import (
 // Run initializes and starts the application
 func Run() error {
 	// Load configuration
-	config, err := baseprovider.LoadConfig("config")
+	config, err := baseprovider.LoadConfig("cmd/{{.AppName}}/config")
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
@@ -23,7 +23,7 @@ func Run() error {
 	defer db.Close()
 
 	// Create provider with domain loader
-	provider, err := baseprovider.NewProvider("config", db, loadDomainProvider)
+	provider, err := baseprovider.NewProvider("cmd/{{.AppName}}/config", db, loadDomainProvider)
 	if err != nil {
 		return fmt.Errorf("failed to create provider: %w", err)
 	}

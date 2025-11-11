@@ -3,6 +3,7 @@ package builder
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -234,6 +235,13 @@ func (c *GoCompiler) CompileWithOutput(path string, outputPath string) (*Validat
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 
+	// Set working directory to current directory
+	// This ensures go build runs in the project directory
+	wd, wdErr := os.Getwd()
+	if wdErr == nil {
+		cmd.Dir = wd
+	}
+
 	if c.verbose {
 		fmt.Printf("Executing: %s %s\n", c.goBinary, strings.Join(args, " "))
 	}
@@ -292,6 +300,27 @@ func (c *GoCompiler) RunModTidy() error {
 			WithContext("output", stderr.String()).
 			WithModule("builder").
 			WithOperation("RunModTidy")
+	}
+
+	return nil
+}
+
+// RunModDownload runs go mod download to download all dependencies
+func (c *GoCompiler) RunModDownload() error {
+	cmd := exec.Command(c.goBinary, "mod", "download")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	if c.verbose {
+		fmt.Printf("Executing: %s mod download\n", c.goBinary)
+	}
+
+	if err := cmd.Run(); err != nil {
+		return errors.WrapInternal(err, "go mod download failed").
+			WithContext("output", stderr.String()).
+			WithModule("builder").
+			WithOperation("RunModDownload")
 	}
 
 	return nil

@@ -101,10 +101,10 @@ func (g *RouteGenerator) generateAppRoutes(ctx *core.Context, appName string, st
 		return nil
 	}
 
-	// For each domain (model), generate routes.go and provider.go in the domain folder
+	// For each domain (model), generate routes.go and provider.go in the generated folder
 	for _, s := range structs {
 		domainName := toSnakeCase(s.Name)
-		domainPath := filepath.Join("app", "domain", domainName)
+		domainPath := filepath.Join(ctx.Config.Paths.Generated, domainName)
 
 		// Generate routes.go in domain folder
 		if err := g.generateDomainRoutes(ctx.Config.Project.Module, domainName, domainPath); err != nil {
@@ -149,7 +149,7 @@ func (g *RouteGenerator) generateRoutesFile(moduleName, appName string, structs 
 	if len(structs) > 0 {
 		for _, s := range structs {
 			domainPkg := toSnakeCase(s.Name)
-			sb.WriteString(fmt.Sprintf("\t\"%s/app/domain/%s\"\n", moduleName, domainPkg))
+			sb.WriteString(fmt.Sprintf("\t\"%s/generated/%s\"\n", moduleName, domainPkg))
 		}
 	}
 
@@ -246,16 +246,23 @@ func (g *RouteGenerator) generateDomainProvider(moduleName, domainName, domainPa
 func (g *RouteGenerator) updateProviderYAML(appName, domainName string) error {
 	yamlPath := filepath.Join("cmd", appName, "config", "provider.yaml")
 
-	// Read existing YAML
+	// Initialize config map
+	var config map[string]interface{}
+
+	// Try to read existing YAML, create default if doesn't exist
 	content, err := os.ReadFile(yamlPath)
 	if err != nil {
-		return fmt.Errorf("failed to read provider.yaml: %w", err)
-	}
-
-	// Parse YAML
-	var config map[string]interface{}
-	if err := yaml.Unmarshal(content, &config); err != nil {
-		return fmt.Errorf("failed to parse provider.yaml: %w", err)
+		// File doesn't exist, create default structure
+		if os.IsNotExist(err) {
+			config = g.createDefaultProviderConfig(appName)
+		} else {
+			return fmt.Errorf("failed to read provider.yaml: %w", err)
+		}
+	} else {
+		// Parse existing YAML
+		if err := yaml.Unmarshal(content, &config); err != nil {
+			return fmt.Errorf("failed to parse provider.yaml: %w", err)
+		}
 	}
 
 	// Get or create domains map
@@ -268,12 +275,18 @@ func (g *RouteGenerator) updateProviderYAML(appName, domainName string) error {
 	if _, exists := domains[domainName]; !exists {
 		domains[domainName] = map[string]interface{}{
 			"enabled":          true,
-			"path":             fmt.Sprintf("app/domain/%s", domainName),
+			"path":             fmt.Sprintf("generated/%s", domainName),
 			"route_prefix":     fmt.Sprintf("/api/v1/%s", toKebabCase(pluralize(domainName))),
 			"middleware_group": "api",
 			"auto_register":    true,
 		}
 		config["domains"] = domains
+
+		// Ensure config directory exists
+		configDir := filepath.Dir(yamlPath)
+		if err := os.MkdirAll(configDir, 0755); err != nil {
+			return fmt.Errorf("failed to create config directory: %w", err)
+		}
 
 		// Write back to file
 		output, err := yaml.Marshal(config)
@@ -302,7 +315,7 @@ func (g *RouteGenerator) updateMainProvider(moduleName, appName, domainName, pro
 	fileContent := string(content)
 
 	// Check if import already exists
-	importLine := fmt.Sprintf("\"%s/app/domain/%s\"", moduleName, domainName)
+	importLine := fmt.Sprintf("\"%s/generated/%s\"", moduleName, domainName)
 	if !strings.Contains(fileContent, importLine) {
 		// Add import - find the imports section and add before baseprovider import
 		baseproviderImport := fmt.Sprintf("baseprovider \"%s/app/pkg/provider\"", moduleName)
@@ -327,6 +340,49 @@ func (g *RouteGenerator) updateMainProvider(moduleName, appName, domainName, pro
 
 	// Write back
 	return os.WriteFile(providerFile, []byte(fileContent), 0644)
+}
+
+// createDefaultProviderConfig creates a default provider config structure
+func (g *RouteGenerator) createDefaultProviderConfig(appName string) map[string]interface{} {
+	return map[string]interface{}{
+		"app": map[string]interface{}{
+			"name":        appName,
+			"version":     "1.0.0",
+			"environment": "development",
+		},
+		"server": map[string]interface{}{
+			"host":          "0.0.0.0",
+			"port":          8080,
+			"timeout":       "30s",
+			"max_body_size": "10M",
+		},
+		"database": map[string]interface{}{
+			"dialect":           "sqlite3",
+			"dsn":               "${DB_DSN:./database/sqlite.db}",
+			"max_open_conns":    25,
+			"max_idle_conns":    5,
+			"conn_max_lifetime": "5m",
+		},
+		"logging": map[string]interface{}{
+			"level":  "info",
+			"format": "text",
+			"output": "stdout",
+		},
+		"cors": map[string]interface{}{
+			"allowed_origins":   []string{"*"},
+			"allowed_methods":   []string{"GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"},
+			"allowed_headers":   []string{"Origin", "Content-Type", "Accept", "Authorization"},
+			"exposed_headers":   []string{},
+			"allow_credentials": false,
+			"max_age":           3600,
+		},
+		"global_middleware": []string{"logger", "recover", "cors"},
+		"middleware_groups": map[string]interface{}{
+			"api": []string{"request_id", "body_limit"},
+			"web": []string{"secure"},
+		},
+		"domains": map[string]interface{}{},
+	}
 }
 
 // toSnakeCase converts PascalCase to snake_case
